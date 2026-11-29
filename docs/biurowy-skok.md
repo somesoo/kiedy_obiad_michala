@@ -80,7 +80,7 @@ przestój przez weekend nie gubi wyniku. Łup należy do tygodnia rozpoczęcia s
 
 Mapa pokazuje pokoje, połączone korytarze, awatary z garderobą, niesiony łup i dostępne
 przejścia. Zmiany pozycji są animowane; zbicia, mróz, klątwy i tarcze mają osobne efekty
-oraz komentarz. Komunikat akcji znika po 1 s, efekt na mapie po 850 ms, toast po 1,8 s. Publiczne zdarzenia nie ujawniają oczekujących celów. Historia pięciu
+oraz komentarz. Efekt na mapie znika po 850 ms, okienko akcji po 3,2 s, toast po co najmniej 3,5 s (jak w wężach; dłuższy tekst dłużej). Publiczne zdarzenia nie ujawniają oczekujących celów. Historia pięciu
 wejść pokazuje także wejście stracone przez mróz lub cofnięcie.
 
 Zasady i opisy PL/EN są edytowalne w nowym panelu. Stare teksty węży pozostają osobno.
@@ -148,7 +148,7 @@ z raportu nie zmienia automatycznie parametrów gry.
 
 ## Motyw grudniowy
 
-`public/heist-winter.js` rysuje sześć zwykłych wnętrz biurowych SVG z drobnymi ozdobami świątecznymi. `public/heist-winter.css` odpowiada za kolory, siatkę 2×3 i układ panelu ruchu. `heist-board.js` pokazuje połączenia zgodne z serwerem, bez wewnętrznego przewijania pokoi. Nazwy i identyfikatory pomieszczeń są wspólne dla widoku i logiki gry. Na wąskim ekranie skróty prowadzą do panelu ruchu i z powrotem na planszę. Dekoracje są statyczne i nie przesłaniają klikalnych pionków.
+`public/heist-winter.js` rysuje sześć zwykłych wnętrz biurowych SVG z drobnymi ozdobami świątecznymi. `public/heist-winter.css` odpowiada za kolory, siatkę 2×3 i układ panelu ruchu. `heist-board.js` pokazuje połączenia zgodne z serwerem, bez wewnętrznego przewijania pokoi. Nazwy i identyfikatory pomieszczeń są wspólne dla widoku i logiki gry. Wejście do pokoju klika się w karcie pokoju na mapie (🤫 Po cichu / 🔥 Na całość); panel po prawej prowadzi nowe osoby trzema krokami i ma przycisk „Uciekaj z łupem”. Na wąskim ekranie start i ucieczka siedzą w przyklejonym pasku na dole. Żaden tekst dla gracza nie schodzi poniżej 11 px. Dekoracje są statyczne i nie przesłaniają klikalnych pionków.
 
 ## Pokoje biura i Lobby
 

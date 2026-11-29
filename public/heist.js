@@ -40,7 +40,8 @@ function toast(message) {
   clearTimeout(toastTimer);
   $('heist-toast').textContent = message;
   $('heist-toast').hidden = false;
-  toastTimer = setTimeout(() => { $('heist-toast').hidden = true; }, 1800);
+  // Jak w wężach: 3,5 s, a długi komunikat (np. wpadka z dwiema liczbami) dłużej.
+  toastTimer = setTimeout(() => { $('heist-toast').hidden = true; }, Math.max(3500, String(message).length * 60));
 }
 
 function dateText(iso, time = false) {
@@ -91,17 +92,23 @@ function render() {
   $('office-hours').classList.toggle('closed', !g.open);
   $('bag-amount').textContent = fmt(run ? run.loot : 0);
   const neighbors = g.board.nodes[g.me.position || 0].links;
-  if (!neighbors.includes(selectedNode)) selectedNode = neighbors.filter(id => g.board.nodes[id].can_enter).find(id => g.board.players.some(p => !p.is_me && p.position === id && p.can_bump)) ?? neighbors[0];
+  // Domyślny wybór nigdy nie jest Lobby: wejście tam kończy skok, a gracz łatwo
+  // kliknąłby „wyjście" myśląc, że idzie dalej.
+  if (!neighbors.includes(selectedNode)) {
+    const open = neighbors.filter(id => id !== 0 && g.board.nodes[id].can_enter);
+    selectedNode = open.find(id => g.board.players.some(p => p.position === id && p.can_bump)) ?? open[0] ?? neighbors.find(id => id !== 0) ?? neighbors[0];
+  }
   if (!g.targets.some(p => p.player_id === selectedTarget)) selectedTarget = null;
   const steps = run?.steps || g.daily.runs.at(-1)?.steps || [];
   $('route').innerHTML = Array.from({ length: 5 }, (_, i) => {
     const step = steps.find(s => s.step === i + 1), current = run && i === run.room;
-    const icon = !step ? '·' : step.kind === 'frozen' ? '❄️' : step.kind === 'curse_backtrack' ? '🌀' : step.kind === 'caught' ? '🚨' : '✓';
-    return `<div class="route-stop${step ? ' complete' : ''}${current ? ' current' : ''}" ${current ? 'aria-current="step"' : ''}><span aria-hidden="true">${icon}</span>${step ? esc(pick(g.board.nodes[step.node].name, g.board.nodes[step.node].name_en)) : pick(`Wejście ${i + 1}`, `Entry ${i + 1}`)}${step?.amount ? ` · +${step.amount}` : ''}</div>`;
+    const icon = !step ? '🚪' : step.kind === 'frozen' ? '❄️' : step.kind === 'curse_backtrack' ? '🌀' : step.kind === 'caught' ? '🚨' : '✓';
+    return `<div class="route-stop${step ? ' complete' : ''}${current ? ' current' : ''}" ${current ? 'aria-current="step"' : ''}><span aria-hidden="true">${icon}</span><b>${step ? esc(pick(g.board.nodes[step.node].name, g.board.nodes[step.node].name_en)) : `${i + 1}/5`}</b>${step?.amount ? `<small>+${step.amount}</small>` : ''}</div>`;
   }).join('');
   HEIST_BOARD.render(g, selectedNode, selectedTarget, armedPowerup);
   const nextKey = JSON.stringify([g.me.revision, g.server_date, g.open, g.daily.gadget, run && run.prank, selectedNode, selectedTarget, armedPowerup,
-    g.board.players.map(p => [p.player_id, p.position, p.loot, p.can_bump]), lastResult]);
+    g.board.players.map(p => [p.player_id, p.position, p.loot, p.can_bump, p.can_attack]), lastResult,
+    g.me.coins, g.shop, g.wordle && g.wordle.status, g.office_bonus && g.office_bonus.available, g.daily.used]);
   if (nextKey !== renderKey) {
     renderDecision(); renderGadgets(); renderCombat();
     renderKey = nextKey;
@@ -129,47 +136,121 @@ function render() {
   $('office-status').textContent = ob && ob.claimed_today ? pick('Dzisiejsze 10 coins odebrane', 'Today’s 10 coins claimed')
     : ob && ob.available ? pick('Jesteś w biurze. Odbierz 10 coins!', 'You’re in the office. Claim 10 coins!')
     : pick('10 coins odbierzesz z sieci biura', 'Claim 10 coins from the office network');
+  renderMobileBar();
   if ($('wardrobe-dialog').open) renderWardrobe();
 }
 
+// Na telefonie mapa zajmuje cały ekran, więc start i ucieczka jadą w przyklejonym pasku
+// na dole (dawniej pływający „Twój ruch ↓" zasłaniał miejsca w pokojach).
+function renderMobileBar() {
+  const g = game, r = g.run, bar = $('mobile-actionbar');
+  const canStart = !r && g.open && g.daily.used < g.daily.max_runs;
+  const button = r ? `<button class="h-button primary" data-action="bank" ${r.room && !busy ? '' : 'disabled'}>${r.room ? pick('Uciekaj z łupem', 'Escape with the loot') : pick('Wybierz pokój na mapie', 'Pick a room on the map')}</button>`
+    : canStart ? `<button class="h-button primary" data-action="start" ${busy ? 'disabled' : ''}>${pick('Rozpocznij skok', 'Start a heist')}</button>` : '';
+  bar.hidden = !button;
+  bar.innerHTML = button ? `<div class="mobile-bag"><small>${pick('W torbie', 'In bag')}</small><strong>${fmt(r ? r.loot : 0)}</strong></div>${button}` : '';
+}
+
+// Prowadzenie nowej osoby: trzy kroki, dopóki nie skończy pierwszego skoku. Pamięć
+// w localStorage wystarczy — ktoś, kto ma już punkty w tygodniu, i tak go nie zobaczy.
+function tutorialActive() {
+  const g = game;
+  if (localStorage.getItem('heist_tutorial_done')) return false;
+  if (g.me.points > 0 || (g.daily.runs || []).some(r => r.status !== 'active')) {
+    localStorage.setItem('heist_tutorial_done', '1');
+    return false;
+  }
+  return true;
+}
+
+function tutorialSteps(current) {
+  const steps = [
+    pick('Kliknij <strong>Rozpocznij skok</strong>.', 'Click <strong>Start a heist</strong>.'),
+    pick('Na mapie, w podświetlonym pokoju obok Ciebie, kliknij <strong>🤫 Po cichu</strong> (mniej łupu, mniejsze ryzyko) albo <strong>🔥 Na całość</strong>.', 'On the map, in a highlighted room next to you, click <strong>🤫 Quiet</strong> (less loot, less risk) or <strong>🔥 Go big</strong>.'),
+    pick('Gdy masz dość, kliknij <strong>Uciekaj z łupem</strong>. Łup zamienia się na tyle samo pkt i coins.', 'When you’ve had enough, click <strong>Escape with the loot</strong>. Loot turns into the same amount of pts and coins.'),
+  ];
+  return `<ol class="tutorial-steps">${steps.map((text, i) => `<li class="${i < current ? 'done' : i === current ? 'current' : ''}">${text}</li>`).join('')}</ol>`;
+}
+
+function nextHeistText() {
+  const g = game, hours = g.hours, weekday = new Date(`${g.server_date}T12:00:00Z`).getUTCDay();
+  const monday = !hours.weekends && (weekday === 5 || weekday === 6);
+  return monday ? pick(`Następny skok w poniedziałek od ${hours.start}:00.`, `Next heist on Monday from ${hours.start}:00.`)
+    : pick(`Następny skok jutro od ${hours.start}:00.`, `Next heist tomorrow from ${hours.start}:00.`);
+}
+
+// Po skoku gra się dalej: ataki, psikus, Wordle i biuro. Dawniej zostawał tu tekst
+// „Pięć wejść. Wybierz trasę…", choć na dziś nie było już czego wybierać.
+function afterHeistIdeas() {
+  const g = game, ideas = [];
+  const cheapest = Math.min(...g.shop.items.filter(i => i.targeted).map(i => i.price));
+  const hasItem = g.shop.items.some(i => i.targeted && i.qty);
+  if (g.open && (hasItem || g.me.coins >= cheapest)) ideas.push(pick('❄️ Rzuć mróz albo 💀 klątwę na rywala w pokoju obok (przyciski nad mapą).', '❄️ Cast Freeze or 💀 Curse on a rival in a neighboring room (buttons above the map).'));
+  if (g.open && !g.daily.gadget) ideas.push(pick('🃏 Zostaw komuś darmowy fałszywy trop.', '🃏 Leave someone a free false trail.'));
+  if (g.wordle && ['todo', 'playing'].includes(g.wordle.status)) ideas.push(pick('🟩 Rozwiąż <a href="/wordle">Wordle</a>: +10 coins.', '🟩 Solve <a href="/wordle">Wordle</a>: +10 coins.'));
+  if (g.office_bonus && g.office_bonus.available) ideas.push(pick('☕ Odbierz 10 coins od Prezesa za biuro.', '☕ Claim 10 coins from the CEO for coming to the office.'));
+  return ideas.length ? `<p class="after-title">${pick('Co jeszcze możesz dziś zrobić:', 'What else you can do today:')}</p><ul class="after-ideas">${ideas.map(i => `<li>${i}</li>`).join('')}</ul>` : '';
+}
+
 function renderDecision() {
-  const g = game, r = g.run, used = g.daily.used;
-  const count = `<span class="runs-count">${pick('Dziś', 'Today')}: ${used}/${g.daily.base_runs}</span>`;
+  const g = game, r = g.run, used = g.daily.used, tutorial = tutorialActive();
+  const count = `<span class="runs-count">${pick('Skok dziś', 'Heist today')}: ${used}/${g.daily.max_runs}</span>`;
   if (!r) {
     const canStart = g.open && used < g.daily.max_runs;
     const latest = lastResult && ['bank', 'caught', 'smoke_escape', 'jackpot'].includes(lastResult.kind) ? lastResult : null;
     const lastRun = g.daily.runs[g.daily.runs.length - 1];
     const amount = latest ? latest.amount : lastRun && lastRun.banked;
-    const headline = latest && latest.kind === 'caught' ? pick('Alarm! Pora się ewakuować.', 'Alarm! Time to get out.')
-      : amount > 0 ? pick('Łup jest bezpieczny.', 'Your loot is safe.')
-      : g.week.closed_at ? pick('Dobra robota, ekipo.', 'Good work, crew.')
+    const caught = latest ? latest.kind === 'caught' : lastRun && lastRun.status === 'caught';
+    if (!canStart && used >= g.daily.max_runs) {
+      $('decision').innerHTML = `<div class="decision-top"><h2>${caught ? pick('Alarm! Skok skończony.', 'Alarm! Heist over.') : pick('Dzisiejszy skok zaliczony.', 'Today’s heist is done.')}</h2>${count}</div>
+        ${amount > 0 ? `<p class="prompt"><strong class="result-amount">+${fmt(amount)}</strong> ${pick('pkt i tyle samo coins zabezpieczone.', 'pts and the same amount of coins secured.')}</p>` : ''}
+        ${caught ? `<p>${pick('Zostaje Ci część torby. Następnym razem możesz uciec wcześniej.', 'You keep part of your bag. Next time you can escape earlier.')}</p>` : ''}
+        ${afterHeistIdeas()}
+        <p class="security-note">${nextHeistText()}</p>`;
+      return;
+    }
+    const headline = !g.open ? pick('Biuro jest zamknięte.', 'The office is closed.')
+      : g.week.closed_at ? pick('Tydzień zamknięty.', 'Week closed.')
+      : tutorial ? pick('Pierwszy skok? To proste.', 'First heist? It’s easy.')
       : pick('Gotowy na mały skok?', 'Ready for a little heist?');
     $('decision').innerHTML = `<div class="decision-top"><h2>${headline}</h2>${count}</div>
-      <p class="prompt">${amount > 0 ? `<strong class="result-amount">+${fmt(amount)}</strong> ${pick('pkt i coins zabezpieczone.', 'pts and coins secured.')} ` : ''}${latest && latest.kind === 'caught' ? pick('Zachowujesz ćwierć torby. Następnym razem możesz wyjść wcześniej.', 'You keep a quarter of your bag. Next time you can leave earlier.') : pick('Pięć wejść. Wybierz trasę po biurze i moment ucieczki.', 'Five entries. Choose your route through the office and when to escape.')}</p>
-      <div class="start-row"><button class="h-button primary" data-action="start" ${canStart && !busy ? '' : 'disabled'}>${!g.open ? pick('Wracamy w godzinach gry', 'Back during playing hours') : canStart ? pick('Rozpocznij skok', 'Start a heist') : pick('Na dziś wystarczy — dobra robota!', 'That’s today done — good work!')}</button><span class="security-note">${used >= g.daily.max_runs ? pick('Jeden skok dziennie. Kolejny będzie jutro.', 'One heist per day. Come back tomorrow.') : pick('Warunki dnia:', 'Today’s security:') + ' ' + conditionText(g.plan.condition)}</span></div>`;
+      ${tutorial && g.open ? tutorialSteps(0) : `<p class="prompt">${!g.open ? pick(`Skoki są możliwe w godzinach ${g.hours.start}:00–${g.hours.end}:00.`, `Heists run ${g.hours.start}:00–${g.hours.end}:00.`) : pick('Do 5 wejść. Im dalej od Lobby, tym większy łup i większe ryzyko.', 'Up to 5 entries. The further from Lobby, the bigger the loot and the risk.')}</p>`}
+      <div class="start-row"><button class="h-button primary" data-action="start" ${canStart && !busy ? '' : 'disabled'}>${!g.open ? pick('Wracamy w godzinach gry', 'Back during playing hours') : pick('Rozpocznij skok', 'Start a heist')}</button><span class="security-note">${pick('Warunki dnia:', 'Today’s security:')} ${conditionText(g.plan.condition)}</span></div>`;
     return;
   }
   const room = g.board.nodes[selectedNode];
-  const rivals = g.board.players.filter(p => p.position === selectedNode && !p.is_me && p.can_bump);
-  $('decision').innerHTML = `<div class="decision-top"><div><p class="eyebrow">${pick('NASTĘPNY POKÓJ', 'NEXT ROOM')} · ${r.room + 1}/5</p><h2>${esc(pick(room.name, room.name_en))}</h2></div>${count}</div>
-    <p>${r.loot ? pick(`W torbie masz ${fmt(r.loot)}. Zabezpieczasz ją czy sprawdzasz kolejne drzwi?`, `You’re carrying ${fmt(r.loot)}. Secure it or try the next door?`) : pick('Pierwsze drzwi. Wybierz sposób wejścia i zgarnij pierwszy łup.', 'The first door. Choose your approach and grab your first loot.')}</p>
-    ${r.prank || r.scan || r.insured ? `<div class="run-flags">${[r.prank ? pick('Fałszywy trop: +8 pp ryzyka przy następnych drzwiach', 'False trail: +8 pp risk at the next door') : '', r.scan ? pick('Skaner aktywny: −15 pp ryzyka', 'Scanner active: −15 pp risk') : '', r.insured ? pick('Dym chroni 60% torby', 'Smoke protects 60% of your bag') : ''].filter(Boolean).join(' · ')}</div>` : ''}
-    <label class="sr-only" for="destination-select">${pick('Następny pokój', 'Next room')}</label><select id="destination-select" class="prank-target">${g.board.nodes[g.me.position || 0].links.map(id => `<option value="${id}" ${id === selectedNode ? 'selected' : ''}>${esc(pick(g.board.nodes[id].name, g.board.nodes[id].name_en))}${g.board.players.some(p => p.position === id && !p.is_me && p.can_bump) ? ' · 💥' : ''}</option>`).join('')}</select>
-    ${rivals.length ? `<div class="collision-preview">💥 ${pick('W tym pokoju możesz zbić:', 'In this room you can bump:')} <strong>${esc(rivals.map(p => p.nickname).join(', '))}</strong> · +10 ${pick('pkt i przejęty łup', 'pts and stolen loot')}</div>` : ''}
-    <div class="action-choices">${room.entry_options.map(o => `<button class="h-button ${o.style === 'careful' ? 'secondary' : 'gold'} choice" data-action="explore" data-style="${o.style}" ${g.open && !busy && !armedPowerup && room.can_enter ? '' : 'disabled'}><span class="choice-label">${room.safe ? pick('Wyjdź przez Lobby', 'Leave through the Lobby') : o.style === 'careful' ? pick('Po cichu', 'Quiet entry') : pick('Na całość', 'Go big')}</span><small>+${o.min}–${o.max} ${pick('łupu', 'loot')}</small><span class="choice-stat">${o.risk}% ${pick('ryzyka wpadki', 'chance of getting caught')}</span></button>`).join('')}
-    <button class="h-button primary choice bank-choice" data-action="bank" ${r.room && !busy ? '' : 'disabled'}><span class="choice-label">${pick('Zabezpiecz torbę', 'Secure your bag')}</span><span class="choice-stat">${fmt(r.loot)} ${pick('pewnych pkt', 'guaranteed pts')}</span></button></div>`;
+  const victim = room && !room.safe ? (g.board.players.filter(p => p.position === selectedNode && p.can_bump).find(p => p.player_id === selectedTarget)
+    || g.board.players.filter(p => p.position === selectedNode && p.can_bump).sort((a, b) => b.loot - a.loot)[0]) : null;
+  const rivals = room ? g.board.players.filter(p => p.position === selectedNode && p.can_bump).length : 0;
+  const hint = tutorial ? tutorialSteps(r.room ? 2 : 1)
+    : `<p>${r.room ? pick('Idziesz dalej czy uciekasz? Kolejne wejście klikasz w podświetlonym pokoju na mapie.', 'Keep going or escape? Click the next entry in a highlighted room on the map.') : pick('Wybierz pierwszy pokój: kliknij <strong>Po cichu</strong> albo <strong>Na całość</strong> w podświetlonym pokoju na mapie.', 'Pick your first room: click <strong>Quiet</strong> or <strong>Go big</strong> in a highlighted room on the map.')}</p>`;
+  $('decision').innerHTML = `<div class="decision-top"><div><p class="eyebrow">${pick('SKOK W TOKU', 'HEIST IN PROGRESS')} · ${pick('wejście', 'entry')} ${Math.min(5, r.room + 1)}/5</p><h2 class="bag-headline">${pick('W torbie', 'In your bag')}: <strong>${fmt(r.loot)}</strong> <small>${pick('łupu', 'loot')}</small></h2></div>${count}</div>
+    ${hint}
+    ${r.prank || r.scan || r.insured ? `<div class="run-flags">${[r.prank ? pick('🃏 Fałszywy trop: +8% ryzyka przy następnym wejściu', '🃏 False trail: +8% risk on your next entry') : '', r.scan ? pick('📡 Skaner: −15% ryzyka przy następnym wejściu', '📡 Scanner: −15% risk on your next entry') : '', r.insured ? pick('💨 Dym: przy wpadce zostaje 60% torby', '💨 Smoke: keep 60% of your bag if caught') : ''].filter(Boolean).join('<br>')}</div>` : ''}
+    ${victim ? `<div class="collision-preview">💥 ${pick(`${esc(room.name)}: pełny pokój. Zbijesz: <strong>${esc(victim.nickname)}</strong> (+10 pkt i ${victim.loot ? 'do 20 łupu z torby' : 'do 10 coins'}).`, `${esc(room.name_en)}: full room. You bump: <strong>${esc(victim.nickname)}</strong> (+10 pts and ${victim.loot ? 'up to 20 of their loot' : 'up to 10 coins'}).`)}${rivals > 1 ? ` ${pick('Kliknij inny pionek w tym pokoju, żeby zmienić cel.', 'Click another pawn in that room to change the target.')}` : ''}</div>` : ''}
+    <button class="h-button primary escape-button" data-action="bank" ${r.room && !busy ? '' : 'disabled'}><span class="choice-label">${pick('Uciekaj z łupem', 'Escape with the loot')}</span><small>${r.room ? pick(`+${fmt(r.loot)} pkt i +${fmt(r.loot)} coins · pionek zostaje w pokoju`, `+${fmt(r.loot)} pts and +${fmt(r.loot)} coins · pawn stays in the room`) : pick('Najpierw wejdź do pierwszego pokoju', 'Enter your first room first')}</small></button>`;
 }
 
 function conditionText(condition) { return ({ sleepy: pick('ochrona przysypia', 'sleepy guards'), normal: pick('zwykły dzień w biurze', 'a normal office day'), alert: pick('wzmożona ochrona', 'guards on alert') })[condition]; }
 
 function renderGadgets() {
-  const g = game, used = g.daily.gadget, active = !!g.run;
+  const g = game, used = g.daily.gadget, active = !!g.run, neighbors = g.board.players.some(p => p.can_attack);
   const gadgets = [
-    ['scanner', '📡', pick('Skaner', 'Scanner'), pick('Następne drzwi: −15 pp ryzyka.', 'Next door: −15 pp risk.')],
-    ['smoke', '💨', pick('Zasłona dymna', 'Smoke screen'), pick('Przy wpadce zachowujesz 60% torby.', 'Keep 60% of your bag if caught.')],
-    ['prank', '🃏', pick('Fałszywy trop', 'False trail'), pick('Wybierz i kliknij sąsiedniego rywala.', 'Choose, then click a neighboring opponent.')],
+    ['scanner', '📡', pick('Skaner', 'Scanner'), pick('Następne wejście: −15% ryzyka.', 'Next entry: −15% risk.')],
+    ['smoke', '💨', pick('Zasłona dymna', 'Smoke screen'), pick('Przy wpadce zostaje 60% torby zamiast 25%.', 'Keep 60% of your bag instead of 25% if caught.')],
+    ['prank', '🃏', pick('Fałszywy trop', 'False trail'), pick('Rywal w pokoju obok: +8% ryzyka przy jego wejściu.', 'A rival next door: +8% risk on their entry.')],
   ];
-  $('gadgets').innerHTML = gadgets.map(([id, icon, name, desc]) => `<button class="gadget${used === id ? ' used' : ''}${armedPowerup === id ? ' armed' : ''}" data-gadget="${id}" ${busy || used || !g.open || (id !== 'prank' && !active) || (id === 'prank' && !g.targets.length) ? 'disabled' : ''}><span class="gadget-icon" aria-hidden="true">${icon}</span><strong>${name}</strong><small>${used === id ? pick('Wykorzystany dzisiaj', 'Used today') : desc}</small></button>`).join('');
+  // Wyszarzony przycisk zawsze mówi, DLACZEGO nie działa — zamiast opisu pokazuje powód.
+  const reason = id => used === id ? pick('Wykorzystany dzisiaj', 'Used today')
+    : used ? pick('Dziś masz już inny gadżet', 'You picked another gadget today')
+    : !g.open ? pick('Gra jest zamknięta', 'The game is closed')
+    : id !== 'prank' && !active ? pick('Użyjesz w trakcie skoku', 'Use it during a heist')
+    : id === 'prank' && !neighbors ? pick('Nikogo nie ma w pokoju obok', 'Nobody in a neighboring room')
+    : '';
+  $('gadgets').innerHTML = gadgets.map(([id, icon, name, desc]) => {
+    const why = reason(id);
+    return `<button class="gadget${used === id ? ' used' : ''}${armedPowerup === id ? ' armed' : ''}" data-gadget="${id}" ${busy || why ? 'disabled' : ''} title="${esc(why || desc)}"><span class="gadget-icon" aria-hidden="true">${icon}</span><strong>${name}</strong><small>${why || desc}</small></button>`;
+  }).join('');
 }
 
 function renderRanking() {
@@ -182,29 +263,62 @@ function renderCombat() {
   const g = game;
   const inRange = g.board.players.filter(p => p.can_attack).length;
   $('my-shield-status').textContent = g.shop.shield ? pick('🛡️ Twoja tarcza jest aktywna', '🛡️ Your shield is active') : '';
-  $('board-size-label').textContent = pick(`${g.board.active_players} aktywnych w ostatnim tygodniu · ${g.board.size} miejsc`, `${g.board.active_players} active in the last week · ${g.board.size} spots`);
-  $('attack-controls').innerHTML = g.shop.items.map(item => `<button class="attack-slot${armedPowerup === item.id ? ' armed' : ''}" ${item.targeted ? `data-arm="${item.id}" aria-pressed="${armedPowerup === item.id}"` : 'data-quick-shield'} ${busy || !g.open || (!item.qty && g.me.coins < item.price) || (!item.targeted && g.shop.shield) ? 'disabled' : ''}><span>${item.icon}</span><strong>${esc(pick(item.pl, item.en))}</strong><small>${item.qty ? `×${item.qty}` : `${item.price} coins`}</small></button>`).join('') + (armedPowerup ? `<button class="cancel-attack" data-cancel-attack>${pick('Anuluj', 'Cancel')}</button>` : '');
+  const why = item => !g.open ? pick('gra zamknięta', 'game closed')
+    : !item.targeted && g.shop.shield ? pick('już aktywna', 'already active')
+    : !item.qty && g.me.coins < item.price ? pick(`brakuje ${item.price - g.me.coins} coins`, `${item.price - g.me.coins} coins short`)
+    : '';
+  $('attack-controls').innerHTML = g.shop.items.map(item => {
+    const blocked = why(item);
+    const tip = item.targeted ? pick(`${item.pl}: kliknij, potem rywala w pokoju obok.`, `${item.en}: click, then a rival in a neighboring room.`) : pick('Tarcza: chroni Cię przed jednym atakiem albo zbiciem.', 'Shield: protects you from one attack or bump.');
+    return `<button class="attack-slot${armedPowerup === item.id ? ' armed' : ''}${blocked ? ' is-blocked' : ''}" ${item.targeted ? `data-arm="${item.id}" aria-pressed="${armedPowerup === item.id}"` : 'data-quick-shield'} ${busy || blocked ? 'disabled' : ''} title="${esc(blocked ? `${pick(item.pl, item.en)}: ${blocked}` : tip)}"><span>${item.icon}</span><strong>${esc(pick(item.pl, item.en))}</strong><small>${blocked || (item.qty ? `×${item.qty}` : `${item.price} coins`)}</small></button>`;
+  }).join('') + (armedPowerup ? `<button class="cancel-attack" data-cancel-attack>${pick('Anuluj (Esc)', 'Cancel (Esc)')}</button>` : '');
+  const cheapest = Math.min(...g.shop.items.filter(i => i.targeted).map(i => i.price));
+  const canAttack = g.shop.items.some(i => i.targeted && (i.qty || g.me.coins >= i.price));
   $('attack-hint').textContent = armedPowerup
-    ? inRange ? pick('Kliknij podświetlonego rywala w sąsiednim pokoju, żeby rzucić atak.', 'Click a highlighted opponent in a connected room to cast.')
-      : pick('Brak rywali w zasięgu. Anuluj wybór i podejdź bliżej.', 'No opponents in range. Cancel and move closer.')
-    : pick('Wybierz mróz lub klątwę, potem kliknij pionek w sąsiednim pokoju.', 'Choose Freeze or Curse, then click a pawn in a connected room.');
+    ? inRange ? pick('Kliknij podświetlonego rywala w pokoju obok, żeby rzucić atak.', 'Click a highlighted rival in a neighboring room to cast.')
+      : pick('Nikogo nie ma w pokoju obok. Anuluj i podejdź bliżej.', 'No rivals next door. Cancel and move closer.')
+    : !canAttack ? pick(`Ataki kosztują od ${cheapest} coins. Coins dostajesz za ucieczkę z łupem, Wordle i przyjście do biura.`, `Attacks cost from ${cheapest} coins. You earn coins by escaping with loot, Wordle and coming to the office.`)
+    : !inRange ? pick('Mróz i klątwa sięgają tylko pokoi obok Ciebie — teraz nikogo tam nie ma.', 'Freeze and Curse only reach neighboring rooms — nobody is there right now.')
+    : pick('Wybierz mróz lub klątwę, potem kliknij rywala w pokoju obok.', 'Choose Freeze or Curse, then click a rival in a neighboring room.');
   const descriptions = {
-    freeze: pick('Zabiera jedno z pięciu wejść następnego skoku rywala.', 'Consumes one of the opponent’s five room entries.'),
-    curse: pick('Alarm, dziurawa torba, cofnięcie albo kieszonkowiec.', 'Alarm, leaky bag, backtrack or pickpocket.'),
+    freeze: pick('Rywal traci jedno z pięciu wejść przy następnym ruchu.', 'The rival loses one of their five entries on their next move.'),
+    curse: pick('Losowo: alarm, dziurawa torba, cofnięcie albo kieszonkowiec.', 'Random: alarm, leaky bag, backtrack or pickpocket.'),
     shield: pick('Odbija jedno zbicie, mróz albo klątwę.', 'Blocks one bump, freeze or curse.'),
   };
-  $('combat-shop').innerHTML = g.shop.items.map(item => `<article class="combat-item"><div class="combat-item-head"><span>${item.icon}</span><strong>${esc(pick(item.pl, item.en))}</strong><small>×${item.qty}</small></div><p>${descriptions[item.id]}</p><div class="combat-actions"><button class="h-button secondary" data-buy="${item.id}" ${busy || !g.open || g.me.coins < item.price || item.qty >= 2 ? 'disabled' : ''}>${pick('Kup na zapas', 'Buy a spare')} · ${item.price} coins</button></div></article>`).join('');
+  $('combat-shop').innerHTML = g.shop.items.map(item => {
+    const label = item.qty >= 2 ? pick('Masz już 2 — to limit', 'You have 2 — that’s the limit')
+      : g.me.coins < item.price ? pick(`Brakuje ${item.price - g.me.coins} coins`, `${item.price - g.me.coins} coins short`)
+      : `${pick('Kup na zapas', 'Buy a spare')} · ${item.price} coins`;
+    return `<article class="combat-item"><div class="combat-item-head"><span>${item.icon}</span><strong>${esc(pick(item.pl, item.en))}</strong><small>×${item.qty}</small></div><p>${descriptions[item.id]}</p><div class="combat-actions"><button class="h-button secondary" data-buy="${item.id}" ${busy || !g.open || g.me.coins < item.price || item.qty >= 2 ? 'disabled' : ''}>${label}</button></div></article>`;
+  }).join('');
 }
 
+// Dziennik jak w wężach: jeden skok to jeden blok (start → zbicia i klątwy w trakcie →
+// ucieczka albo wpadka), domyślnie zwinięty, z awatarami osób, których dotyczy.
+// Skok nie ma klucza tury w bazie, więc blok składamy z kolejności zdarzeń gracza.
+const activityOpen = new Set();
+const ACTIVITY_END = ['bank', 'auto_bank', 'caught', 'smoke_escape', 'jackpot'];
+function activityTime(value) {
+  return Date.parse(String(value).includes('T') ? value : `${String(value).replace(' ', 'T')}Z`) || 0;
+}
+function activityPeople() {
+  const people = new Map();
+  for (const p of [...game.leaderboard, ...game.board.players]) if (p.player_id != null) people.set(p.player_id, p);
+  return people;
+}
+function miniPawn(id, people, fallbackName) {
+  const p = people.get(id) || { player_id: id, nickname: fallbackName || '?' };
+  return `<span class="act-mini" title="${esc(p.nickname)}">${slPawnHtml(p, { noTip: true })}</span>`;
+}
 function renderActivity() {
   const texts = {
     launch: () => pick('Nowa robota! Biurowy Skok otwarty.', 'New job! Office Heist is open.'),
     start: () => pick('rozpoczyna skok.', 'starts a heist.'),
-    bank: a => pick(`zabezpiecza ${fmt(a)} łupu.`, `secures ${fmt(a)} loot.`),
+    bank: a => pick(`ucieka z łupem: +${fmt(a)} pkt i coins.`, `escapes with the loot: +${fmt(a)} pts and coins.`),
     auto_bank: a => pick(`kończy dzień z ${fmt(a)} zabezpieczonego łupu.`, `ends the day with ${fmt(a)} loot secured.`),
     caught: a => pick(`wpada! Ratuje ${fmt(a)} łupu.`, `gets caught! Saves ${fmt(a)} loot.`),
-    smoke_escape: a => pick(`ratuje w dymie ${fmt(a)} łupu.`, `saves ${fmt(a)} loot with smoke.`),
-    jackpot: a => pick(`czyści cały skarbiec! +${fmt(a)} pkt.`, `clears the vault! +${fmt(a)} pts.`),
+    smoke_escape: a => pick(`wpada, ale ratuje w dymie ${fmt(a)} łupu.`, `gets caught but saves ${fmt(a)} loot with smoke.`),
+    jackpot: a => pick(`przechodzi całą trasę! +${fmt(a)} pkt.`, `completes the whole route! +${fmt(a)} pts.`),
     prank: () => pick('zostawia komuś fałszywy trop.', 'leaves someone a false trail.'),
     wordle: () => pick('rozwiązuje Wordle i dostaje 10 coins.', 'solves Wordle and earns 10 coins.'),
     office: () => pick('odbiera 10 coins za biuro.', 'claims 10 coins for office attendance.'),
@@ -212,11 +326,48 @@ function renderActivity() {
     vault: () => pick('Wspólny sejf otwarty! Po 50 coins dla ekipy.', 'Shared vault open! 50 coins for the crew.'),
     week_closed: () => pick('Tydzień zamknięty. Podium czeka na całą ekipę.', 'Week closed. The podium awaits the whole crew.'),
   };
-  const social = game.board.events.filter(e => !['move', 'start', 'bank', 'caught'].includes(e.kind)).map(e => ({
-    ...e, social: true, player_id: e.source ?? e.target,
-  }));
-  const rows = [...game.activity, ...social].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 35);
-  $('activity').innerHTML = rows.map(a => `<div class="activity-row${a.player_id === game.me.player_id ? ' is-me' : ''}">${a.social ? esc(HEIST_BOARD.describe(a)) : `${a.nickname ? `<strong>${esc(a.nickname)}</strong> ` : ''}${esc((texts[a.kind] || (() => ''))(a.amount))}`}<time datetime="${esc(a.created_at)}">${dateText(a.created_at.replace(' ', 'T') + (a.created_at.includes('Z') ? '' : 'Z'), true)}</time></div>`).join('');
+  // Ikona stoi na początku wiersza, przed nickiem — „Ala 💰 ucieka" czytało się źle.
+  const icons = { start: '🎒', bank: '💰', auto_bank: '💰', caught: '🚨', smoke_escape: '💨', jackpot: '💎', prank: '🃏', wordle: '🟩', office: '☕', vault: '🔐', week_closed: '🏆', launch: '📣', ticket_exchange: '🎟️' };
+  const me = game.me.player_id, people = activityPeople();
+  const entries = [
+    ...game.activity.map(a => ({ ...a, key: `a${a.id}`, actor: a.player_id, others: [], html: `${icons[a.kind] ? `${icons[a.kind]} ` : ''}${a.nickname ? `<strong>${esc(a.nickname)}</strong> ` : ''}${esc((texts[a.kind] || (() => ''))(a.amount))}` })),
+    // Ruchy, starty i ucieczki z mapy dublują wpisy dziennika, więc zostają tylko interakcje.
+    ...game.board.events.filter(e => !['move', 'start', 'bank', 'caught'].includes(e.kind)).map(e => ({
+      ...e, key: `s${e.id}`, social: true, actor: e.kind.endsWith('_fired') ? e.target : e.source,
+      others: [e.source, e.target].filter(id => id != null), html: esc(HEIST_BOARD.describe(e)) })),
+  // Dziennik ma czas z dokładnością do sekundy, a zdarzenia mapy do milisekundy. W tej
+  // samej sekundzie start musi stać przed zbiciem, a ucieczka po nim — inaczej blok
+  // skoku zamykał się przed własnym zbiciem.
+  ].filter(e => e.html).map(e => ({ ...e, ms: activityTime(e.created_at) + (e.social ? 0 : e.kind === 'start' ? 0 : 999) }))
+    .sort((a, b) => a.ms - b.ms || (a.social === b.social ? 0 : a.social ? 1 : -1) || a.id - b.id);
+  const blocks = [], openRun = new Map();
+  for (const e of entries) {
+    const run = e.actor != null ? openRun.get(e.actor) : null;
+    if (!e.social && e.kind === 'start') {
+      const block = { key: e.key, owner: e.actor, items: [e] };
+      blocks.push(block); openRun.set(e.actor, block);
+    } else if (run) {
+      run.items.push(e);
+      if (!e.social && ACTIVITY_END.includes(e.kind)) { run.closed = true; openRun.delete(e.actor); }
+    } else blocks.push({ key: e.key, owner: e.actor, items: [e] });
+  }
+  for (const b of blocks) b.ms = b.items.at(-1).ms;
+  const shown = blocks.sort((a, b) => b.ms - a.ms).slice(0, 30);
+  const time = ms => `<time datetime="${new Date(ms).toISOString()}">${dateText(new Date(ms).toISOString(), true)}</time>`;
+  $('activity').innerHTML = shown.map(b => {
+    const mine = b.items.some(e => e.actor === me || e.others.includes(me));
+    if (b.items.length === 1) return `<div class="activity-row${mine ? ' is-me' : ''}"><span>${b.items[0].html}</span>${time(b.ms)}</div>`;
+    const last = b.items.at(-1), open = activityOpen.has(b.key);
+    // Nagłówek mówi, jak skok się skończył; w trakcie — że trwa.
+    const owner = b.items[0].nickname ? `<strong>${esc(b.items[0].nickname)}</strong> ` : '';
+    const head = b.closed ? last.html : `${owner}${pick('jest na skoku', 'is on a heist')} <em class="act-live">${pick('w trakcie', 'in progress')}</em>`;
+    const others = [...new Set(b.items.flatMap(e => e.others))].filter(id => id !== b.owner);
+    const extra = b.items.filter(e => e.social).length;
+    return `<div class="activity-block${mine ? ' is-me' : ''}${open ? ' is-open' : ''}">
+      <button class="activity-row activity-head" data-activity-toggle="${b.key}" aria-expanded="${open}"><span>${head}${extra ? ` <span class="act-count">+${extra} ${pick('akcji', 'actions')}</span>` : ''}</span>${time(b.ms)}${others.length ? `<span class="act-people">${others.map(id => miniPawn(id, people)).join('')}</span>` : ''}</button>
+      ${open ? `<div class="activity-sub">${b.items.map(e => `<div class="activity-row">${e.html}${time(e.ms)}</div>`).join('')}</div>` : ''}
+    </div>`;
+  }).join('') || `<p class="empty-note">${pick('Jeszcze cicho. Pierwszy skok zapisze się tutaj.', 'Quiet so far. The first heist will show up here.')}</p>`;
 }
 
 function resultText(result) {
@@ -302,6 +453,18 @@ function renderWardrobe() {
 }
 
 document.addEventListener('click', async e => {
+  const toggle = e.target.closest('[data-activity-toggle]');
+  if (toggle) {
+    const key = toggle.dataset.activityToggle;
+    if (activityOpen.has(key)) activityOpen.delete(key); else activityOpen.add(key);
+    renderActivity(); return;
+  }
+  // Wejście odpala się prosto z karty pokoju na mapie — wybór celu i ruch w jednym kliknięciu.
+  const enter = e.target.closest('[data-enter]');
+  if (enter && !enter.disabled && !busy) {
+    selectedNode = Number(enter.dataset.enter);
+    await act('explore', { style: enter.dataset.style }); return;
+  }
   const destination = e.target.closest('[data-destination]');
   if (destination && !destination.disabled && !busy) { selectedNode = Number(destination.dataset.destination); renderKey = ''; render(); return; }
   const arm = e.target.closest('[data-arm]');
@@ -366,12 +529,6 @@ $('ranking-season').addEventListener('change', async e => {
   } catch (error) { toast(error.message); selectedArchive = 'live'; $('ranking-season').value = 'live'; renderRanking(); }
 });
 
-document.addEventListener('change', e => {
-  if (e.target.id === 'destination-select') {
-    selectedNode = Number(e.target.value);
-    renderKey = ''; render();
-  }
-});
 
 $('rules-open').addEventListener('click', () => $('rules-dialog').showModal());
 $('wardrobe-open').addEventListener('click', () => {

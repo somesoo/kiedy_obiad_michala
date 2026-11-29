@@ -102,4 +102,11 @@ I18N.add({
   'Nie ma takiego zakończonego tygodnia.': 'No such completed week.',
   'Bilet na dodatkowy Biurowy Skok — zostaje na później': 'An extra Office Heist ticket — saved for later',
   'Węże zostały zakończone. Gramy teraz w Biurowy Skok.': 'Snakes has ended. We’re playing Office Heist now.',
+  // Przegląd UX 29.11.2026: legenda mapy, dolny komentarz, nagłówki.
+  'TY': 'YOU', 'Łup w torbie gracza': 'Loot in a player’s bag',
+  'Pokój, do którego możesz wejść': 'A room you can enter',
+  'Wejście do pełnego pokoju zbija rywala do Lobby': 'Entering a full room bumps a rival back to Lobby',
+  'Tu pojawiają się na żywo zbicia, mrozy i ucieczki ekipy.': 'Live bumps, freezes and escapes from the crew show up here.',
+  'Wchodź do pokoi po łup i uciekaj, zanim włączy się alarm.': 'Enter rooms for loot and escape before the alarm goes off.',
+  'Darmowy gadżet': 'Free gadget', 'Jeden dziennie — wybierz moment.': 'One a day — pick your moment.',
 });

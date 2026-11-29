@@ -17,14 +17,15 @@ const HEIST_BOARD = (() => {
   function describe(e) {
     const a = e.source_name || pick('Ktoś', 'Someone'), b = e.target_name || pick('gracza', 'a player');
     return ({
-      bump: () => pick(`${a} zbija ${b}${e.to_node === 0 ? ' do Lobby' : ''}! +10 pkt, przejęte ${e.amount} ${e.detail === 'loot' ? 'łupu' : 'coins'}.`, `${a} bumps ${b}${e.to_node === 0 ? ' back to Lobby' : ''}! +10 pts, ${e.amount} ${e.detail === 'loot' ? 'loot' : 'coins'} taken.`),
-      cast_freeze: () => pick(`${a} rzuca mróz. Cel dowie się przy swoim ruchu.`, `${a} casts Freeze. The target finds out on their move.`),
-      cast_curse: () => pick(`${a} rzuca klątwę. Kto ją odpali?`, `${a} casts a curse. Who will trigger it?`),
-      freeze_fired: () => pick(`${b} zamarza! Jedno wejście bez łupu.`, `${b} freezes! One entry lost without loot.`),
-      curse_fired: () => pick(`${b} odpala klątwę: ${curseName(e.detail)}.`, `${b} triggers a curse: ${curseName(e.detail)}.`),
-      shield_block: () => pick(`Tarcza ${b} odbija atak ${a}.`, `${b}’s shield blocks ${a}’s attack.`),
-      bank: () => pick(`${a} zabezpiecza ${e.amount} łupu.`, `${a} secures ${e.amount} loot.`),
-      caught: () => pick(`Alarm! ${a} wraca do Lobby.`, `Alarm! ${a} returns to Lobby.`),
+      // Nicków nie odmieniamy („zbija Ewa" brzmiało jak błąd), więc strzałka mówi, kto komu.
+      bump: () => pick(`💥 ${a} → ${b}: zbicie do Lobby! +10 pkt, przejęte ${e.amount} ${e.detail === 'loot' ? 'łupu' : 'coins'}.`, `💥 ${a} → ${b}: bumped back to Lobby! +10 pts, ${e.amount} ${e.detail === 'loot' ? 'loot' : 'coins'} taken.`),
+      cast_freeze: () => pick(`❄️ ${a} rzuca mróz. Cel dowie się przy swoim ruchu.`, `❄️ ${a} casts Freeze. The target finds out on their move.`),
+      cast_curse: () => pick(`💀 ${a} rzuca klątwę. Kto ją odpali?`, `💀 ${a} casts a curse. Who will trigger it?`),
+      freeze_fired: () => pick(`❄️ ${b} zamarza! Jedno wejście bez łupu.`, `❄️ ${b} freezes! One entry lost without loot.`),
+      curse_fired: () => pick(`🌀 ${b} odpala klątwę: ${curseName(e.detail)}.`, `🌀 ${b} triggers a curse: ${curseName(e.detail)}.`),
+      shield_block: () => pick(`🛡️ ${a} → ${b}: tarcza odbija atak!`, `🛡️ ${a} → ${b}: the shield blocks the attack!`),
+      bank: () => pick(`💰 ${a} zabezpiecza ${e.amount} łupu.`, `💰 ${a} secures ${e.amount} loot.`),
+      caught: () => pick(`🚨 Alarm! ${a} wraca do Lobby.`, `🚨 Alarm! ${a} returns to Lobby.`),
       start: () => pick(`${a} dołącza do skoku.`, `${a} joins the heist.`),
       move: () => pick(`${a} zmienia pokój.`, `${a} moves to another room.`),
     })[e.kind]?.() || '';
@@ -35,7 +36,7 @@ const HEIST_BOARD = (() => {
   function render(g, selected, target, armed = null) {
     const root = document.getElementById('office-board');
     if (!root || !g.board) return;
-    const signature = JSON.stringify([g.server_date, g.board.week, g.board.version, g.board.size, g.me.revision, g.board.players, g.me.position, !!g.run, g.open, selected, target, armed, matchMedia('(max-width:850px)').matches, matchMedia('(max-width:600px)').matches]);
+    const signature = JSON.stringify([g.server_date, g.board.week, g.board.version, g.board.size, g.me.revision, g.board.players, g.me.position, !!g.run, g.open, g.daily.used, busy, selected, target, armed, matchMedia('(max-width:850px)').matches, matchMedia('(max-width:600px)').matches]);
     if (signature !== lastMarkup) {
       lastPosition = g.me.position;
       lastMarkup = signature;
@@ -45,33 +46,52 @@ const HEIST_BOARD = (() => {
       root.style.setProperty('--room-count', g.board.nodes.length);
       const lobbyColumns = Math.max(1, Math.min(16, Math.floor((root.clientWidth - 75) / 47)));
       const paths = g.board.nodes.flatMap(n => n.links.filter(id=>id>n.id).map(id=>`<path d="M${n.cx} ${n.cy}L${g.board.nodes[id].cx} ${g.board.nodes[id].cy}"/>`)).join('');
+      // Kogo zbije wejście do pełnego pokoju: wybrany pionek albo, bez wyboru, najbogatsza
+      // torba — tak samo jak rozstrzyga serwer, żeby karta nie obiecywała innej ofiary.
+      const victimIn = id => {
+        const rivals = g.board.players.filter(p => p.position === id && p.can_bump);
+        return rivals.find(p => p.player_id === target) || [...rivals].sort((a, b) => b.loot - a.loot)[0] || null;
+      };
+      const pctClass = risk => risk >= 25 ? 'high' : risk >= 10 ? 'medium' : 'low';
       root.innerHTML = `<svg class="tactical-connections" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${paths}</svg>` + [...g.board.nodes].reverse().map(n => {
         const players = g.board.players.filter(p => p.position === n.id);
         const mine = n.id === current.id, reachable = current.links.includes(n.id);
         const ordered = [...players].sort((a, b) => Number(b.is_me) - Number(a.is_me)
           || Number(b.player_id === target) - Number(a.player_id === target) || b.loot - a.loot);
         const shown = n.safe ? ordered : ordered.slice(0, n.capacity), slotCount = n.safe ? Math.max(1, shown.length) : n.capacity;
-        const theme = HEIST_WINTER.rooms[n.winterTheme ?? n.level] || HEIST_WINTER.rooms.at(-1);
-        const roomState = mine ? pick('Jesteś tutaj', 'You are here') : armed ? reachable ? pick('W zasięgu ataku', 'In attack range') : pick('Poza zasięgiem', 'Out of range')
-          : !n.can_enter ? pick('Pełny · gracze chronieni', 'Full · players protected')
-          : n.safe ? pick('Bezpieczna poczekalnia', 'Safe waiting lobby')
-          : players.length >= n.capacity ? pick('Pełny pokój · możliwe zbicie', 'Full room · bump possible')
-          : pick('Jest wolne miejsce', 'A spot is available');
+        const full = !n.safe && players.filter(p => !p.is_me).length >= n.capacity;
+        const victim = reachable && full ? victimIn(n.id) : null;
         const canChoose = !armed && g.run && g.open && reachable && n.can_enter;
+        // Stan pokoju pokazujemy tylko wtedy, gdy coś znaczy. „Jest wolne miejsce" na
+        // każdej karcie było szumem, który zagłuszał ważne komunikaty.
+        const roomState = mine ? pick('Jesteś tutaj', 'You are here')
+          : armed ? reachable ? pick('W zasięgu ataku', 'In attack range') : pick('Poza zasięgiem', 'Out of range')
+          : reachable && !n.can_enter ? pick('Pełny · gracze chronieni', 'Full · players protected')
+          : victim ? pick(`Pełny · zbijesz: ${victim.nickname}`, `Full · you bump: ${victim.nickname}`)
+          : n.safe ? pick('Bezpieczna poczekalnia', 'Safe waiting room')
+          : full ? pick('Pełny pokój', 'Full room')
+          : reachable && !g.run && g.open && g.daily.used < g.daily.max_runs ? pick('Rozpocznij skok, żeby tu wejść', 'Start a heist to enter')
+          : '';
         const mobile = matchMedia('(max-width:600px)').matches;
         const columns = Math.min(n.safe ? (mobile ? 3 : lobbyColumns) : (mobile ? 2 : 4), slotCount);
-        const entry = n.entry_options[0];
         const direction = n.col > current.col ? '→' : n.col < current.col ? '←' : n.row < current.row ? '↑' : '↓';
+        const [quiet, bold] = n.entry_options;
+        // Wejście odpala się z karty pokoju: wybór celu i ruch są w jednym miejscu.
+        const tactics = n.safe
+          ? (canChoose
+            ? `<button class="room-go go-lobby" data-enter="${n.id}" data-style="careful" ${busy ? 'disabled' : ''}><span>🏁 ${pick('Wróć do Lobby i zakończ skok', 'Return to Lobby and end the heist')}</span><small>${pick('0% ryzyka · łup bezpieczny · pionek poza zasięgiem zbić', '0% risk · loot secured · pawn safe from bumps')}</small></button>`
+            : `<span class="room-note">${pick('Bez łupu i bez ryzyka. Tu nikt Cię nie zbije.', 'No loot, no risk. Nobody can bump you here.')}</span>`)
+          : canChoose
+            ? [quiet, bold].map(o => `<button class="room-go go-${o.style}" data-enter="${n.id}" data-style="${o.style}" ${busy ? 'disabled' : ''}><span>${o.style === 'careful' ? pick('🤫 Po cichu', '🤫 Quiet') : pick('🔥 Na całość', '🔥 Go big')}</span><small><b>+${o.min}–${o.max}</b> ${pick('łupu', 'loot')} · <b class="risk-${pctClass(o.risk)}">${o.risk}%</b> ${pick('wpadki', 'caught')}</small></button>`).join('')
+            : [quiet, bold].map(o => `<span class="room-odds"><em>${o.style === 'careful' ? pick('Po cichu', 'Quiet') : pick('Na całość', 'Go big')}</em> <b>${o.min}–${o.max}</b> · <b class="risk-${pctClass(o.risk)}">${o.risk}%</b></span>`).join('');
         return `<div class="winter-floor" style="grid-column:${n.col + 1};grid-row:${n.row + 1};--slot-columns:${columns};--extra-rows:${Math.max(0, Math.ceil(slotCount / columns) - 1)}">
-          <span class="floor-number" aria-label="${pick('Pokój', 'Room')} ${n.level}"><small>${n.safe ? pick('START', 'START') : pick('POKÓJ', 'ROOM')}</small><strong>${String(n.level).padStart(2, '0')}</strong></span>
-          <section class="office-room winter-room room-${n.level}${mine ? ' my-room' : ''}${selected === n.id ? ' selected-room' : ''}${reachable ? ' reachable' : ''}${!n.safe && players.length >= n.capacity ? ' full-room' : ''}${n.safe ? ' safe-room' : ''}${armed && reachable ? ' attack-room' : ''}" data-office-node="${n.id}" aria-label="${esc(pick(n.name, n.name_en))}">
+          <section class="office-room winter-room room-${n.level}${mine ? ' my-room' : ''}${selected === n.id ? ' selected-room' : ''}${reachable ? ' reachable' : ''}${canChoose ? ' can-enter' : ''}${full ? ' full-room' : ''}${n.safe ? ' safe-room' : ''}${armed && reachable ? ' attack-room' : ''}" data-office-node="${n.id}" aria-label="${esc(pick(n.name, n.name_en))}">
             ${HEIST_WINTER.scene(n.winterTheme ?? n.level)}
-            <button class="office-door" data-destination="${n.id}" ${canChoose ? '' : 'disabled'} aria-pressed="${selected === n.id}" title="${esc(pick(n.name, n.name_en))}"><span>${reachable ? `<i class="route-arrow" aria-hidden="true">${direction}</i>` : ''}${esc(pick(n.name, n.name_en))}</span><small>${esc(roomState)}</small><b class="room-occupancy">${n.safe ? players.length : `${players.length}<i>/</i>${n.capacity}`} </b></button>
-            <div class="room-tactics">${n.safe ? `<span>${pick('Bezpieczny powrót i zabezpieczenie torby', 'Safe return and banking your bag')}</span>` : `<span>${pick('Po cichu', 'Quiet')}: <b>${entry.min}–${entry.max}</b> ${pick('łupu', 'loot')}</span><span class="risk-${entry.risk>=25?'high':entry.risk>=10?'medium':'low'}"><b>${entry.risk}%</b> ${pick('ryzyka', 'risk')}</span>`}</div>
-            <div class="room-crew">${shown.map(p => `<button class="map-player${p.is_me ? ' is-me' : ''}${target === p.player_id ? ' is-target' : ''}${armed && p.can_attack ? ' attack-target' : ''}${armed && !p.can_attack ? ' out-of-range' : ''}" data-map-player="${p.player_id}" ${p.is_me || (armed && !p.can_attack) ? 'disabled' : ''} title="${esc(p.nickname)} · ${p.loot} ${pick('w torbie', 'in bag')}" aria-label="${esc(armed ? pick('Rzuć na', 'Cast on') : pick('Wybierz gracza', 'Select player'))} ${esc(p.nickname)}">${slPawnHtml(p, { noTip: true })}<span class="map-player-name">${esc(p.nickname)}</span>${p.loot ? `<span class="map-bag">${p.loot}</span>` : ''}${p.is_me ? `<span class="pawn-you">${pick('TY', 'YOU')}</span>` : ''}</button>`).join('')}${!n.safe ? Array.from({ length: Math.max(0, n.capacity - shown.length) }, () => `<button class="room-vacancy" data-destination="${n.id}" ${canChoose ? '' : 'disabled'} aria-label="${pick('Wolne miejsce w pokoju', 'Free spot in')} ${esc(pick(n.name, n.name_en))}"><span>＋</span><small>${pick('Wolne', 'Free')}</small></button>`).join('') : ''}${players.length > shown.length ? `<button class="crew-overflow" data-room-players="${n.id}" aria-label="${esc(pick('Wszyscy gracze w pokoju', 'All players in room'))} ${esc(pick(n.name, n.name_en))}">+${players.length - shown.length}</button>` : ''}</div>
-            <span class="room-flavor" aria-hidden="true">${esc(pick(...theme.note))}</span>
+            <button class="office-door" data-destination="${n.id}" ${reachable && !armed ? '' : 'disabled'} aria-pressed="${selected === n.id}" title="${esc(pick(n.name, n.name_en))}"><span>${reachable && !mine ? `<i class="route-arrow" aria-hidden="true">${direction}</i>` : ''}${esc(pick(n.name, n.name_en))}</span>${roomState ? `<small>${esc(roomState)}</small>` : ''}<b class="room-occupancy" title="${pick('Zajęte miejsca', 'Occupied spots')}">${n.safe ? players.length : `${players.length}<i>/</i>${n.capacity}`}</b></button>
+            <div class="room-tactics${canChoose ? ' is-actionable' : ''}">${tactics}</div>
+            <div class="room-crew">${shown.map(p => `<button class="map-player${p.is_me ? ' is-me' : ''}${target === p.player_id ? ' is-target' : ''}${victim && victim.player_id === p.player_id && !armed ? ' is-victim' : ''}${armed && p.can_attack ? ' attack-target' : ''}${armed && !p.can_attack ? ' out-of-range' : ''}" data-map-player="${p.player_id}" ${p.is_me || (armed && !p.can_attack) ? 'disabled' : ''} title="${esc(p.nickname)} · ${p.loot} ${pick('łupu w torbie', 'loot in bag')}" aria-label="${esc(armed ? pick('Rzuć na', 'Cast on') : pick('Wybierz gracza', 'Select player'))} ${esc(p.nickname)}">${slPawnHtml(p, { noTip: true })}<span class="map-player-name">${esc(p.nickname)}</span>${p.loot ? `<span class="map-bag">${p.loot}</span>` : ''}${p.is_me ? `<span class="pawn-you">${pick('TY', 'YOU')}</span>` : ''}</button>`).join('')}${!n.safe ? Array.from({ length: Math.max(0, n.capacity - shown.length) }, () => `<span class="room-vacancy" aria-label="${pick('Wolne miejsce w pokoju', 'Free spot in')} ${esc(pick(n.name, n.name_en))}"><small>${pick('wolne', 'free')}</small></span>`).join('') : ''}${players.length > shown.length ? `<button class="crew-overflow" data-room-players="${n.id}" aria-label="${esc(pick('Wszyscy gracze w pokoju', 'All players in room'))} ${esc(pick(n.name, n.name_en))}">+${players.length - shown.length}</button>` : ''}</div>
           </section>
-        </div>`;
+                </div>`;
       }).join('') + '<div class="office-fx" aria-hidden="true"></div>';
       if (!reduced()) for (const el of root.querySelectorAll('.room-crew [data-map-player]')) {
         const before = previous.get(el.dataset.mapPlayer);

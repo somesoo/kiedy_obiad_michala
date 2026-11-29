@@ -34,13 +34,13 @@
   <div id="connection" class="connection" role="status" hidden></div>
   <main class="heist-layout" id="game" hidden>
     <section class="operation" aria-labelledby="operation-title">
-      <div class="operation-heading"><div><p class="eyebrow" id="operation-date"></p><h1 id="operation-title">Biuro po godzinach.</h1><p class="holiday-intro">Wybierz trasę, przejmij pokój i zabezpiecz łup.</p></div><span class="status-chip" id="office-hours"></span></div>
+      <div class="operation-heading"><div><p class="eyebrow" id="operation-date"></p><h1 id="operation-title">Biuro po godzinach.</h1><p class="holiday-intro">Wchodź do pokoi po łup i uciekaj, zanim włączy się alarm.</p></div><span class="status-chip" id="office-hours"></span></div>
       <section class="office-map" aria-label="Wspólna mapa biura">
         <div class="office-map-heading"><div><span class="live-indicator" aria-hidden="true"></span><strong>Nasze biuro · wybierz trasę</strong></div><span id="board-crew-count"></span></div>
-        <div class="office-map-legend"><span>🟢 Twój pionek</span><span>💰 Niezabezpieczony łup</span><span>💥 Zbicie dopiero przy pełnym pokoju</span></div>
-        <div class="attack-toolbar"><div id="attack-controls" class="attack-controls"></div><p id="attack-hint" role="status"></p><span id="board-size-label"></span></div>
+        <div class="office-map-legend"><span><b class="legend-you">TY</b> Twój pionek</span><span><b class="legend-bag">17</b> Łup w torbie gracza</span><span><b class="legend-glow"></b> Pokój, do którego możesz wejść</span><span>💥 Wejście do pełnego pokoju zbija rywala do Lobby</span></div>
+        <div class="attack-toolbar"><div id="attack-controls" class="attack-controls"></div><p id="attack-hint" role="status"></p></div>
         <div class="office-map-viewport"><div id="office-board" class="office-board"></div></div>
-        <div class="office-map-bottom"><span id="board-commentary" role="status">Wolne miejsce zajmujesz bez zbijania. Pełny pokój oznacza zbicie.</span><div class="office-bag">W torbie <strong id="bag-amount">0</strong></div></div>
+        <div class="office-map-bottom"><span id="board-commentary" role="status">Tu pojawiają się na żywo zbicia, mrozy i ucieczki ekipy.</span><div class="office-bag">W torbie <strong id="bag-amount">0</strong></div></div>
       </section>
 
     </section>
@@ -49,7 +49,7 @@
       <div class="mission-console"><a href="#office-board" class="map-return">↑ Wróć na planszę</a>
       <div class="route" id="route" aria-label="Trasa skoku"></div>
       <section class="decision" id="decision" aria-label="Twój ruch"></section>
-      <section class="gadgets-section" aria-labelledby="gadgets-heading"><div class="section-line"><h2 id="gadgets-heading">Małe ułatwienie</h2><span>Jeden gadżet dziennie. Wybierz moment.</span></div><div id="gadgets" class="gadgets"></div></section>
+      <section class="gadgets-section" aria-labelledby="gadgets-heading"><div class="section-line"><h2 id="gadgets-heading">Darmowy gadżet</h2><span>Jeden dziennie — wybierz moment.</span></div><div id="gadgets" class="gadgets"></div></section>
       <details class="combat-panel"><summary id="combat-heading">Sklep i zapas przedmiotów <span id="my-shield-status"></span></summary><div id="combat-shop" class="combat-shop"></div></details>
       <div class="bonus-row"><a href="/wordle" class="bonus-card"><span>🟩</span><div><strong>Rozgryź Wordle</strong><small id="wordle-status">Odgadnięte hasło = 10 coins</small></div><span class="bonus-plus">+10</span></a><button id="office-claim" class="bonus-card"><span>☕</span><div><strong>Coins od Prezesa</strong><small id="office-status">Bonus za przyjście do biura</small></div><span class="bonus-plus">+10</span></button></div>
       </div>
@@ -59,7 +59,7 @@
       <section class="ranking-card"><div class="section-line"><h2>Ekipa w akcji</h2><span id="ranking-count"></span></div><label class="sr-only" for="ranking-season">Wybierz ranking</label><select id="ranking-season"><option value="live">Ten tydzień</option></select><div id="leaderboard"></div><div class="week-finale" id="week-finale"></div></section>
     <section class="activity-card"><div class="section-line"><h2>Wieści z korytarza</h2><span>Ostatnie akcje ekipy</span></div><div id="activity"></div></section>
   </main>
-  <a class="mobile-mission-link" href="#decision">Twój ruch ↓</a>
+  <div class="mobile-actionbar" id="mobile-actionbar" hidden></div>
   <footer class="heist-footer"><span data-content="heist.footer">Jeszcze jeden pokój… czy pora brać nogi za pas?</span><a href="/skok/admin">Panel admina</a></footer>
   <dialog id="login-dialog" class="h-dialog"><div class="login-art" aria-hidden="true">◇</div><p class="eyebrow">NOWA ROBOTA. ZNAJOMA EKIPA.</p><h2>Wchodzisz w to?</h2><p data-content="heist.login">To samo konto co w Wordle i wężach. Twój nick, zdjęcie, medale i garderoba przechodzą dalej.</p><form id="login-form"><label for="login-nick">Twój nick</label><input id="login-nick" minlength="2" maxlength="20" autocomplete="nickname" required placeholder="np. Kacper_dev"><p id="login-error" class="h-error" role="alert"></p><button class="h-button primary" type="submit">Dołącz do ekipy</button></form></dialog>
   <dialog id="rules-dialog" class="h-dialog rules-dialog"><button class="dialog-close" data-close="rules-dialog" aria-label="Zamknij">✕</button><p class="eyebrow">PLAN JEST PROSTY</p><h2>Jeszcze jeden pokój?</h2><div data-content="heist.quick_rules"></div><details class="rules-details"><summary>Szczegóły zasad</summary><div data-content="heist.rules"></div></details><button class="h-button primary" data-close="rules-dialog">Wszystko jasne</button></dialog>

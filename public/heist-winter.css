@@ -242,3 +242,215 @@
 .winter-heist .room-vacancy { height:43px; }
 @media(max-width:1100px) { .winter-heist .office-board { gap:16px 13px; } .winter-floor { padding-left:18px; } .floor-number { width:15px; } .floor-number strong { font-size:13px; } .winter-heist .office-door span { font-size:10px; } .room-tactics { font-size:8px; padding:4px 6px; } }
 @media(max-width:600px) { .winter-heist .office-board { --room-height:175px; gap:13px 8px; } .winter-floor { padding-left:0; } .floor-number { display:none; } .winter-heist .office-door { height:48px; min-height:48px; padding:6px 32px 5px 6px; } .winter-heist .office-door span { font-size:9px; } .winter-heist .office-door small { font-size:6px; } .room-occupancy { right:5px; top:9px; font-size:12px; } .room-tactics { top:48px; display:block; font-size:7px; line-height:1.4; } .room-tactics>span { display:block; } .winter-heist .room-crew { bottom:4px; } .winter-heist .map-player .sl-pawn-wrap { width:29px; height:29px; } .winter-heist .map-player-name { font-size:7px; } }
+
+/* ===== Przegląd UX 29.11.2026: czytelność, kolory i jedno miejsce na ruch =====
+   Zasady: żaden tekst dla gracza poniżej 11 px (wcześniej 6–10 px), żywsze kolory jak
+   w wężach (limonka = Ty, złoto = główna akcja i łup), a wejście do pokoju klika się
+   prosto w karcie pokoju. Ten blok stoi na końcu, więc wygrywa z warstwami wyżej. */
+.winter-heist {
+  --accent:#b4f08a; --gold:#f5c842; --quiet:#3fbf94; --bold:#ff8a3d; --danger:#ff6b5b;
+  background:#0f1a24 radial-gradient(ellipse 120% 60% at 30% 0%,#1d3a4a 0%,#0f1a24 70%) no-repeat;
+}
+.winter-heist .heist-header { background:#152733; }
+.winter-heist .heist-brand small { font-size:10px; }
+.winter-heist .brand-mark { color:var(--gold); border-color:#f5c84277; background:#f5c84214; }
+.winter-heist .h-link { font-size:14px!important; color:#dbe7ea; }
+.winter-heist .heist-ribbon { font-size:12px; background:#24452f; color:#d6f5c2; padding:6px 18px; }
+.winter-heist #operation-date { font-size:11px; }
+.holiday-intro { font-size:14px; color:#c3d4da; }
+.winter-heist .status-chip { font-size:12px; color:#d6f5c2; border-color:#b4f08a77; background:#b4f08a18; padding:6px 10px; }
+.winter-heist .status-chip.closed { color:#ffc1b8; border-color:#ff6b5b88; background:#ff6b5b18; }
+
+/* Mapa */
+.winter-heist .office-map { background:#162a35; border-color:#5f808a88; }
+.winter-heist .office-map-heading strong { font-size:16px; }
+.winter-heist .office-map-heading>span { font-size:12px; }
+.winter-heist .live-indicator { background:var(--accent); box-shadow:0 0 10px #b4f08a99; }
+.winter-heist .office-map-legend { font-size:12px; color:#c6d7dd; gap:6px 18px; padding:7px 14px 9px; align-items:center; }
+.office-map-legend>span { display:inline-flex; align-items:center; gap:6px; }
+.legend-you { font-size:10px; font-weight:800; background:var(--accent); color:#1b3315; border-radius:4px; padding:1px 5px; }
+.legend-bag { font-size:11px; font-weight:800; background:var(--gold); color:#2a2208; border-radius:6px; padding:0 5px; }
+.legend-glow { display:inline-block; width:16px; height:12px; border:2px solid var(--gold); border-radius:3px; box-shadow:0 0 8px #f5c84288; }
+.winter-heist .attack-toolbar { padding:9px 14px; gap:8px 14px; }
+.winter-heist .attack-slot,.winter-heist .cancel-attack { min-height:40px; padding:6px 12px; }
+.winter-heist .attack-slot>span { font-size:20px; }
+.winter-heist .attack-slot strong { font-size:13px; }
+.winter-heist .attack-slot small { font-size:12px; }
+.winter-heist .attack-slot:disabled { opacity:.6; }
+.winter-heist .attack-slot.is-blocked small { color:#ffc9a8; }
+.winter-heist .cancel-attack { font-size:13px; color:#ffd7a8; }
+.winter-heist #attack-hint { font-size:13px; color:#d2e0e4; }
+
+.winter-heist .office-board { --room-height:clamp(185px,calc((100svh - 380px)/3),222px); gap:18px 24px; }
+.winter-floor { padding-left:0; }
+.winter-heist .office-room { height:calc(var(--room-height) + var(--extra-rows)*60px); border:2px solid #7f9aa2; border-radius:8px; background:#8ea2a8; }
+.winter-room-scene { filter:saturate(1.45) brightness(1.04) contrast(1.06); border-radius:6px; }
+.winter-heist .office-door { height:46px; min-height:46px; padding:6px 52px 5px 11px; background:#183441f2; border-radius:6px 6px 0 0; }
+.winter-heist .office-door span { font-size:15px; }
+.winter-heist .office-door small { font-size:12px; margin-top:2px; color:#cfdde2; }
+.winter-heist .office-door:disabled { cursor:default; }
+.route-arrow { font-size:16px; color:var(--gold); }
+.room-occupancy { font-size:17px; top:11px; right:11px; color:#e7f0ec; }
+.room-occupancy i { font-size:12px; }
+.winter-heist .full-room .room-occupancy { color:#ffb3a8; }
+.room-tactics { top:46px; padding:6px 8px; font-size:12px; gap:6px; background:#132b36ee; color:#d5e3e7; align-items:center; flex-wrap:wrap; }
+.room-tactics b { color:#fff6d8; }
+.room-tactics .risk-low { color:#8ff0a0; }
+.room-tactics .risk-medium { color:#ffd166; }
+.room-tactics .risk-high { color:#ff8f80; }
+.room-odds em { font-style:normal; color:#aac0c7; }
+.room-note { color:#cfe8d2; }
+.room-go { flex:1 1 0; min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:1px; padding:5px 9px; border-radius:6px; border:1px solid transparent; cursor:pointer; text-align:left; line-height:1.2; transition:transform .12s,filter .12s; }
+.room-go>span { font-size:13px; font-weight:800; }
+.room-go>small { font-size:11px; opacity:.95; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+.room-go.go-careful { background:#1f6f5b; border-color:#57d6ac; color:#eafff6; }
+.room-go.go-bold { background:#8a4419; border-color:#ffa463; color:#fff1e6; }
+.room-go.go-lobby { background:#2c5a3a; border-color:var(--accent); color:#efffe3; }
+.room-go b { color:inherit; }
+.room-go:not(:disabled):hover { transform:translateY(-1px); filter:brightness(1.15); }
+.room-go:disabled { opacity:.55; cursor:progress; }
+.room-go .risk-low { color:#b6ffc4; } .room-go .risk-medium { color:#ffe08a; } .room-go .risk-high { color:#ffc0b6; }
+/* Pokój, do którego da się teraz wejść, świeci złotem; mój pokój — limonką. */
+.winter-heist .office-room.can-enter { border-color:var(--gold); box-shadow:0 0 0 2px #f5c84255,0 0 22px #f5c84240; animation:room-call 2.4s ease-in-out infinite; }
+.winter-heist .office-room.my-room { border-color:var(--accent); box-shadow:0 0 0 2px #b4f08a66,0 0 18px #b4f08a33; }
+.winter-heist .office-room.selected-room:not(.can-enter) { border-color:#e9d39f; }
+.winter-heist .office-room.reachable:not(.can-enter):not(.my-room) { border-style:dashed; }
+@keyframes room-call { 50% { box-shadow:0 0 0 2px #f5c84288,0 0 30px #f5c84266; } }
+.winter-heist .room-crew { gap:4px 8px; bottom:6px; }
+.winter-heist .map-player { height:60px; }
+.winter-heist .map-player .sl-pawn-wrap { width:40px; height:40px; }
+.winter-heist .map-player .sl-pawn-avatar-empty { font-size:16px; }
+.winter-heist .map-player-name { font-size:11px; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:1px 5px; }
+.winter-heist .map-player.is-me .map-player-name { background:#3d7a2e; border-color:var(--accent); }
+.winter-heist .map-player.is-me .sl-pawn-avatar { border-color:var(--accent); box-shadow:0 0 0 2px #b4f08a88; }
+.winter-heist .map-bag { top:0; right:calc(50% - 31px); font-size:11px; font-weight:800; padding:0 5px; background:var(--gold); color:#2a2208; border-color:#fff0b3; }
+.pawn-you { top:-7px; font-size:9px; font-weight:800; background:var(--accent); color:#1b3315; padding:0 4px; }
+.winter-heist .map-player.is-victim .sl-pawn-avatar { border-color:var(--danger); box-shadow:0 0 0 3px #ff6b5b88; }
+.winter-heist .map-player.attack-target .sl-pawn-wrap { outline-color:#9ceaff; }
+.winter-heist .room-vacancy { height:46px; border-color:#ffffff88; background:#ffffff1f; }
+.winter-heist .room-vacancy>small { font-size:11px; color:#f3f6f1; }
+.winter-heist .crew-overflow { height:40px; font-size:13px; }
+.winter-heist .office-map-bottom { min-height:44px; padding:8px 14px; }
+.winter-heist #board-commentary { font-size:14px; color:#e2ecef; }
+.winter-heist .office-bag { font-size:11px; color:#c6d6db; }
+.winter-heist .office-bag strong { font-size:28px; color:var(--gold); }
+
+/* Prawa kolumna */
+.winter-heist .agent-card .eyebrow,.winter-heist .decision .eyebrow { font-size:11px; }
+.winter-heist .agent-title { font-size:12px; color:#e8d59c; }
+.winter-heist .agent-stats span { font-size:12px; }
+.winter-heist .agent-stats strong small { font-size:12px; }
+.winter-heist .route-stop { min-height:52px; font-size:11px; padding:5px 3px; line-height:1.2; }
+.winter-heist .route-stop span { font-size:15px; margin-bottom:2px; }
+.winter-heist .route-stop b { display:block; font-weight:650; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.winter-heist .route-stop small { display:block; color:var(--gold); font-weight:700; font-size:11px; }
+.winter-heist .route-stop:not(.complete):not(.current) { opacity:.6; }
+.winter-heist .route-stop.complete { color:#d9f5cd; border-color:#b4f08a77; }
+.winter-heist .route-stop.current { color:#fff2c2; border-color:var(--gold); background:#f5c84222; }
+.winter-heist .decision { padding:16px; background:#20394a; border:1px solid #7a9aa3aa; }
+.winter-heist .decision h2 { font-size:21px; }
+.winter-heist .decision p,.winter-heist .decision li { font-size:14px; color:#d3e1e6; line-height:1.5; }
+.winter-heist .runs-count { font-size:12px; color:#d6f5c2; white-space:nowrap; }
+.winter-heist .security-note { font-size:12px; color:#bcd0d6; }
+.winter-heist .h-button.primary { background:linear-gradient(180deg,#ffd75e,#f2b928); color:#2a2006; border-color:#ffe48f; box-shadow:0 3px 0 #a87a10; font-weight:800; }
+.winter-heist .h-button.primary:not(:disabled):hover { filter:brightness(1.06); }
+.winter-heist .h-button.primary:disabled { background:#3a4f57; color:#b7c6cb; border-color:#5f7880; box-shadow:none; }
+.winter-heist .decision .start-row .h-button { font-size:17px; padding:14px; }
+.bag-headline strong { color:var(--gold); font-size:30px; }
+.bag-headline small { font-size:14px; color:#cfdde2; font-weight:500; }
+.escape-button { width:100%; margin-top:12px; display:flex; flex-direction:column; padding:12px; }
+.escape-button .choice-label { font-size:17px; }
+.winter-heist .escape-button small { font-size:12px; margin-top:3px; opacity:.85; }
+.tutorial-steps { margin:10px 0 4px; padding-left:22px; display:grid; gap:7px; }
+.tutorial-steps li { color:#9fb4bb!important; }
+.tutorial-steps li.done { text-decoration:line-through; opacity:.7; }
+.tutorial-steps li.current { color:#fff6d8!important; font-weight:600; }
+.tutorial-steps li.current::marker { color:var(--gold); }
+.after-title { margin-top:10px; font-weight:700; color:#eef5f6!important; }
+.after-ideas { margin:6px 0 10px; padding-left:18px; display:grid; gap:5px; }
+.after-ideas a { color:var(--accent); }
+.winter-heist .result-amount { color:var(--gold); font-size:28px; }
+.winter-heist .run-flags { font-size:13px; color:#ffe08a; line-height:1.6; margin-top:8px; }
+.winter-heist .collision-preview { font-size:13px; color:#ffd4cc; background:#ff6b5b1c; border-color:#ff6b5b66; margin-top:10px; }
+.winter-heist .section-line h2 { font-size:15px; }
+.winter-heist .gadgets-section .section-line>span { font-size:12px; max-width:none; }
+.winter-heist .gadget { padding:9px 7px; }
+.winter-heist .gadget-icon { font-size:20px; }
+.winter-heist .gadget strong { font-size:13px; }
+.winter-heist .gadget small { font-size:11px; color:#c3d4da; }
+.winter-heist .gadget:disabled small { color:#ffd0b0; }
+.winter-heist .gadget.used small { color:#bfe8b0; }
+.winter-heist .combat-panel>summary { font-size:14px; color:#dfeaee; }
+.winter-heist .combat-item>p { font-size:13px; }
+.winter-heist .combat-actions .h-button { font-size:13px; }
+.winter-heist .bonus-card strong { font-size:14px; }
+.winter-heist .bonus-card small { font-size:12px; color:#c3d4da; }
+.winter-heist .bonus-card .bonus-plus { font-size:16px; color:var(--gold); }
+.winter-heist .shared-vault p,.winter-heist .shared-vault small { font-size:13px; color:#c3d4da; }
+.winter-heist .shared-vault progress { accent-color:var(--gold); }
+.winter-heist .shared-vault progress::-webkit-progress-value { background:var(--gold); }
+.winter-heist .heist-toast { font-size:15px; color:#2a2006; background:#ffe08a; border-color:#f2b928; box-shadow:0 8px 30px #0008; }
+
+/* Przyklejony panel ruchu bez tła nachodził przy przewijaniu na sejf i bonusy (tekst na
+   tekście). Ruch klika się teraz na mapie, więc panel może przewijać się normalnie. */
+.winter-heist .mission-console { position:static; }
+
+/* Dziennik w blokach jak w wężach */
+.winter-heist .activity-row { font-size:13px; color:#cad9de; }
+.winter-heist .activity-row time { font-size:11px; color:#9ab3bd; }
+.winter-heist .activity-row.is-me,.winter-heist .activity-block.is-me>.activity-head { box-shadow:inset 3px 0 0 var(--accent); padding-left:9px; }
+.activity-block { border-top:1px solid #5b758066; }
+.activity-block .activity-row { border-top:0; }
+.activity-head { display:block; width:100%; text-align:left; background:none; border:0; cursor:pointer; font:inherit; }
+.activity-head::before { content:'▸'; color:#9ab3bd; margin-right:6px; display:inline-block; transition:transform .15s; }
+.activity-block.is-open .activity-head::before { transform:rotate(90deg); }
+.activity-head:hover { background:#ffffff08; }
+.act-count { font-size:11px; color:#ffd7a8; background:#ff8a3d22; border-radius:9px; padding:0 7px; margin-left:4px; white-space:nowrap; }
+.act-live { font-style:normal; font-size:11px; color:#d6f5c2; background:#b4f08a22; border-radius:9px; padding:0 7px; }
+.act-people { display:flex; gap:3px; margin-top:4px; }
+.act-mini { display:inline-block; }
+.heist-page .act-mini .sl-pawn-wrap { width:20px; height:20px; }
+.heist-page .act-mini .sl-pawn-avatar-empty { font-size:10px; }
+.activity-sub { margin:0 0 8px 14px; border-left:2px solid #5b758088; padding-left:10px; }
+.activity-sub .activity-row { padding:6px 0; font-size:12px; }
+
+/* Telefon: przyklejony pasek ze startem i ucieczką zamiast pływającego „Twój ruch ↓" */
+.mobile-actionbar { display:none; }
+@media(max-width:850px) {
+  .mobile-mission-link { display:none!important; }
+  .mobile-actionbar:not([hidden]) { display:flex; position:fixed; left:0; right:0; bottom:0; z-index:30; align-items:center; gap:12px; padding:10px 14px calc(10px + env(safe-area-inset-bottom)); background:#0f1d27f2; border-top:1px solid #f5c84266; backdrop-filter:blur(6px); }
+  .mobile-actionbar .h-button { flex:1; font-size:16px; padding:12px; }
+  .mobile-bag { display:flex; flex-direction:column; line-height:1.1; color:#c6d6db; }
+  .mobile-bag small { font-size:11px; text-transform:uppercase; letter-spacing:1px; }
+  .mobile-bag strong { font-size:24px; color:var(--gold); }
+  .winter-heist .heist-footer { padding-bottom:90px; }
+  .winter-heist .map-player-name { font-size:11px; }
+  .winter-heist .office-door small { font-size:12px; }
+  .winter-heist .office-door span { font-size:15px; }
+}
+@media(max-width:600px) {
+  .winter-heist .office-board { --room-height:232px; gap:12px 8px; }
+  .winter-heist .office-door { height:50px; min-height:50px; padding:6px 38px 5px 8px; }
+  .winter-heist .office-door span { font-size:13px; }
+  .winter-heist .office-door small { font-size:11px; white-space:normal; line-height:1.15; }
+  .room-tactics { top:50px; display:flex; flex-direction:column; align-items:stretch; font-size:11px; padding:5px; gap:4px; }
+  .room-go { padding:4px 7px; flex:none; width:100%; box-sizing:border-box; }
+  .room-go>small { white-space:normal; }
+  .room-go>span { font-size:12px; }
+  .room-go>small { font-size:11px; }
+  .winter-heist .map-player .sl-pawn-wrap { width:36px; height:36px; }
+  .winter-heist .map-player-name { font-size:11px; }
+  .winter-heist .map-bag { right:calc(50% - 28px); }
+  .winter-heist .office-map-legend { font-size:12px; }
+  .winter-heist .attack-controls { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); width:100%; gap:6px; }
+  .winter-heist .attack-slot { flex-direction:column; gap:1px; padding:5px 4px; text-align:center; }
+  .winter-heist .attack-slot small { font-size:11px; }
+  .winter-heist .cancel-attack { grid-column:1/-1; }
+  .winter-heist #attack-hint { font-size:12px; }
+  .winter-heist #board-commentary { font-size:13px; }
+  .winter-heist .status-chip { font-size:11px; max-width:none; }
+  .holiday-intro { font-size:13px; max-width:none; }
+  .winter-heist .heist-ribbon { font-size:11px; }
+  .winter-heist .h-link { font-size:13px!important; }
+}
+@media(prefers-reduced-motion:reduce) { .winter-heist .office-room.can-enter { animation:none; } }
