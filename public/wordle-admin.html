@@ -134,6 +134,7 @@
         zostają nietknięte, nadpisywane są tylko przyszłe dni.
       </div>
       <div id="sets-list"></div>
+      <p style="font-size:12px;color:var(--text-muted)">Zestaw jest wspólny dla wszystkich graczy. W grudniu domyślny jest polski; angielski możesz wczytać zamiast niego. Zmiana języka interfejsu nie zmienia haseł.</p>
       <div class="error-msg" id="sets-err"></div>
     </div>
 
@@ -252,6 +253,7 @@
             <div class="set-title">${esc(s.label)}</div>
             <div class="set-meta">
               ${s.word_count} haseł · dni #${s.from_index}–#${s.to_index}
+              ${s.language ? ` · ${esc(s.language.toUpperCase())}` : ''}${s.autoload === false ? ' · zestaw alternatywny' : ''}
               · ${esc(s.from_date)} → ${esc(s.to_date)}
               ${s.frozen_days > 0
                 ? `<br>🔒 ${s.frozen_days} dni rozegranych zostaje bez zmian —

@@ -1,4 +1,5 @@
 I18N.add({
+  '1 skok dziennie · pon–pt, 8:00–20:00 · nowy ranking co tydzień': '1 heist a day · Mon–Fri, 8:00–20:00 · a fresh leaderboard every week',
   'Szczegóły zasad': 'Detailed rules',
   'Wybierz trasę, przejmij pokój i zabezpiecz łup.': 'Choose your route, take over a room and secure the loot.',
   'Nasze biuro · wybierz trasę': 'Our office · choose your route',
@@ -107,6 +108,6 @@ I18N.add({
   'Pokój, do którego możesz wejść': 'A room you can enter',
   'Wejście do pełnego pokoju zbija rywala do Lobby': 'Entering a full room bumps a rival back to Lobby',
   'Tu pojawiają się na żywo zbicia, mrozy i ucieczki ekipy.': 'Live bumps, freezes and escapes from the crew show up here.',
-  'Wchodź do pokoi po łup i uciekaj, zanim włączy się alarm.': 'Enter rooms for loot and escape before the alarm goes off.',
+  'Wchodź do pokoi po łup, łap prezenty od Mikołaja i uciekaj, zanim włączy się alarm.': 'Enter rooms for loot, grab Santa’s gifts and escape before the alarm goes off.',
   'Darmowy gadżet': 'Free gadget', 'Jeden dziennie — wybierz moment.': 'One a day — pick your moment.',
 });

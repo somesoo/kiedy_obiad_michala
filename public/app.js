@@ -315,7 +315,7 @@ function renderExpired(g) {
   const shareBtn = hadGuesses ? `<button class="btn-primary btn-share" id="btn-share">📋 Udostępnij wynik</button>` : '';
   return `
     <div class="review-panel lose">
-      <div class="review-headline lose">⏳ Czas na to hasło minął o północy. Było to: <span class="mono answer">${esc(g.answer)}</span></div>
+      <div class="review-headline lose">⏳ Wpisywanie zamknięte o ${(g.play_hours || {}).end || 20}:00. Hasło: <span class="mono answer">${esc(g.answer || '…')}</span></div>
       <div class="review-points muted">Nowe hasło pojawi się o ${g.new_word_hour || 8}:00</div>
       ${shareBtn}
       <div class="next-word-timer text-muted small">Nowe hasło za <span class="mono" id="next-word-timer">–</span></div>
@@ -594,15 +594,25 @@ function secondsUntilNextAppearance(newHour) {
   return secs + newHour * 3600;
 }
 
-function secondsUntilMidnight() {
+function secondsUntilClosing(endHour, closesAt) {
+  if (closesAt) return Math.max(0, Math.ceil((Date.parse(closesAt) - Date.now()) / 1000));
   const { h, mi, s } = warsawNowParts();
-  return 24 * 3600 - (h * 3600 + mi * 60 + s);
+  return Math.max(0, endHour * 3600 - (h * 3600 + mi * 60 + s));
 }
 
 function updateCountdown() {
   const g = state.game;
   const newHour = (g && g.new_word_hour) || 8;
+  const endHour = (g && g.play_hours && g.play_hours.end) || 20;
   const toNext = secondsUntilNextAppearance(newHour);
+  if (g && g.phase === 'live' && secondsUntilClosing(endHour, g.play_closes_at) === 0) {
+    g.phase = 'expired';
+    g.playable = false;
+    if (!['won', 'lost'].includes(g.status)) g.status = 'expired';
+    state.current = '';
+    renderGame();
+    loadGame();
+  }
 
   const barEl = document.getElementById('countdown-bar');
   const textEl = document.getElementById('countdown-text');
@@ -617,8 +627,7 @@ function updateCountdown() {
   } else if (g && g.phase === 'expired') {
     textEl.textContent = `🔒 Wpisywanie zamknięte — nowe hasło za ${fmtHMS(toNext)}`;
   } else if (g && g.phase === 'live') {
-    // W trakcie gry ważny jest deadline wpisywania (północ); nowe hasło i tak o 8:00
-    textEl.textContent = `⏳ Wpisujesz do północy (${fmtHMS(secondsUntilMidnight())}) · nowe hasło o ${newHour}:00`;
+    textEl.textContent = `⏳ Wpisujesz do ${endHour}:00 (${fmtHMS(secondsUntilClosing(endHour, g.play_closes_at))}) · nowe hasło o ${newHour}:00`;
   } else {
     textEl.textContent = `⏳ Nowe hasło za ${fmtHMS(toNext)}`;
   }

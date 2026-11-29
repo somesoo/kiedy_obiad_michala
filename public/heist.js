@@ -108,7 +108,7 @@ function render() {
   HEIST_BOARD.render(g, selectedNode, selectedTarget, armedPowerup);
   const nextKey = JSON.stringify([g.me.revision, g.server_date, g.open, g.daily.gadget, run && run.prank, selectedNode, selectedTarget, armedPowerup,
     g.board.players.map(p => [p.player_id, p.position, p.loot, p.can_bump, p.can_attack]), lastResult,
-    g.me.coins, g.shop, g.wordle && g.wordle.status, g.office_bonus && g.office_bonus.available, g.daily.used]);
+    g.me.coins, g.shop, g.gift, g.wordle && g.wordle.status, g.office_bonus && g.office_bonus.available, g.daily.used]);
   if (nextKey !== renderKey) {
     renderDecision(); renderGadgets(); renderCombat();
     renderKey = nextKey;
@@ -134,10 +134,45 @@ function render() {
   const ob = g.office_bonus;
   $('office-claim').disabled = busy || !ob || !ob.available;
   $('office-status').textContent = ob && ob.claimed_today ? pick('Dzisiejsze 10 coins odebrane', 'Today’s 10 coins claimed')
+    : !g.open ? pick('Bonus dostępny w godzinach gry', 'Bonus available during playing hours')
     : ob && ob.available ? pick('Jesteś w biurze. Odbierz 10 coins!', 'You’re in the office. Claim 10 coins!')
     : pick('10 coins odbierzesz z sieci biura', 'Claim 10 coins from the office network');
   renderMobileBar();
+  renderGift();
   if ($('wardrobe-dialog').open) renderWardrobe();
+}
+
+// Prezent od Mikołaja: baner nad mapą i jednorazowe okienko, gdy spadnie. Przed zrzutem
+// serwer nie zdradza ani pokoju, ani godziny, więc baner mówi tylko o oknie 9–15.
+function renderGift() {
+  const g = game, gift = g.gift || { status: 'none' }, banner = $('gift-banner');
+  const roomName = gift.room != null && g.board.nodes[gift.room] ? pick(g.board.nodes[gift.room].name, g.board.nodes[gift.room].name_en) : '';
+  const html = gift.status === 'pending'
+    ? pick(`🎁 Dziś między ${gift.window.from} a ${gift.window.to} Mikołaj zostawi w biurze prezent. Pierwsza osoba, która wejdzie do tego pokoju bez wpadki, dostaje dodatkowe pkt.`,
+      `🎁 Today between ${gift.window.from} and ${gift.window.to} Santa will drop a gift somewhere in the office. The first person to enter that room without getting caught gets bonus pts.`)
+    : gift.status === 'dropped'
+      ? pick(`🎁 Prezent czeka w pokoju: <strong>${esc(roomName)}</strong>! <b>+${gift.points} pkt</b> dla pierwszej osoby, która tam wejdzie bez wpadki.`,
+        `🎁 A gift is waiting in: <strong>${esc(roomName)}</strong>! <b>+${gift.points} pts</b> for the first person to get in without being caught.`)
+      : gift.status === 'claimed'
+        ? (gift.claimed_by === g.me.player_id
+          ? pick(`🎁 Dzisiejszy prezent jest Twój: <b>+${gift.points} pkt</b>. Jutro Mikołaj przyjdzie znowu.`, `🎁 Today’s gift is yours: <b>+${gift.points} pts</b>. Santa comes back tomorrow.`)
+          : pick(`🎁 Dzisiejszy prezent (${esc(roomName)}, +${gift.points} pkt) zgarnia: <strong>${esc(gift.claimed_by_name || '')}</strong>. Jutro kolejny.`, `🎁 Today’s gift (${esc(roomName)}, +${gift.points} pts) went to <strong>${esc(gift.claimed_by_name || '')}</strong>. Another one tomorrow.`))
+        : '';
+  banner.hidden = !html;
+  banner.className = `gift-banner gift-${gift.status}`;
+  if (banner.innerHTML !== html) banner.innerHTML = html;
+  // Okienko raz na dzień i urządzenie, tylko w godzinach gry (wtedy da się po niego pójść).
+  const seenKey = 'heist_gift_flash';
+  if (gift.status === 'dropped' && g.open && localStorage.getItem(seenKey) !== g.server_date && !document.querySelector('dialog[open]')) {
+    localStorage.setItem(seenKey, g.server_date);
+    document.querySelector('.heist-action-flash')?.remove();
+    const overlay = document.createElement('div');
+    overlay.className = 'heist-action-flash flash-gift';
+    overlay.setAttribute('role', 'status');
+    overlay.innerHTML = `<div class="flash-actors"><span class="flash-icon">🎁</span></div><strong>${pick('Prezent spadł!', 'A gift has dropped!')}</strong><span>${pick(`Czeka w pokoju: ${esc(roomName)}. +${gift.points} pkt dla pierwszej osoby, która tam wejdzie bez wpadki.`, `It’s waiting in: ${esc(roomName)}. +${gift.points} pts for the first person to get in without being caught.`)}</span>`;
+    document.body.appendChild(overlay);
+    setTimeout(() => overlay.remove(), 4200);
+  }
 }
 
 // Na telefonie mapa zajmuje cały ekran, więc start i ucieczka jadą w przyklejonym pasku
@@ -214,7 +249,7 @@ function renderDecision() {
       : tutorial ? pick('Pierwszy skok? To proste.', 'First heist? It’s easy.')
       : pick('Gotowy na mały skok?', 'Ready for a little heist?');
     $('decision').innerHTML = `<div class="decision-top"><h2>${headline}</h2>${count}</div>
-      ${tutorial && g.open ? tutorialSteps(0) : `<p class="prompt">${!g.open ? pick(`Skoki są możliwe w godzinach ${g.hours.start}:00–${g.hours.end}:00.`, `Heists run ${g.hours.start}:00–${g.hours.end}:00.`) : pick('Do 5 wejść. Im dalej od Lobby, tym większy łup i większe ryzyko.', 'Up to 5 entries. The further from Lobby, the bigger the loot and the risk.')}</p>`}
+      ${tutorial && g.open ? tutorialSteps(0) : `<p class="prompt">${!g.open ? pick(`Gramy ${g.hours.weekends ? 'codziennie' : 'pon–pt'}, ${g.hours.start}:00–${g.hours.end}:00 (czas Warszawy).`, `Play ${g.hours.weekends ? 'every day' : 'Mon–Fri'}, ${g.hours.start}:00–${g.hours.end}:00 (Warsaw time).`) : pick('Do 5 wejść. Im dalej od Lobby, tym większy łup i większe ryzyko.', 'Up to 5 entries. The further from Lobby, the bigger the loot and the risk.')}</p>`}
       <div class="start-row"><button class="h-button primary" data-action="start" ${canStart && !busy ? '' : 'disabled'}>${!g.open ? pick('Wracamy w godzinach gry', 'Back during playing hours') : pick('Rozpocznij skok', 'Start a heist')}</button><span class="security-note">${pick('Warunki dnia:', 'Today’s security:')} ${conditionText(g.plan.condition)}</span></div>`;
     return;
   }
@@ -319,6 +354,7 @@ function renderActivity() {
     caught: a => pick(`wpada! Ratuje ${fmt(a)} łupu.`, `gets caught! Saves ${fmt(a)} loot.`),
     smoke_escape: a => pick(`wpada, ale ratuje w dymie ${fmt(a)} łupu.`, `gets caught but saves ${fmt(a)} loot with smoke.`),
     jackpot: a => pick(`przechodzi całą trasę! +${fmt(a)} pkt.`, `completes the whole route! +${fmt(a)} pts.`),
+    gift: a => pick(`zgarnia prezent od Mikołaja: +${fmt(a)} pkt!`, `grabs Santa’s gift: +${fmt(a)} pts!`),
     prank: () => pick('zostawia komuś fałszywy trop.', 'leaves someone a false trail.'),
     wordle: () => pick('rozwiązuje Wordle i dostaje 10 coins.', 'solves Wordle and earns 10 coins.'),
     office: () => pick('odbiera 10 coins za biuro.', 'claims 10 coins for office attendance.'),
@@ -327,12 +363,12 @@ function renderActivity() {
     week_closed: () => pick('Tydzień zamknięty. Podium czeka na całą ekipę.', 'Week closed. The podium awaits the whole crew.'),
   };
   // Ikona stoi na początku wiersza, przed nickiem — „Ala 💰 ucieka" czytało się źle.
-  const icons = { start: '🎒', bank: '💰', auto_bank: '💰', caught: '🚨', smoke_escape: '💨', jackpot: '💎', prank: '🃏', wordle: '🟩', office: '☕', vault: '🔐', week_closed: '🏆', launch: '📣', ticket_exchange: '🎟️' };
+  const icons = { gift: '🎁', start: '🎒', bank: '💰', auto_bank: '💰', caught: '🚨', smoke_escape: '💨', jackpot: '💎', prank: '🃏', wordle: '🟩', office: '☕', vault: '🔐', week_closed: '🏆', launch: '📣', ticket_exchange: '🎟️' };
   const me = game.me.player_id, people = activityPeople();
   const entries = [
     ...game.activity.map(a => ({ ...a, key: `a${a.id}`, actor: a.player_id, others: [], html: `${icons[a.kind] ? `${icons[a.kind]} ` : ''}${a.nickname ? `<strong>${esc(a.nickname)}</strong> ` : ''}${esc((texts[a.kind] || (() => ''))(a.amount))}` })),
     // Ruchy, starty i ucieczki z mapy dublują wpisy dziennika, więc zostają tylko interakcje.
-    ...game.board.events.filter(e => !['move', 'start', 'bank', 'caught'].includes(e.kind)).map(e => ({
+    ...game.board.events.filter(e => !['move', 'start', 'bank', 'caught', 'gift'].includes(e.kind)).map(e => ({
       ...e, key: `s${e.id}`, social: true, actor: e.kind.endsWith('_fired') ? e.target : e.source,
       others: [e.source, e.target].filter(id => id != null), html: esc(HEIST_BOARD.describe(e)) })),
   // Dziennik ma czas z dokładnością do sekundy, a zdarzenia mapy do milisekundy. W tej
@@ -371,6 +407,12 @@ function renderActivity() {
 }
 
 function resultText(result) {
+  // Prezent dopisujemy przed zwykłym komunikatem wejścia, żeby nie zginął w toaście.
+  if (result.gift) return pick(`🎁 Prezent jest Twój! +${result.gift} pkt. `, `🎁 The gift is yours! +${result.gift} pts. `) + resultBase(result);
+  return resultBase(result);
+}
+
+function resultBase(result) {
   if (result.kind === 'frozen') return pick('❄️ Mróz! Jedno z pięciu wejść zużyte bez łupu.', '❄️ Frozen! One of your five entries used without loot.');
   if (result.kind === 'curse_backtrack') return pick('🌀 Klątwa cofa Cię do poprzedniego pokoju. Wejście zużyte.', '🌀 A curse returns you to the previous room. Entry used.');
   if (result.kind === 'attack_cast') return pick('Atak rzucony. Cel pozna efekt przy swoim ruchu.', 'Attack cast. The target discovers it on their move.');

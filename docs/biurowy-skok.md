@@ -169,3 +169,13 @@ Dym zabezpiecza 60% torby przy wpadce; zwykła wpadka 25%. Nowy domyślny cel se
 Aktualne sprawdzenie strategii: `node scripts/balance/tactics.js` i `docs/balance/tactics.json` (milion przebiegów oraz dokładny solver, bez przeciwników). `node scripts/balance/verify.js` porównuje szybki model z silnikiem SQLite. Poprzedni raport opisuje wcześniejsze, liniowe reguły; nie jest oceną bieżącej planszy.
 
 Zbicie zawsze przenosi ofiarę do Lobby (pozycja 0), także gdy atakujący przyszedł z wyższego pokoju. Samo zbicie nie kończy aktywnego skoku ofiary ani nie zużywa jej wejścia; zachowuje pozostałą torbę po przelewie łupu i może kontynuować z Lobby. Zakończony wcześniej skok nie jest otwierany ponownie. Tarcza nadal zatrzymuje ofiarę na miejscu i odsyła atakującego do jego pokoju.
+
+## Prezent od Mikołaja (grudzień 2026)
+
+`lib/heist-gift.js`, tabela `snakes.heist_gifts` (jeden wiersz na dzień). Pierwsze żądanie dnia (albo tik schedulera, przez `settleInside`) losuje porę między 9:00 a 15:00, przyciętą do godzin gry, i pokój 1–5 (nigdy Lobby). Dzień bez gry dostaje wiersz bez prezentu. Do chwili zrzutu stan niesie tylko `status: 'pending'` i okno 9–15, bez pokoju i godziny. Prezent zgarnia pierwsze **udane** wejście do pokoju (wpadka, mróz i cofnięcie się nie liczą; warunek `claimed_by IS NULL` rozstrzyga wyścig). Daje tylko punkty do tygodnia (`heist_points`, rodzaj `gift`): Kuchnia 25, Korytarz 30, Sala 35, Serwerownia 45, Biuro prezesa 60. Nigdy coins. Front: baner nad mapą, plakietka na pokoju, okienko „Prezent spadł!” raz dziennie na urządzenie (`localStorage.heist_gift_flash`), wpis `gift` w dzienniku. Zmiana godzin gry w trakcie dnia nie przelosowuje już zapisanego prezentu.
+
+## Godziny obu gier
+
+Skok i Wordle działają pon–pt od 8:00 włącznie do 20:00 wyłącznie (Europe/Warsaw, CET/CEST). Poza tym oknem nie ma wejść, ataków, gadżetów, odbioru bonusu biurowego ani prób Wordle. Stan, rankingi i koronacje można oglądać cały czas. O 20:00 niezakończone skoki zabezpieczają torbę; Wordle blokuje klawiaturę. Finał tygodnia jest w piątek o 20:00.
+
+Migracja `play_hours_weekdays_8_20_v1` ustawia okno raz także na istniejącej bazie (usuwa testowe 0–24 i weekendy), aktualizuje termin bieżącego niezakończonego tygodnia, zachowuje archiwalne finały i wyniki. Późniejsze świadome ustawienia administratora pozostają po restarcie. Obie gry czytają `slPlayHours`; domyślne wartości są w `lib/time.js`.

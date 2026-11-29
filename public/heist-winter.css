@@ -454,3 +454,33 @@
   .winter-heist .h-link { font-size:13px!important; }
 }
 @media(prefers-reduced-motion:reduce) { .winter-heist .office-room.can-enter { animation:none; } }
+
+/* ===== Grudzień: prezent od Mikołaja, śnieg i czapy śniegu na pokojach ===== */
+.gift-banner { margin:0; padding:9px 14px; font-size:14px; line-height:1.45; color:#ffe9ec; background:linear-gradient(90deg,#7a1f2b,#9c2a35 60%,#7a1f2b); border-top:1px solid #ff9aa866; border-bottom:1px solid #ff9aa866; }
+.gift-banner strong { color:#fff; }
+.gift-banner b { color:#ffe08a; }
+.gift-banner.gift-pending { background:linear-gradient(90deg,#3c2a4f,#4f2f45 60%,#3c2a4f); color:#f1e3f3; }
+.gift-banner.gift-claimed { background:#2a3b44; color:#d7e4e8; }
+.winter-heist .office-room.has-gift { border-color:#ff5d6e; box-shadow:0 0 0 2px #ff5d6e88,0 0 26px #ff5d6e66; }
+.room-gift { position:absolute; z-index:3; right:12px; top:56%; transform:translateY(-50%); display:flex; align-items:center; gap:6px; padding:5px 10px 5px 6px; border-radius:20px; background:#b3202ff0; border:2px solid #ffe08a; color:#fff; font-size:13px; font-weight:800; box-shadow:0 4px 14px #0007; pointer-events:none; }
+.room-gift>span { font-size:26px; line-height:1; animation:gift-bounce 1.4s ease-in-out infinite; display:inline-block; }
+.room-gift b { color:#ffe08a; }
+@keyframes gift-bounce { 0%,100% { transform:translateY(0) rotate(-6deg); } 50% { transform:translateY(-6px) rotate(6deg); } }
+.flash-gift { border-color:#ff8a96; background:radial-gradient(ellipse at 50% 20%,#7a1f2b,#1b1520); }
+.flash-gift>strong { color:#ffe08a; }
+.heist-page .flash-gift .flash-icon { font-size:64px; }
+/* Czapa śniegu na każdym pokoju — nie przyjmuje kliknięć. */
+.winter-heist .office-room::before { content:''; position:absolute; z-index:4; left:-4px; right:-4px; top:-8px; height:13px; pointer-events:none;
+  background:radial-gradient(circle at 9px 13px,#f6fbff 8px,transparent 8.5px) 0 0/18px 13px repeat-x,radial-gradient(circle at 3px 10px,#e3eef6 5px,transparent 5.5px) 9px 2px/18px 13px repeat-x;
+  filter:drop-shadow(0 2px 1px #0005); }
+/* Śnieg za treścią strony (z-index:-1 nad tłem body, pod wszystkim innym). */
+.snowfall { position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:.55;
+  background-image:radial-gradient(2px 2px at 20px 30px,#fff,transparent),radial-gradient(1.5px 1.5px at 120px 80px,#fff,transparent),radial-gradient(2.5px 2.5px at 200px 150px,#fff,transparent),radial-gradient(1.5px 1.5px at 300px 60px,#fff,transparent),radial-gradient(2px 2px at 80px 200px,#fff,transparent);
+  background-size:320px 240px; animation:snow-fall 22s linear infinite; }
+@keyframes snow-fall { from { background-position:0 0; } to { background-position:60px 240px; } }
+@media(prefers-reduced-motion:reduce) { .snowfall,.room-gift>span { animation:none; } }
+@media(max-width:600px) { .room-gift { right:6px; font-size:11px; padding:3px 7px 3px 4px; } .room-gift>span { font-size:20px; } .gift-banner { font-size:13px; } }
+/* Okienka akcji miały animację 1 s i potem były niewidoczne, choć wisiały 3,2 s.
+   Czas animacji = czas życia elementu (heist-board.js: 3,2 s; prezent: 4,2 s). */
+.heist-action-flash { animation-duration:3.2s; }
+.heist-action-flash.flash-gift { animation-duration:4.2s; }

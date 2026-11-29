@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="/heist-winter.css">
 </head>
 <body class="heist-page winter-heist">
+  <div class="snowfall" aria-hidden="true"></div>
   <header class="heist-header">
     <a class="heist-brand" href="/skok"><span class="brand-mark" aria-hidden="true">◇</span><span>BIUROWY SKOK<small>BIURO PO GODZINACH.</small></span></a>
     <nav aria-label="Menu gry">
@@ -30,14 +31,15 @@
       <button class="h-link" id="logout" hidden>Wyloguj</button>
     </nav>
   </header>
-  <div class="heist-ribbon" data-content="heist.ribbon">1 skok dziennie · pon–pt, 8:00–16:00 · nowy ranking co tydzień</div>
+  <div class="heist-ribbon" data-content="heist.ribbon">1 skok dziennie · pon–pt, 8:00–20:00 · nowy ranking co tydzień</div>
   <div id="connection" class="connection" role="status" hidden></div>
   <main class="heist-layout" id="game" hidden>
     <section class="operation" aria-labelledby="operation-title">
-      <div class="operation-heading"><div><p class="eyebrow" id="operation-date"></p><h1 id="operation-title">Biuro po godzinach.</h1><p class="holiday-intro">Wchodź do pokoi po łup i uciekaj, zanim włączy się alarm.</p></div><span class="status-chip" id="office-hours"></span></div>
+      <div class="operation-heading"><div><p class="eyebrow" id="operation-date"></p><h1 id="operation-title">Biuro po godzinach.</h1><p class="holiday-intro">🎄 Wchodź do pokoi po łup, łap prezenty od Mikołaja i uciekaj, zanim włączy się alarm.</p></div><span class="status-chip" id="office-hours"></span></div>
       <section class="office-map" aria-label="Wspólna mapa biura">
         <div class="office-map-heading"><div><span class="live-indicator" aria-hidden="true"></span><strong>Nasze biuro · wybierz trasę</strong></div><span id="board-crew-count"></span></div>
         <div class="office-map-legend"><span><b class="legend-you">TY</b> Twój pionek</span><span><b class="legend-bag">17</b> Łup w torbie gracza</span><span><b class="legend-glow"></b> Pokój, do którego możesz wejść</span><span>💥 Wejście do pełnego pokoju zbija rywala do Lobby</span></div>
+        <div id="gift-banner" class="gift-banner" role="status" hidden></div>
         <div class="attack-toolbar"><div id="attack-controls" class="attack-controls"></div><p id="attack-hint" role="status"></p></div>
         <div class="office-map-viewport"><div id="office-board" class="office-board"></div></div>
         <div class="office-map-bottom"><span id="board-commentary" role="status">Tu pojawiają się na żywo zbicia, mrozy i ucieczki ekipy.</span><div class="office-bag">W torbie <strong id="bag-amount">0</strong></div></div>

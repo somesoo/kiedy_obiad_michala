@@ -24,6 +24,7 @@ const HEIST_BOARD = (() => {
       freeze_fired: () => pick(`❄️ ${b} zamarza! Jedno wejście bez łupu.`, `❄️ ${b} freezes! One entry lost without loot.`),
       curse_fired: () => pick(`🌀 ${b} odpala klątwę: ${curseName(e.detail)}.`, `🌀 ${b} triggers a curse: ${curseName(e.detail)}.`),
       shield_block: () => pick(`🛡️ ${a} → ${b}: tarcza odbija atak!`, `🛡️ ${a} → ${b}: the shield blocks the attack!`),
+      gift: () => pick(`🎁 ${a} zgarnia prezent od Mikołaja: +${e.amount} pkt!`, `🎁 ${a} grabs Santa’s gift: +${e.amount} pts!`),
       bank: () => pick(`💰 ${a} zabezpiecza ${e.amount} łupu.`, `💰 ${a} secures ${e.amount} loot.`),
       caught: () => pick(`🚨 Alarm! ${a} wraca do Lobby.`, `🚨 Alarm! ${a} returns to Lobby.`),
       start: () => pick(`${a} dołącza do skoku.`, `${a} joins the heist.`),
@@ -36,7 +37,7 @@ const HEIST_BOARD = (() => {
   function render(g, selected, target, armed = null) {
     const root = document.getElementById('office-board');
     if (!root || !g.board) return;
-    const signature = JSON.stringify([g.server_date, g.board.week, g.board.version, g.board.size, g.me.revision, g.board.players, g.me.position, !!g.run, g.open, g.daily.used, busy, selected, target, armed, matchMedia('(max-width:850px)').matches, matchMedia('(max-width:600px)').matches]);
+    const signature = JSON.stringify([g.server_date, g.board.week, g.board.version, g.board.size, g.me.revision, g.board.players, g.me.position, !!g.run, g.open, g.daily.used, busy, g.gift && g.gift.status, g.gift && g.gift.room, selected, target, armed, matchMedia('(max-width:850px)').matches, matchMedia('(max-width:600px)').matches]);
     if (signature !== lastMarkup) {
       lastPosition = g.me.position;
       lastMarkup = signature;
@@ -60,6 +61,7 @@ const HEIST_BOARD = (() => {
           || Number(b.player_id === target) - Number(a.player_id === target) || b.loot - a.loot);
         const shown = n.safe ? ordered : ordered.slice(0, n.capacity), slotCount = n.safe ? Math.max(1, shown.length) : n.capacity;
         const full = !n.safe && players.filter(p => !p.is_me).length >= n.capacity;
+        const giftHere = g.gift && g.gift.status === 'dropped' && g.gift.room === n.id;
         const victim = reachable && full ? victimIn(n.id) : null;
         const canChoose = !armed && g.run && g.open && reachable && n.can_enter;
         // Stan pokoju pokazujemy tylko wtedy, gdy coś znaczy. „Jest wolne miejsce" na
@@ -85,10 +87,11 @@ const HEIST_BOARD = (() => {
             ? [quiet, bold].map(o => `<button class="room-go go-${o.style}" data-enter="${n.id}" data-style="${o.style}" ${busy ? 'disabled' : ''}><span>${o.style === 'careful' ? pick('🤫 Po cichu', '🤫 Quiet') : pick('🔥 Na całość', '🔥 Go big')}</span><small><b>+${o.min}–${o.max}</b> ${pick('łupu', 'loot')} · <b class="risk-${pctClass(o.risk)}">${o.risk}%</b> ${pick('wpadki', 'caught')}</small></button>`).join('')
             : [quiet, bold].map(o => `<span class="room-odds"><em>${o.style === 'careful' ? pick('Po cichu', 'Quiet') : pick('Na całość', 'Go big')}</em> <b>${o.min}–${o.max}</b> · <b class="risk-${pctClass(o.risk)}">${o.risk}%</b></span>`).join('');
         return `<div class="winter-floor" style="grid-column:${n.col + 1};grid-row:${n.row + 1};--slot-columns:${columns};--extra-rows:${Math.max(0, Math.ceil(slotCount / columns) - 1)}">
-          <section class="office-room winter-room room-${n.level}${mine ? ' my-room' : ''}${selected === n.id ? ' selected-room' : ''}${reachable ? ' reachable' : ''}${canChoose ? ' can-enter' : ''}${full ? ' full-room' : ''}${n.safe ? ' safe-room' : ''}${armed && reachable ? ' attack-room' : ''}" data-office-node="${n.id}" aria-label="${esc(pick(n.name, n.name_en))}">
+          <section class="office-room winter-room room-${n.level}${mine ? ' my-room' : ''}${selected === n.id ? ' selected-room' : ''}${reachable ? ' reachable' : ''}${canChoose ? ' can-enter' : ''}${full ? ' full-room' : ''}${n.safe ? ' safe-room' : ''}${armed && reachable ? ' attack-room' : ''}${giftHere ? ' has-gift' : ''}" data-office-node="${n.id}" aria-label="${esc(pick(n.name, n.name_en))}">
             ${HEIST_WINTER.scene(n.winterTheme ?? n.level)}
             <button class="office-door" data-destination="${n.id}" ${reachable && !armed ? '' : 'disabled'} aria-pressed="${selected === n.id}" title="${esc(pick(n.name, n.name_en))}"><span>${reachable && !mine ? `<i class="route-arrow" aria-hidden="true">${direction}</i>` : ''}${esc(pick(n.name, n.name_en))}</span>${roomState ? `<small>${esc(roomState)}</small>` : ''}<b class="room-occupancy" title="${pick('Zajęte miejsca', 'Occupied spots')}">${n.safe ? players.length : `${players.length}<i>/</i>${n.capacity}`}</b></button>
             <div class="room-tactics${canChoose ? ' is-actionable' : ''}">${tactics}</div>
+            ${giftHere ? `<div class="room-gift" title="${pick('Prezent od Mikołaja: pierwsza osoba, która tu wejdzie bez wpadki, dostaje punkty.', 'Santa’s gift: the first person to enter without getting caught gets the points.')}"><span aria-hidden="true">🎁</span><b>+${g.gift.points} ${pick('pkt', 'pts')}</b></div>` : ''}
             <div class="room-crew">${shown.map(p => `<button class="map-player${p.is_me ? ' is-me' : ''}${target === p.player_id ? ' is-target' : ''}${victim && victim.player_id === p.player_id && !armed ? ' is-victim' : ''}${armed && p.can_attack ? ' attack-target' : ''}${armed && !p.can_attack ? ' out-of-range' : ''}" data-map-player="${p.player_id}" ${p.is_me || (armed && !p.can_attack) ? 'disabled' : ''} title="${esc(p.nickname)} · ${p.loot} ${pick('łupu w torbie', 'loot in bag')}" aria-label="${esc(armed ? pick('Rzuć na', 'Cast on') : pick('Wybierz gracza', 'Select player'))} ${esc(p.nickname)}">${slPawnHtml(p, { noTip: true })}<span class="map-player-name">${esc(p.nickname)}</span>${p.loot ? `<span class="map-bag">${p.loot}</span>` : ''}${p.is_me ? `<span class="pawn-you">${pick('TY', 'YOU')}</span>` : ''}</button>`).join('')}${!n.safe ? Array.from({ length: Math.max(0, n.capacity - shown.length) }, () => `<span class="room-vacancy" aria-label="${pick('Wolne miejsce w pokoju', 'Free spot in')} ${esc(pick(n.name, n.name_en))}"><small>${pick('wolne', 'free')}</small></span>`).join('') : ''}${players.length > shown.length ? `<button class="crew-overflow" data-room-players="${n.id}" aria-label="${esc(pick('Wszyscy gracze w pokoju', 'All players in room'))} ${esc(pick(n.name, n.name_en))}">+${players.length - shown.length}</button>` : ''}</div>
           </section>
                 </div>`;
@@ -118,7 +121,7 @@ const HEIST_BOARD = (() => {
     if (!fx) return;
     const text = describe(e);
     if (text) document.getElementById('board-commentary').textContent = text;
-    const icons = { bump: '💥', cast_freeze: '❄️', freeze_fired: '❄️', cast_curse: '💀', curse_fired: '🌀', shield_block: '🛡️', bank: '💰', caught: '🚨' };
+    const icons = { gift: '🎁', bump: '💥', cast_freeze: '❄️', freeze_fired: '❄️', cast_curse: '💀', curse_fired: '🌀', shield_block: '🛡️', bank: '💰', caught: '🚨' };
     const icon = icons[e.kind];
     if (!icon) return;
     if (local || (['bump', 'freeze_fired', 'curse_fired', 'shield_block'].includes(e.kind) && [e.source, e.target].includes(g.me.player_id))) spotlight(e, g);

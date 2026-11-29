@@ -28,13 +28,17 @@ function fixture(t, { legacyPowerups = [], legacyTickets = 0, recentMoves = [], 
   crowning.initSchema();
   let ms = Date.parse('2026-11-23T10:00:00+01:00'), randomValue = 99, snapshots = 0;
   const emitted = [];
-  let hours = { start: 8, end: 16, weekends: false };
+  let hours = { ...require('../../lib/time').DEFAULT_PLAY_HOURS };
   const heist = require('../../lib/heist')({
     db, transaction, crowning, slEnsureState, slMetaGet, slMetaSet,
     slCurrentBoard: () => ({ id: 'klasyka' }), slSeasonLabel: () => 'Klasyka', slSeasonMoveFloor: () => 0, slTileOf: abs => abs % 49,
     seasonal: { candyMap: () => null, candyPrizeWinners: () => ({ prize: null }) },
     costumes: { slWornMap: () => new Map(), slCostumeShop: () => ({ slots: [], items: [] }), slGrantAward: () => [] },
-    slAvatarUrl: () => null, slPlayHours: () => hours,
+    slAvatarUrl: () => null, slPlayHours: () => ({
+      start: Number(slMetaGet('play_start_hour') ?? hours.start),
+      end: Number(slMetaGet('play_end_hour') ?? hours.end),
+      weekends: slMetaGet('play_weekends') == null ? hours.weekends : slMetaGet('play_weekends') === '1',
+    }),
     office: { statusFor: () => null }, wordle: { todayStatus: () => ({ status: 'todo' }) },
     backups: { snapshot: () => { snapshots++; } },
     slEmit: (type, build) => emitted.push({ type, payload: build() }),
@@ -47,7 +51,10 @@ function fixture(t, { legacyPowerups = [], legacyTickets = 0, recentMoves = [], 
     return heist.action(id, { request_id: `test_action_${++seq}`, revision: g.me.revision, run_id: g.run && g.run.id, action, ...data });
   };
   return { db, heist, crowning, transaction, act, slMetaSet, emitted, get snapshots() { return snapshots; },
-    clock: iso => { ms = Date.parse(iso); }, random: n => { randomValue = n; }, hours: h => { hours = h; } };
+    clock: iso => { ms = Date.parse(iso); }, random: n => { randomValue = n; }, hours: h => {
+      hours = h;
+      slMetaSet('play_start_hour', h.start); slMetaSet('play_end_hour', h.end); slMetaSet('play_weekends', h.weekends ? '1' : '0');
+    } };
 }
 
 module.exports = { fixture };

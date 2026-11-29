@@ -414,6 +414,9 @@ Extra Move w Snakes**, raz na hasło (gra `(player, word)` jest unikalna). Przeg
   (ktoś może być w trakcie); pusty dzień wolno obsadzić, także przyciskiem w panelu.
 - **Hasła nie są nigdzie wypisywane** poza `sets/*.json` (właściciel też gra): nie w commitach,
   opisach PR ani odpowiedziach. Sprawdzaj zestawy skryptem, który pokazuje same statystyki.
+- Grudzień 2026 ma dwa alternatywne zestawy po 23 hasła: `2026-12-pl` jest domyślny,
+  `2026-12-en` ma `autoload:false` i czeka na wybór w panelu. Język interfejsu nie wybiera
+  zestawu: pula pozostaje wspólna dla całego biura. Restart nie zmienia istniejącej puli.
 - **Lokalny test:** świeża baza i zwykły start — zestawy wczytają się same od dziś.
 - **Nagroda**: `lib/wordle.js` woła `deps.onWin` WEWNĄTRZ transakcji zgadywania → hoistowana
   `slWordleReward` w `server.js` (fabryka Wordle stoi przed Snakes, TDZ) → `office.grantExtraMove`
@@ -775,3 +778,5 @@ Aktualne reguły: jeden skok dziennie; Wordle i biuro po 10 coins. `heist_coin_b
 Taktyka v4: `TACTICAL_ROOMS` i `roomPlan` w heist-engine.js są źródłem połączeń i stawek pokoju. UI to siatka 2×3: [Serwerownia, Biuro prezesa] / [Sala Konferencyjna, Korytarz na piętrze] / [Lobby, Kuchnia]. Wartości wejścia są per cel, z +3 pp czujności za wejście i modyfikatorem dnia. `entry_options` w każdym pokoju są wiążącym podglądem zwykłego ryzyka (ukryte klątwy pozostają ukryte). Dym chroni 60%, domyślny sejf n×400. Powrót do Lobby bankuje i kończy skok, bankowanie przyciskiem zostawia pozycję. Nie przywracaj liniowych stawek przy refaktorze. Stare analizy w docs/balance/report.* są archiwalne; aktualne strategie sprawdza tactics.js, a transakcje weryfikuje verify.js.
 
 Zbicie w Skoku wysyła ofiarę zawsze do Lobby (0), nie na poprzednią pozycję atakującego. Zdarzenie bump ma to_node=0. Samo zbicie nie kończy aktywnego skoku ofiary i nie zużywa jej wejścia; nie przyznaje dodatkowego skoku.
+
+Prezent od Mikołaja (`lib/heist-gift.js`): raz dziennie między 9 a 15 w losowym pokoju; pierwsze udane wejście dostaje 25–60 pkt (tylko `heist_points`, nigdy coins). Pokój i godzina nie trafiają do payloadu przed zrzutem.

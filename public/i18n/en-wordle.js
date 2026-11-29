@@ -2,6 +2,9 @@
 // przychodzą z lib/content.js. Hasła i litery zostają po polsku (data-i18n-skip na siatce
 // i klawiaturze). Format kluczy: patrz nagłówek en-common.js.
 I18N.add({
+  '⏳ Wpisywanie zamknięte o {h}:00. Hasło: <span class="mono answer">{w}</span>': '⏳ Guessing closed at {h}:00. Answer: <span class="mono answer">{w}</span>',
+  'Wpisujesz do {end}:00 ({t}) · nowe hasło o {h}:00': 'Guessing until {end}:00 ({t}) · new word at {h}:00',
+  'Wordle gramy w godzinach {start}:00–{end}:00 (czasu Warszawy).': 'Wordle is open {start}:00–{end}:00 (Warsaw time).',
   // ── wordle.html ──
   'Office Wordle': 'Office Wordle',
   'biurowa gra w hasło dnia': 'the office word-of-the-day game',

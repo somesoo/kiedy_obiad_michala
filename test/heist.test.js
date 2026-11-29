@@ -172,6 +172,51 @@ test('Warsaw weeks and closing times are correct across year and DST boundaries'
   assert.deepEqual(E.dailyPlan('2026-11-23'), E.dailyPlan('2026-11-23'));
 });
 
+test('8–20 weekdays gates heists and attacks and banks unfinished loot at closing', t => {
+  const f = fixture(t);
+  f.clock('2026-11-23T07:59:59+01:00');
+  assert.equal(f.heist.state(1).open, false);
+  assert.throws(() => f.act(1, 'start'), /godzinach/);
+  f.clock('2026-11-23T08:00:00+01:00');
+  assert.equal(f.heist.state(1).open, true);
+  f.act(1, 'start');
+  f.act(1, 'explore', {style:'careful',to_node:1});
+  const loot = f.heist.state(1).run.loot;
+  f.clock('2026-11-23T19:59:59+01:00');
+  assert.ok(f.heist.state(1).run);
+  assert.equal(f.heist.state(1).open, true);
+  f.clock('2026-11-23T20:00:00+01:00');
+  const closed = f.heist.state(1);
+  assert.equal(closed.open, false);
+  assert.equal(closed.run, null);
+  assert.equal(closed.me.coins, loot);
+  for (const [action, extra] of [['start',{}],['explore',{style:'careful',to_node:3}],['attack',{item:'curse',target_id:2}],['buy',{item:'freeze'}],['gadget',{gadget:'prank',target_id:2}]]) {
+    assert.throws(() => f.act(1, action, extra), /godzinach/);
+  }
+  for (const day of ['2026-11-28','2026-11-29']) {
+    f.clock(`${day}T12:00:00+01:00`);
+    assert.equal(f.heist.state(2).open, false);
+    assert.throws(() => f.act(2, 'start'), /godzinach/);
+  }
+});
+
+test('hours migration replaces old overrides once and preserves settled weeks', t => {
+  const f = fixture(t);
+  f.heist.state(1);
+  f.hours({start:0,end:24,weekends:true});
+  f.db.prepare('DELETE FROM sl_meta WHERE key=?').run('play_hours_weekdays_8_20_v1');
+  f.db.prepare('UPDATE snakes.heist_weeks SET closes_at=?').run(E.wallMs('2026-11-29',24));
+  f.db.prepare('INSERT INTO snakes.heist_weeks(week,closes_at,closed_at,goal) VALUES (?,?,?,?)').run('2026-11-16',123,'2026-11-20T15:00:00Z',400);
+  f.heist.migrate();
+  const s = f.heist.state(1);
+  assert.deepEqual(s.hours, {start:8,end:20,weekends:false});
+  assert.equal(s.week.closes_at, E.wallMs('2026-11-27',20));
+  assert.equal(f.db.prepare('SELECT closes_at FROM snakes.heist_weeks WHERE week=?').get('2026-11-16').closes_at,123);
+  f.hours({start:9,end:18,weekends:false});
+  f.heist.migrate();
+  assert.equal(f.heist.state(1).hours.end,18,'restart preserves later administrator settings');
+});
+
 test('inactive historical accounts do not inflate the shared goal', t => {
   const f = fixture(t,{recentMoves:[[1,'2026-11-20'],[2,'2026-11-21'],[3,'2026-08-01']]});
   assert.equal(f.heist.state(1).week.goal, 800);
@@ -479,4 +524,48 @@ test('tactical upgrade preserves room IDs, coins, pending effects and crowns', t
  f.db.exec('UPDATE snakes.heist_profiles SET position=4,coins=123 WHERE player_id=1');
  const next=f.heist.state(1);assert.equal(next.board.version,4);assert.equal(next.me.position,4);assert.equal(next.me.coins,123);
  assert.equal(next.crowning.key,g.crowning.key);assert.deepEqual(next.board.nodes[4].links,[2,5]);
+});
+
+test('a daily gift stays hidden until it drops, then goes to the first successful entry only, as points without coins', t => {
+  const f = fixture(t);
+  let caught = false;
+  // 10:00 (minuta 600), pokój 1 (Kuchnia); rzut ryzyka sterowany flagą.
+  f.random((min, max) => min === 540 ? 600 : min === 1 && max === 6 ? 1 : min === 0 && max === 100 ? (caught ? 0 : 99) : Math.min(max - 1, Math.max(min, 99)));
+  f.clock('2026-11-24T09:30:00+01:00');
+  const early = f.heist.state(1).gift;
+  assert.equal(early.status, 'pending');
+  assert.equal(early.room, undefined);
+  assert.equal(early.dropped_at, undefined);
+  f.act(1, 'start');
+  assert.equal(f.act(1, 'explore', { style: 'careful', to_node: 2 }).gift, 0);
+
+  f.clock('2026-11-24T10:01:00+01:00');
+  const dropped = f.heist.state(2).gift;
+  assert.deepEqual([dropped.status, dropped.room, dropped.points], ['dropped', 1, 25]);
+
+  caught = true;
+  f.act(2, 'start');
+  assert.equal(f.act(2, 'explore', { style: 'careful', to_node: 1 }).kind, 'caught');
+  assert.equal(f.heist.state(2).gift.status, 'dropped');
+
+  caught = false;
+  f.act(3, 'start');
+  const g = f.heist.state(3);
+  const request = { action: 'explore', style: 'careful', to_node: 1, revision: g.me.revision, run_id: g.run.id, request_id: 'gift_claim_request_1' };
+  const win = f.heist.action(3, request);
+  assert.equal(win.gift, 25);
+  assert.deepEqual(f.heist.action(3, request), win);
+  const after = f.heist.state(3);
+  assert.equal(after.me.points, 25);
+  assert.equal(after.me.coins, 0);
+  assert.equal(after.gift.status, 'claimed');
+  assert.equal(after.gift.claimed_by_name, 'Celina');
+  assert.ok(after.activity.some(a => a.kind === 'gift' && a.player_id === 3 && a.amount === 25));
+  assert.equal(f.db.prepare("SELECT COUNT(*) n FROM snakes.heist_points WHERE kind = 'gift'").get().n, 1);
+});
+
+test('no gift on a weekend without weekend play', t => {
+  const f = fixture(t);
+  f.clock('2026-11-28T10:00:00+01:00');
+  assert.equal(f.heist.state(1).gift.status, 'none');
 });

@@ -5,7 +5,7 @@ const { v4: uuidv4 } = require('uuid');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto'); // skrót zawartości plików frontu (patrz ASSET_VERSION)
-const { warsawParts, todayWaw, warsawWallTimeToMs, isWeekendStr, addBusinessDaysMs } = require('./lib/time');
+const { warsawParts, todayWaw, warsawWallTimeToMs, isWeekendStr, addBusinessDaysMs, DEFAULT_PLAY_HOURS } = require('./lib/time');
 
 const app = express();
 const PORT = process.env.PORT || 31535;
@@ -230,15 +230,6 @@ function checkAdmin(req, res) {
   return true;
 }
 
-// ── OFFICE WORDLE — cały w lib/wordle.js ──
-// Musi stać PO express.json() (trasy POST czytają req.body) i przed schematem Snakes —
-// tu dawniej leżał kod Wordle, więc kolejność startu się nie zmienia. Nagroda w Snakes idzie
-// przez hoistowaną slWordleReward: Snakes (i lib/office.js) powstają dopiero niżej.
-const wordle = require('./lib/wordle')({
-  app, db, transaction, ensureColumn, authPlayer, checkAdmin, sendPage, APP_URL,
-  onWin: slWordleReward
-});
-
 // ══════════════════════════════════════════════════════════════════════════
 // ── SNAKES & LADDERS (Węże i Drabiny) — nieskończona pętla, 1 ruch dziennie ──
 // ══════════════════════════════════════════════════════════════════════════
@@ -284,13 +275,12 @@ const SL_MAX_EXTRA_ROLLS = 2;
 
 // ── GODZINY BIUROWE ──
 // To gra biurowa: rzucać można wyłącznie w oknie SL_PLAY_START_HOUR–SL_PLAY_END_HOUR
-// (czasu Warszawy, dni robocze). Po 16:00 niewykorzystane ruchy przepadają.
+// (czasu Warszawy, dni robocze). Po zamknięciu niewykorzystane ruchy przepadają.
 // Stałe z env to tylko DOMYŚLNE okno — admin może je nadpisać w panelu (sl_meta), np. na
 // czas testów zdjąć blokadę całkiem (0–24 i weekendy). Dlatego okno czytamy zawsze przez
-// slPlayHours(), nigdy wprost ze stałych: inaczej komunikat mówiłby „8–16", a gra
-// wpuszczała o 20:00.
-const SL_PLAY_START_HOUR = Number(process.env.SNAKES_PLAY_START_HOUR || 8);
-const SL_PLAY_END_HOUR = Number(process.env.SNAKES_PLAY_END_HOUR || 16);
+// slPlayHours(), także w Wordle, żeby oba tryby miały to samo okno gry.
+const SL_PLAY_START_HOUR = Number(process.env.SNAKES_PLAY_START_HOUR || DEFAULT_PLAY_HOURS.start);
+const SL_PLAY_END_HOUR = Number(process.env.SNAKES_PLAY_END_HOUR || DEFAULT_PLAY_HOURS.end);
 const SL_PLAY_META_START = 'play_start_hour';
 const SL_PLAY_META_END = 'play_end_hour';
 const SL_PLAY_META_WEEKENDS = 'play_weekends';
@@ -851,6 +841,13 @@ function slMetaSet(key, value) {
     ON CONFLICT(key) DO UPDATE SET value = excluded.value
   `).run(key, String(value));
 }
+
+// Wordle wczytuje zestawy już w konstruktorze i sprawdza wtedy okno gry.
+// Wspólny schemat sl_meta i stałe godzin muszą być gotowe przed jego utworzeniem.
+const wordle = require('./lib/wordle')({
+  app, db, transaction, ensureColumn, authPlayer, checkAdmin, sendPage, APP_URL,
+  onWin: slWordleReward, slPlayHours
+});
 
 // ── SEZON PLANSZY ──
 // sl_board to LUSTRO aktywnego pliku sezonu: przy każdym starcie i każdej zmianie sezonu
@@ -1950,6 +1947,7 @@ require('./lib/content')({
     const ord = i => (en ? `${i}${['st', 'nd', 'rd'][i - 1] || 'th'}` : `${i}.`);
     return {
       start: `${wordle.NEW_WORD_HOUR}:00`,
+      koniec: `${slPlayHours().end}:00`,
       szybkosc_osoby: n,
       szybkosc_bonusy: bonuses.map(b => `+${b}`).join(' / '),
       szybkosc_lista: bonuses.map((b, i) => (i === 0
