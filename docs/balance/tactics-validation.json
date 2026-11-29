@@ -1,0 +1,10 @@
+{
+  "model": "tactical-v4",
+  "bump_destination": "Lobby (0)",
+  "unit_tests": 30,
+  "unit_tests_passed": 30,
+  "real_sqlite_traces": 200,
+  "real_sqlite_actions": 4341,
+  "production_copy_http_checks": 12,
+  "scope": "Validation on disposable local database copies; historical report.* uses earlier rules."
+}

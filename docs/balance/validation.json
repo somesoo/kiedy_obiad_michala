@@ -1,0 +1,8 @@
+{
+  "real_sqlite_traces": 200,
+  "real_sqlite_actions": 5099,
+  "solver_crosscheck_runs": 200000,
+  "solver_exact": 128.561575,
+  "solver_monte_carlo": 128.66914,
+  "solver_standard_error": 0.299946075334054
+}

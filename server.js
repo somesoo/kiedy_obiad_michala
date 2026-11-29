@@ -10,14 +10,15 @@ const { warsawParts, todayWaw, warsawWallTimeToMs, isWeekendStr, addBusinessDays
 const app = express();
 const PORT = process.env.PORT || 31535;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '123michal';
+const HEIST_ENABLED = process.env.HEIST_ENABLED !== '0';
 // Publiczny adres serwisu — linki na Discordzie i tagi podglądu linku (og:url, og:image).
 const APP_URL = process.env.APP_URL || 'https://frog03-21535.wykr.es/';
 
-const dbDir = path.join(__dirname, 'db');
+const dbDir = process.env.GAME_DATA_DIR || path.join(__dirname, 'db');
 if (!fs.existsSync(dbDir)) fs.mkdirSync(dbDir, { recursive: true });
 
 // Zdjęcia profilowe Snakes — wymagane do gry, serwowane statycznie spod /avatars/<id>.jpg.
-const avatarsDir = path.join(__dirname, 'public', 'avatars');
+const avatarsDir = process.env.GAME_AVATARS_DIR || path.join(__dirname, 'public', 'avatars');
 if (!fs.existsSync(avatarsDir)) fs.mkdirSync(avatarsDir, { recursive: true });
 
 // Przywrócenie kopii zapasowej (lib/backups.js) musi się stać, ZANIM baza zostanie otwarta.
@@ -69,11 +70,11 @@ app.use(express.json());
 // TUTAJ i tam — inaczej jego zmiana nie ruszy ?v= i przeglądarki zostaną przy starej wersji.
 const SNAKES_SCRIPTS = [
   'sl/art-effects.js', 'sl/art-decor.js', 'sl/art-costumes.js',
-  'sl/board.js', 'sl/activity.js', 'sl/boss.js', 'sl/ranking.js', 'snakes.js'
+  'sl/pawn.js', 'sl/board.js', 'sl/activity.js', 'sl/boss.js', 'sl/ranking.js', 'snakes.js'
 ];
 // Warstwa językowa (public/i18n.js + słowniki) ładuje się na obu stronach graczy.
-const I18N_SCRIPTS = ['i18n.js', 'i18n/en-common.js', 'i18n/en-snakes.js', 'i18n/en-wordle.js'];
-const VERSIONED_ASSETS = ['style.css', 'snakes.css', ...I18N_SCRIPTS, ...SNAKES_SCRIPTS, 'app.js', 'content-admin.js'];
+const I18N_SCRIPTS = ['i18n.js', 'i18n/en-common.js', 'i18n/en-snakes.js', 'i18n/en-wordle.js', 'i18n/en-heist.js'];
+const VERSIONED_ASSETS = ['style.css', 'snakes.css', 'heist.css', 'heist-board.css', 'heist-winter.css', 'heist-winter.js', 'heist-board.js', 'heist.js', 'heist-admin.js', ...I18N_SCRIPTS, ...SNAKES_SCRIPTS, 'app.js', 'content-admin.js'];
 const ASSET_VERSION = (() => {
   const hash = crypto.createHash('sha1');
   for (const name of VERSIONED_ASSETS) {
@@ -101,6 +102,9 @@ function versionedHtml(file) {
       // Tagi podglądu linku (og:image, og:url) muszą mieć adres BEZWZGLĘDNY — komunikatory
       // nie rozwiązują ścieżek względnych. Domena bierze się z APP_URL, jak linki na Discordzie.
       .replace(/%SITE_URL%/g, APP_URL.replace(/\/+$/, ''));
+    if (HEIST_ENABLED && file === 'wordle.html') html = html
+      .replace('Snakes Game — odgadnięte hasło daje tam dodatkowy rzut', 'Biurowy Skok — odgadnięte hasło daje 10 coins')
+      .replace('🐍 Węże</a>', '💎 Biurowy Skok</a>');
   } catch {
     html = null; // trasa zrobi wtedy zwykłe sendFile
   }
@@ -132,12 +136,26 @@ app.use('/api', (req, res, next) => {
 // Serwis to dziś Snakes — Wordle żyje pod /wordle (lib/wordle.js): miał przerwę 1.09–1.11.2026
 // i wrócił jako dodatek do Snakes (odgadnięte hasło = Extra Move, patrz slWordleReward).
 // Stare adresy przekierowujemy, żeby zakładki i linki z Discorda dalej gdzieś prowadziły.
-app.get(['/', '/index.html'], (req, res) => res.redirect(302, '/snakes'));
+app.get(['/', '/index.html'], (req, res) => res.redirect(302, HEIST_ENABLED ? '/skok' : '/snakes'));
 app.get(['/admin', '/admin.html'], (req, res) => res.redirect(302, '/wordle/admin'));
-app.get(['/snakes', '/snakes.html'], (req, res) => sendPage(res, 'snakes.html'));
+app.get(['/snakes', '/snakes.html'], (req, res) => HEIST_ENABLED ? res.redirect(302, '/skok') : sendPage(res, 'snakes.html'));
+app.get(['/skok', '/skok/', '/heist.html'], (req, res) => HEIST_ENABLED ? sendPage(res, 'heist.html') : res.redirect(302, '/snakes'));
+app.get(['/skok/admin', '/heist-admin.html'], (req, res) => sendPage(res, 'heist-admin.html'));
 app.get(['/snakes/admin', '/snakes-admin.html'], (req, res) => sendPage(res, 'snakes-admin.html'));
 
 app.use(express.static(path.join(__dirname, 'public')));
+if (process.env.GAME_AVATARS_DIR) app.use('/avatars', express.static(avatarsDir));
+
+// Stare karty i panel nie mogą zmienić zamkniętego rankingu. Zostają archiwa,
+// kosmetyka i ustawienia operacyjne; węże nie przyjmują już ruchów ani zakupów.
+app.use('/api/snakes', (req, res, next) => {
+  if (!HEIST_ENABLED) return next();
+  const safe = req.method === 'GET'
+    ? /^\/(seasons\/\d+|admin(?:\/.*)?|costumes\/supporter-phone)$/.test(req.path)
+    : req.method === 'POST' && /^\/(crowning\/seen|avatar|admin\/(play-hours|office|settings|backups\/restore|supporter\/(phone|grant|revoke)))$/.test(req.path);
+  if (safe) return next();
+  res.status(410).json({ error: 'Węże zostały zakończone. Gramy teraz w Biurowy Skok.', redirect: '/skok' });
+});
 
 function transaction(fn) {
   db.exec('BEGIN');
@@ -1227,7 +1245,7 @@ function startSnakesDiscordScheduler() {
 
   console.log(`Snakes/Discord: szyna zdarzeń aktywna, podsumowanie dnia o ${String(SL_SUMMARY_HOUR).padStart(2, '0')}:00 (Europe/Warsaw)`);
 }
-startSnakesDiscordScheduler();
+if (!HEIST_ENABLED) startSnakesDiscordScheduler();
 
 // ── KOPIE ZAPASOWE ── codziennie o 7:30, trzy wstecz; przywrócenie z panelu (lib/backups.js).
 // Zastępują wyłączone „Cofnij dzień": kopia sprzed otwarcia gry cofa dzień w całości.
@@ -1253,12 +1271,12 @@ const boss = require('./lib/boss')({
   getSpecialBoss: () => slSpecialBossNow()
 });
 boss.initSchema();
-boss.runStartupMigrations();
+if (!HEIST_ENABLED) boss.runStartupMigrations();
 boss.registerRoutes(app, {
   authPlayer, checkAdmin,
   buildState: playerId => slBuildState(playerId)
 });
-boss.startDeadlineScheduler();
+if (!HEIST_ENABLED) boss.startDeadlineScheduler();
 
 // Boss sezonowy (special_boss w pliku planszy) przeliczony na TEN rok: daty w pliku są
 // bez roku, żeby sezon działał co roku bez zmian. `key` odróżnia edycje z różnych lat —
@@ -1287,7 +1305,7 @@ function slSeasonLabel(id) {
 
 const costumes = require('./lib/costumes')({
   db, transaction, slLogActivity, slEnsureState, slMetaGet, slMetaSet,
-  activeSeasonId: () => slCurrentBoard().id,
+  activeSeasonId: () => HEIST_ENABLED ? 'heist' : slCurrentBoard().id,
   seasonLabel: slSeasonLabel,
 });
 costumes.initSchema();
@@ -1324,6 +1342,7 @@ crowning.registerRoutes(app, { authPlayer });
 // rozdzielenie trzyma ekonomię (patrz slCoopContribReward).
 const SL_BANK_ERROR_GRANT = 100;
 (function grantBankErrorCoins() {
+  if (HEIST_ENABLED) return;
   const FLAG = 'bank_error_grant_100_done';
   if (slMetaGet(FLAG)) return;
 
@@ -1353,6 +1372,7 @@ const SL_BANK_ERROR_GRANT = 100;
 
 // Pełny stan gry dla gracza (wszystko, czego potrzebuje UI w jednym zapytaniu).
 function slBuildState(playerId) {
+  if (HEIST_ENABLED) return heist.state(playerId);
   const st = slEnsureState(playerId);
   const shop = slShopPayload(playerId); // raz — sięga do bazy po oczekującą Drożyznę
   const today = todayWaw();
@@ -1440,6 +1460,7 @@ const office = require('./lib/office')({
 // Hoistowana funkcja, bo fabryka Wordle jest podpinana przed Snakes (TDZ), a woła ją dopiero
 // trasa — wtedy `office` już istnieje.
 function slWordleReward(playerId) {
+  if (HEIST_ENABLED) return heist.grantWordle(playerId);
   const today = todayWaw();
   const hours = slPlayHours();
   const playDay = !(isWeekendStr(today) && !hours.weekends);
@@ -1872,12 +1893,32 @@ require('./routes/snakes-admin')({
   slSeasonMoveFloor, slInventory, SL_POWERUP_TYPES
 });
 
+const heist = HEIST_ENABLED ? require('./lib/heist')({
+  db, transaction, crowning, costumes, slEnsureState, slMetaGet, slMetaSet,
+  slCurrentBoard, slSeasonLabel, slSeasonMoveFloor, slTileOf, seasonal,
+  slAvatarUrl, slPlayHours, office, wordle, backups,
+  slEmit, gameUrl: APP_URL.replace(/\/+$/, '') + '/skok',
+}) : null;
+if (heist) {
+  heist.migrate();
+  heist.settle();
+  heist.registerRoutes(app, { authPlayer, checkAdmin });
+  heist.notify({ startup: true });
+  setInterval(() => {
+    try { heist.settle(); heist.notify(); } catch (e) { console.error('Biurowy Skok: rozliczenie nie powiodło się:', e.message); }
+  }, 30_000).unref();
+}
+
 // ── TEKSTY I ZASADY Z PANELU ── (lib/content.js) regulamin, opisy, pasek i stopka obu gier,
 // po polsku i po angielsku. Liczby w tekstach to zmienne liczone przy KAŻDYM żądaniu — okno
 // gry zmienia się w panelu bez restartu, a regulamin ma mówić prawdę (dawniej godziny były
 // zaszyte w snakes.html w trzech miejscach i kłamały po każdej zmianie).
 require('./lib/content')({
-  app, db, checkAdmin,
+  app, db, checkAdmin, heistMode: HEIST_ENABLED,
+  heistVars: lang => {
+    const h = slPlayHours();
+    return { godziny: `${h.start}:00–${h.end}:00`, dni: h.weekends ? (lang === 'en' ? 'every day' : 'codziennie') : (lang === 'en' ? 'Mon–Fri' : 'pon–pt'), ruchy: 1, max_ruchy: 1 };
+  },
   snakesVars: lang => {
     const en = lang === 'en';
     const h = slPlayHours();
@@ -1921,8 +1962,8 @@ require('./lib/content')({
 // Strona gry i panel admina trybu Snakes są rejestrowane WYŻEJ, przed express.static —
 // muszą tam być, żeby doklejać wersję do adresów snakes.js/snakes.css (patrz sendPage).
 
-app.listen(PORT, () => {
-  console.log(`Snakes Game — serwer na http://localhost:${PORT}`);
-  console.log(`Snakes: ${SL_DAILY_ROLLS} ruchy dziennie, domyślnie ${SL_PLAY_START_HOUR}:00–${SL_PLAY_END_HOUR}:00 (pon–pt, Europe/Warsaw; okno zmienia się w panelu admina), bez odstępu między ruchami`);
+app.listen(PORT, process.env.HOST || '0.0.0.0', () => {
+  console.log(`${HEIST_ENABLED ? 'Biurowy Skok' : 'Snakes Game'} — serwer na http://localhost:${PORT}`);
+  console.log(HEIST_ENABLED ? 'Biurowy Skok: jeden skok dziennie, do pięciu wejść; Wordle i biuro po 10 coins; tygodniowe podium.' : `Snakes: ${SL_DAILY_ROLLS} ruchy dziennie, domyślnie ${SL_PLAY_START_HOUR}:00–${SL_PLAY_END_HOUR}:00 (pon–pt, Europe/Warsaw; okno zmienia się w panelu admina), bez odstępu między ruchami`);
   wordle.start();
 });

@@ -275,6 +275,7 @@ function fmtResume(iso) {
 // Nagroda w wężach za odgadnięte hasło (serwer: slWordleReward). 'roll' = ruch na dziś,
 // 'item' = Extra Move w ekwipunku (gdy dzisiejsze sloty zajęte albo okno rzutów zamknięte).
 function snakesBonusText(kind) {
+  if (kind === 'heist') return '💎 +10 coins w Biurowym Skoku';
   if (kind === 'roll') return '🎲 +1 ruch w wężach na dziś';
   if (kind === 'item') return '🎲 Extra Move w wężach — czeka w ekwipunku';
   return '';

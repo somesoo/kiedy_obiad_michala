@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Biurowy Skok · Jeszcze jeden pokój</title>
+  <meta name="description" content="Pięć pokoi, torba łupu i jedna decyzja: idziesz dalej czy uciekasz? Codzienna gra dla całego biura.">
+  <meta name="theme-color" content="#123e36">
+  <meta property="og:title" content="💎 Biurowy Skok">
+  <meta property="og:description" content="Wchodzisz po łup. Wychodzisz, kiedy chcesz. Nowy skarbiec codziennie, wspólny cel i tygodniowe podium.">
+  <meta property="og:url" content="%SITE_URL%/skok">
+  <script src="/i18n.js"></script>
+  <script src="/i18n/en-common.js"></script>
+  <script src="/i18n/en-snakes.js"></script>
+  <script src="/i18n/en-heist.js"></script>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/snakes.css">
+  <link rel="stylesheet" href="/heist.css">
+  <link rel="stylesheet" href="/heist-board.css">
+  <link rel="stylesheet" href="/heist-winter.css">
+</head>
+<body class="heist-page winter-heist">
+  <header class="heist-header">
+    <a class="heist-brand" href="/skok"><span class="brand-mark" aria-hidden="true">◇</span><span>BIUROWY SKOK<small>BIURO PO GODZINACH.</small></span></a>
+    <nav aria-label="Menu gry">
+      <a class="h-link" href="/wordle">🟩 Wordle</a>
+      <button class="h-link" id="rules-open">Zasady</button>
+      <button class="h-link" id="wardrobe-open">Garderoba</button>
+      <button class="h-link" id="language" aria-label="Zmień język">EN</button>
+      <button class="h-link" id="logout" hidden>Wyloguj</button>
+    </nav>
+  </header>
+  <div class="heist-ribbon" data-content="heist.ribbon">1 skok dziennie · pon–pt, 8:00–16:00 · nowy ranking co tydzień</div>
+  <div id="connection" class="connection" role="status" hidden></div>
+  <main class="heist-layout" id="game" hidden>
+    <section class="operation" aria-labelledby="operation-title">
+      <div class="operation-heading"><div><p class="eyebrow" id="operation-date"></p><h1 id="operation-title">Biuro po godzinach.</h1><p class="holiday-intro">Wybierz trasę, przejmij pokój i zabezpiecz łup.</p></div><span class="status-chip" id="office-hours"></span></div>
+      <section class="office-map" aria-label="Wspólna mapa biura">
+        <div class="office-map-heading"><div><span class="live-indicator" aria-hidden="true"></span><strong>Nasze biuro · wybierz trasę</strong></div><span id="board-crew-count"></span></div>
+        <div class="office-map-legend"><span>🟢 Twój pionek</span><span>💰 Niezabezpieczony łup</span><span>💥 Zbicie dopiero przy pełnym pokoju</span></div>
+        <div class="attack-toolbar"><div id="attack-controls" class="attack-controls"></div><p id="attack-hint" role="status"></p><span id="board-size-label"></span></div>
+        <div class="office-map-viewport"><div id="office-board" class="office-board"></div></div>
+        <div class="office-map-bottom"><span id="board-commentary" role="status">Wolne miejsce zajmujesz bez zbijania. Pełny pokój oznacza zbicie.</span><div class="office-bag">W torbie <strong id="bag-amount">0</strong></div></div>
+      </section>
+
+    </section>
+    <aside class="heist-sidebar">
+      <section class="agent-card"><div id="agent-avatar" class="agent-avatar"></div><div><p class="eyebrow">TWÓJ PSEUDONIM</p><h2 id="nickname"></h2><span id="agent-title" class="agent-title"></span></div><div class="agent-stats"><div><span>Ten tydzień</span><strong id="my-points">0 <small>pkt</small></strong></div><div><span>Do wydania</span><strong id="my-coins">0 <small>coins</small></strong></div><div><span>Skok dzisiaj</span><strong id="my-runs">0</strong></div></div></section>
+      <div class="mission-console"><a href="#office-board" class="map-return">↑ Wróć na planszę</a>
+      <div class="route" id="route" aria-label="Trasa skoku"></div>
+      <section class="decision" id="decision" aria-label="Twój ruch"></section>
+      <section class="gadgets-section" aria-labelledby="gadgets-heading"><div class="section-line"><h2 id="gadgets-heading">Małe ułatwienie</h2><span>Jeden gadżet dziennie. Wybierz moment.</span></div><div id="gadgets" class="gadgets"></div></section>
+      <details class="combat-panel"><summary id="combat-heading">Sklep i zapas przedmiotów <span id="my-shield-status"></span></summary><div id="combat-shop" class="combat-shop"></div></details>
+      <div class="bonus-row"><a href="/wordle" class="bonus-card"><span>🟩</span><div><strong>Rozgryź Wordle</strong><small id="wordle-status">Odgadnięte hasło = 10 coins</small></div><span class="bonus-plus">+10</span></a><button id="office-claim" class="bonus-card"><span>☕</span><div><strong>Coins od Prezesa</strong><small id="office-status">Bonus za przyjście do biura</small></div><span class="bonus-plus">+10</span></button></div>
+      </div>
+      <section class="shared-vault"><div class="section-line"><h2>Sejf całego biura</h2><span aria-hidden="true">🔐</span></div><p>Każdy zabezpieczony łup przybliża nas do celu.</p><div class="vault-total"><strong id="vault-total">0</strong><span id="vault-goal"></span></div><progress id="vault-progress" max="1" value="0" aria-label="Postęp wspólnego sejfu"></progress><small id="vault-reward"></small></section>
+
+    </aside>
+      <section class="ranking-card"><div class="section-line"><h2>Ekipa w akcji</h2><span id="ranking-count"></span></div><label class="sr-only" for="ranking-season">Wybierz ranking</label><select id="ranking-season"><option value="live">Ten tydzień</option></select><div id="leaderboard"></div><div class="week-finale" id="week-finale"></div></section>
+    <section class="activity-card"><div class="section-line"><h2>Wieści z korytarza</h2><span>Ostatnie akcje ekipy</span></div><div id="activity"></div></section>
+  </main>
+  <a class="mobile-mission-link" href="#decision">Twój ruch ↓</a>
+  <footer class="heist-footer"><span data-content="heist.footer">Jeszcze jeden pokój… czy pora brać nogi za pas?</span><a href="/skok/admin">Panel admina</a></footer>
+  <dialog id="login-dialog" class="h-dialog"><div class="login-art" aria-hidden="true">◇</div><p class="eyebrow">NOWA ROBOTA. ZNAJOMA EKIPA.</p><h2>Wchodzisz w to?</h2><p data-content="heist.login">To samo konto co w Wordle i wężach. Twój nick, zdjęcie, medale i garderoba przechodzą dalej.</p><form id="login-form"><label for="login-nick">Twój nick</label><input id="login-nick" minlength="2" maxlength="20" autocomplete="nickname" required placeholder="np. Kacper_dev"><p id="login-error" class="h-error" role="alert"></p><button class="h-button primary" type="submit">Dołącz do ekipy</button></form></dialog>
+  <dialog id="rules-dialog" class="h-dialog rules-dialog"><button class="dialog-close" data-close="rules-dialog" aria-label="Zamknij">✕</button><p class="eyebrow">PLAN JEST PROSTY</p><h2>Jeszcze jeden pokój?</h2><div data-content="heist.quick_rules"></div><details class="rules-details"><summary>Szczegóły zasad</summary><div data-content="heist.rules"></div></details><button class="h-button primary" data-close="rules-dialog">Wszystko jasne</button></dialog>
+  <dialog id="wardrobe-dialog" class="h-dialog wardrobe-dialog"><button class="dialog-close" data-close="wardrobe-dialog" aria-label="Zamknij">✕</button><p class="eyebrow">ROZPOZNAWALNY STYL</p><h2>Twoja garderoba</h2><p>Zdjęcie, kupione kostiumy i skiny wsparcia zostają z Tobą.</p><label class="h-button secondary photo-label">Zmień zdjęcie<input type="file" id="avatar-file" accept="image/*" hidden></label><div id="wardrobe-items"></div><h3>Tytuły dla wtajemniczonych</h3><p>Wyłącznie wygląd. Coins wydajesz, punkty zostają.</p><div id="cosmetic-items"></div></dialog>
+  <dialog id="crown-dialog" class="h-dialog heist-crown" aria-labelledby="crown-title"><p class="eyebrow">BRAWA DLA CAŁEJ EKIPY</p><h2 id="crown-title"></h2><div id="crown-podium" class="heist-podium"></div><p id="crown-mine"></p><p>Twoja historia i medale zostają. Czas na kolejny skok.</p><p id="crown-error" class="h-error" role="alert"></p><button id="crown-continue" class="h-button primary">Gramy dalej</button></dialog>
+  <div id="heist-toast" class="heist-toast" role="status" hidden></div>
+  <dialog id="room-players-dialog" class="h-dialog"><button class="dialog-close" data-close="room-players-dialog" aria-label="Zamknij">✕</button><h2 id="room-players-title"></h2><div id="room-players-list"></div></dialog>
+  <script src="/sl/art-costumes.js"></script><script src="/sl/pawn.js"></script><script src="/heist-winter.js"></script><script src="/heist-board.js"></script><script src="/heist.js"></script>
+</body>
+</html>

@@ -1,11 +1,12 @@
 {
   "name": "michal-obiad",
   "version": "1.0.0",
-  "description": "Biurowa bukmacherka — mundial: wynik i zwycięzca każdego meczu",
+  "description": "Biurowy Skok i Office Wordle — codzienne gry dla biura",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "node server.js"
+    "dev": "node server.js",
+    "test": "node --test test/*.test.js"
   },
   "engines": {
     "node": "22.x"

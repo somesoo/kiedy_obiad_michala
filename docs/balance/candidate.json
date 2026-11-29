@@ -1,0 +1,3994 @@
+{
+  "applied": false,
+  "smoke_recovery": 0.6,
+  "goal_per_active_player": 450,
+  "exact_november": {
+    "smoke": 156.69269213169272,
+    "scanner": 158.9661446605777,
+    "best_gadget": 158.9928447690009
+  },
+  "teams": {
+    "seed": 935713,
+    "repeats_per_historical_week": 1000,
+    "total_team_weeks": 60000,
+    "total_runs": 2745000,
+    "total_entries": 9790314,
+    "results": [
+      {
+        "scenario": "quiet",
+        "week": "2026-09-07",
+        "month": "2026-09",
+        "n": 15,
+        "capacity": [
+          7,
+          5,
+          4,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 58000,
+        "entries": 212344,
+        "bumps": 48973,
+        "casts": 0,
+        "consumed": 0,
+        "pending": 0,
+        "shield_blocks": 0,
+        "spending": 0,
+        "bonuses": 0,
+        "banked": 7414067,
+        "vault_open": 825,
+        "ending_coins": 8032817,
+        "negative_wallets": 0,
+        "player_weeks": 15000,
+        "blocked_attempts": 516,
+        "locked_at_start": 18,
+        "runs_with_bump": 32057,
+        "forward_moves": 162061,
+        "backward_moves": 23426,
+        "winner_days": 4917,
+        "total_days": 58000,
+        "winner_late": 460,
+        "hunter_wins": 138,
+        "points_p10": 114,
+        "points_median": 530,
+        "points_p90": 928,
+        "wallet_p10": 150,
+        "wallet_median": 542,
+        "wallet_p90": 908,
+        "rankByAttendance": {
+          "1": {
+            "players": 2000,
+            "points": 258656,
+            "wins": 0
+          },
+          "2": {
+            "players": 1000,
+            "points": 247815,
+            "wins": 0
+          },
+          "3": {
+            "players": 1000,
+            "points": 407396,
+            "wins": 0
+          },
+          "4": {
+            "players": 4000,
+            "points": 2172284,
+            "wins": 83
+          },
+          "5": {
+            "players": 7000,
+            "points": 4817646,
+            "wins": 917
+          }
+        }
+      },
+      {
+        "scenario": "quiet",
+        "week": "2026-09-14",
+        "month": "2026-09",
+        "n": 15,
+        "capacity": [
+          7,
+          5,
+          4,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 54000,
+        "entries": 193035,
+        "bumps": 35724,
+        "casts": 0,
+        "consumed": 0,
+        "pending": 0,
+        "shield_blocks": 0,
+        "spending": 0,
+        "bonuses": 0,
+        "banked": 6237469,
+        "vault_open": 228,
+        "ending_coins": 6385669,
+        "negative_wallets": 0,
+        "player_weeks": 13000,
+        "blocked_attempts": 279,
+        "locked_at_start": 5,
+        "runs_with_bump": 24649,
+        "forward_moves": 145921,
+        "backward_moves": 18738,
+        "winner_days": 4850,
+        "total_days": 54000,
+        "winner_late": 440,
+        "hunter_wins": 33,
+        "points_p10": 141,
+        "points_median": 517,
+        "points_p90": 802,
+        "wallet_p10": 153,
+        "wallet_median": 497,
+        "wallet_p90": 792,
+        "rankByAttendance": {
+          "1": {
+            "players": 1000,
+            "points": 111336,
+            "wins": 0
+          },
+          "3": {
+            "players": 1000,
+            "points": 371408,
+            "wins": 2
+          },
+          "4": {
+            "players": 5000,
+            "points": 2423967,
+            "wins": 146
+          },
+          "5": {
+            "players": 6000,
+            "points": 3687998,
+            "wins": 852
+          }
+        }
+      },
+      {
+        "scenario": "quiet",
+        "week": "2026-09-21",
+        "month": "2026-09",
+        "n": 13,
+        "capacity": [
+          6,
+          5,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 61000,
+        "entries": 224189,
+        "bumps": 60951,
+        "casts": 0,
+        "consumed": 0,
+        "pending": 0,
+        "shield_blocks": 0,
+        "spending": 0,
+        "bonuses": 0,
+        "banked": 7873787,
+        "vault_open": 995,
+        "ending_coins": 8570287,
+        "negative_wallets": 0,
+        "player_weeks": 14000,
+        "blocked_attempts": 907,
+        "locked_at_start": 21,
+        "runs_with_bump": 37609,
+        "forward_moves": 174582,
+        "backward_moves": 21900,
+        "winner_days": 4902,
+        "total_days": 61000,
+        "winner_late": 473,
+        "hunter_wins": 19,
+        "points_p10": 302,
+        "points_median": 573,
+        "points_p90": 943,
+        "wallet_p10": 333,
+        "wallet_median": 586,
+        "wallet_p90": 919,
+        "rankByAttendance": {
+          "3": {
+            "players": 2000,
+            "points": 818251,
+            "wins": 0
+          },
+          "4": {
+            "players": 5000,
+            "points": 2788191,
+            "wins": 98
+          },
+          "5": {
+            "players": 7000,
+            "points": 4876855,
+            "wins": 902
+          }
+        }
+      },
+      {
+        "scenario": "quiet",
+        "week": "2026-09-28",
+        "month": "2026-09",
+        "n": 14,
+        "capacity": [
+          6,
+          5,
+          4,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 50000,
+        "entries": 181303,
+        "bumps": 38692,
+        "casts": 0,
+        "consumed": 0,
+        "pending": 0,
+        "shield_blocks": 0,
+        "spending": 0,
+        "bonuses": 0,
+        "banked": 5991329,
+        "vault_open": 309,
+        "ending_coins": 6207629,
+        "negative_wallets": 0,
+        "player_weeks": 14000,
+        "blocked_attempts": 215,
+        "locked_at_start": 5,
+        "runs_with_bump": 25791,
+        "forward_moves": 139357,
+        "backward_moves": 17184,
+        "winner_days": 4865,
+        "total_days": 50000,
+        "winner_late": 406,
+        "hunter_wins": 144,
+        "points_p10": 40,
+        "points_median": 481,
+        "points_p90": 807,
+        "wallet_p10": 64,
+        "wallet_median": 461,
+        "wallet_p90": 798,
+        "rankByAttendance": {
+          "1": {
+            "players": 3000,
+            "points": 371981,
+            "wins": 0
+          },
+          "2": {
+            "players": 1000,
+            "points": 255909,
+            "wins": 0
+          },
+          "3": {
+            "players": 1000,
+            "points": 375438,
+            "wins": 4
+          },
+          "4": {
+            "players": 3000,
+            "points": 1545533,
+            "wins": 127
+          },
+          "5": {
+            "players": 6000,
+            "points": 3829388,
+            "wins": 869
+          }
+        }
+      },
+      {
+        "scenario": "quiet",
+        "week": "2026-10-05",
+        "month": "2026-10",
+        "n": 14,
+        "capacity": [
+          6,
+          5,
+          4,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 54000,
+        "entries": 198232,
+        "bumps": 46796,
+        "casts": 0,
+        "consumed": 0,
+        "pending": 0,
+        "shield_blocks": 0,
+        "spending": 0,
+        "bonuses": 250000,
+        "banked": 6939294,
+        "vault_open": 818,
+        "ending_coins": 7761894,
+        "negative_wallets": 0,
+        "player_weeks": 14000,
+        "blocked_attempts": 340,
+        "locked_at_start": 8,
+        "runs_with_bump": 30543,
+        "forward_moves": 153733,
+        "backward_moves": 19316,
+        "winner_days": 4880,
+        "total_days": 54000,
+        "winner_late": 516,
+        "hunter_wins": 158,
+        "points_p10": 122,
+        "points_median": 536,
+        "points_p90": 929,
+        "wallet_p10": 172,
+        "wallet_median": 566,
+        "wallet_p90": 927,
+        "rankByAttendance": {
+          "1": {
+            "players": 2000,
+            "points": 274620,
+            "wins": 0
+          },
+          "2": {
+            "players": 1000,
+            "points": 260013,
+            "wins": 0
+          },
+          "4": {
+            "players": 5000,
+            "points": 2771472,
+            "wins": 120
+          },
+          "5": {
+            "players": 6000,
+            "points": 4101149,
+            "wins": 880
+          }
+        }
+      },
+      {
+        "scenario": "quiet",
+        "week": "2026-10-12",
+        "month": "2026-10",
+        "n": 13,
+        "capacity": [
+          6,
+          5,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 44000,
+        "entries": 161643,
+        "bumps": 37083,
+        "casts": 0,
+        "consumed": 0,
+        "pending": 0,
+        "shield_blocks": 0,
+        "spending": 0,
+        "bonuses": 240000,
+        "banked": 5456970,
+        "vault_open": 260,
+        "ending_coins": 5865970,
+        "negative_wallets": 0,
+        "player_weeks": 13000,
+        "blocked_attempts": 159,
+        "locked_at_start": 5,
+        "runs_with_bump": 24372,
+        "forward_moves": 126212,
+        "backward_moves": 14545,
+        "winner_days": 4834,
+        "total_days": 44000,
+        "winner_late": 499,
+        "hunter_wins": 213,
+        "points_p10": 56,
+        "points_median": 464,
+        "points_p90": 785,
+        "wallet_p10": 84,
+        "wallet_median": 461,
+        "wallet_p90": 792,
+        "rankByAttendance": {
+          "1": {
+            "players": 2000,
+            "points": 256733,
+            "wins": 0
+          },
+          "2": {
+            "players": 2000,
+            "points": 515187,
+            "wins": 0
+          },
+          "3": {
+            "players": 2000,
+            "points": 789867,
+            "wins": 7
+          },
+          "4": {
+            "players": 3000,
+            "points": 1605106,
+            "wins": 152
+          },
+          "5": {
+            "players": 4000,
+            "points": 2660907,
+            "wins": 841
+          }
+        }
+      },
+      {
+        "scenario": "quiet",
+        "week": "2026-10-19",
+        "month": "2026-10",
+        "n": 13,
+        "capacity": [
+          6,
+          5,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 42000,
+        "entries": 152558,
+        "bumps": 30612,
+        "casts": 0,
+        "consumed": 0,
+        "pending": 0,
+        "shield_blocks": 0,
+        "spending": 0,
+        "bonuses": 280000,
+        "banked": 5067580,
+        "vault_open": 99,
+        "ending_coins": 5402030,
+        "negative_wallets": 0,
+        "player_weeks": 11000,
+        "blocked_attempts": 115,
+        "locked_at_start": 3,
+        "runs_with_bump": 21022,
+        "forward_moves": 117168,
+        "backward_moves": 14432,
+        "winner_days": 4900,
+        "total_days": 42000,
+        "winner_late": 490,
+        "hunter_wins": 173,
+        "points_p10": 96,
+        "points_median": 501,
+        "points_p90": 807,
+        "wallet_p10": 127,
+        "wallet_median": 503,
+        "wallet_p90": 817,
+        "rankByAttendance": {
+          "1": {
+            "players": 1000,
+            "points": 114985,
+            "wins": 0
+          },
+          "2": {
+            "players": 1000,
+            "points": 243039,
+            "wins": 0
+          },
+          "3": {
+            "players": 2000,
+            "points": 759911,
+            "wins": 7
+          },
+          "4": {
+            "players": 2000,
+            "points": 1044381,
+            "wins": 86
+          },
+          "5": {
+            "players": 5000,
+            "points": 3211384,
+            "wins": 907
+          }
+        }
+      },
+      {
+        "scenario": "quiet",
+        "week": "2026-10-26",
+        "month": "2026-10",
+        "n": 12,
+        "capacity": [
+          6,
+          4,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 46000,
+        "entries": 165957,
+        "bumps": 31761,
+        "casts": 0,
+        "consumed": 0,
+        "pending": 0,
+        "shield_blocks": 0,
+        "spending": 0,
+        "bonuses": 320000,
+        "banked": 5541078,
+        "vault_open": 591,
+        "ending_coins": 6186128,
+        "negative_wallets": 0,
+        "player_weeks": 11000,
+        "blocked_attempts": 182,
+        "locked_at_start": 3,
+        "runs_with_bump": 21966,
+        "forward_moves": 126154,
+        "backward_moves": 16407,
+        "winner_days": 4900,
+        "total_days": 46000,
+        "winner_late": 489,
+        "hunter_wins": 159,
+        "points_p10": 244,
+        "points_median": 524,
+        "points_p90": 896,
+        "wallet_p10": 261,
+        "wallet_median": 555,
+        "wallet_p90": 899,
+        "rankByAttendance": {
+          "2": {
+            "players": 1000,
+            "points": 246197,
+            "wins": 0
+          },
+          "3": {
+            "players": 2000,
+            "points": 740488,
+            "wins": 5
+          },
+          "4": {
+            "players": 2000,
+            "points": 1034171,
+            "wins": 90
+          },
+          "5": {
+            "players": 6000,
+            "points": 3837832,
+            "wins": 905
+          }
+        }
+      },
+      {
+        "scenario": "quiet",
+        "week": "2026-11-02",
+        "month": "2026-11",
+        "n": 11,
+        "capacity": [
+          5,
+          4,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 48000,
+        "entries": 175419,
+        "bumps": 38525,
+        "casts": 0,
+        "consumed": 0,
+        "pending": 0,
+        "shield_blocks": 0,
+        "spending": 0,
+        "bonuses": 760000,
+        "banked": 5901976,
+        "vault_open": 941,
+        "ending_coins": 7179526,
+        "negative_wallets": 0,
+        "player_weeks": 11000,
+        "blocked_attempts": 278,
+        "locked_at_start": 8,
+        "runs_with_bump": 25593,
+        "forward_moves": 133521,
+        "backward_moves": 18910,
+        "winner_days": 4984,
+        "total_days": 48000,
+        "winner_late": 504,
+        "hunter_wins": 140,
+        "points_p10": 227,
+        "points_median": 555,
+        "points_p90": 934,
+        "wallet_p10": 281,
+        "wallet_median": 655,
+        "wallet_p90": 1003,
+        "rankByAttendance": {
+          "1": {
+            "players": 1000,
+            "points": 130822,
+            "wins": 0
+          },
+          "3": {
+            "players": 1000,
+            "points": 382932,
+            "wins": 1
+          },
+          "4": {
+            "players": 1000,
+            "points": 503556,
+            "wins": 14
+          },
+          "5": {
+            "players": 8000,
+            "points": 5269916,
+            "wins": 985
+          }
+        }
+      },
+      {
+        "scenario": "quiet",
+        "week": "2026-11-09",
+        "month": "2026-11",
+        "n": 10,
+        "capacity": [
+          4,
+          4,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 31000,
+        "entries": 114002,
+        "bumps": 20941,
+        "casts": 0,
+        "consumed": 0,
+        "pending": 0,
+        "shield_blocks": 0,
+        "spending": 0,
+        "bonuses": 420000,
+        "banked": 3986780,
+        "vault_open": 169,
+        "ending_coins": 4499730,
+        "negative_wallets": 0,
+        "player_weeks": 11000,
+        "blocked_attempts": 92,
+        "locked_at_start": 2,
+        "runs_with_bump": 14569,
+        "forward_moves": 88517,
+        "backward_moves": 11064,
+        "winner_days": 3944,
+        "total_days": 31000,
+        "winner_late": 506,
+        "hunter_wins": 202,
+        "points_p10": 39,
+        "points_median": 316,
+        "points_p90": 722,
+        "wallet_p10": 54,
+        "wallet_median": 368,
+        "wallet_p90": 760,
+        "rankByAttendance": {
+          "1": {
+            "players": 3000,
+            "points": 431399,
+            "wins": 0
+          },
+          "2": {
+            "players": 1000,
+            "points": 265780,
+            "wins": 0
+          },
+          "3": {
+            "players": 2000,
+            "points": 794427,
+            "wins": 56
+          },
+          "4": {
+            "players": 5000,
+            "points": 2704584,
+            "wins": 944
+          }
+        }
+      },
+      {
+        "scenario": "quiet",
+        "week": "2026-11-16",
+        "month": "2026-11",
+        "n": 11,
+        "capacity": [
+          5,
+          4,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 32000,
+        "entries": 117040,
+        "bumps": 20233,
+        "casts": 0,
+        "consumed": 0,
+        "pending": 0,
+        "shield_blocks": 0,
+        "spending": 0,
+        "bonuses": 430000,
+        "banked": 4009887,
+        "vault_open": 37,
+        "ending_coins": 4456537,
+        "negative_wallets": 0,
+        "player_weeks": 9000,
+        "blocked_attempts": 47,
+        "locked_at_start": 0,
+        "runs_with_bump": 14327,
+        "forward_moves": 88716,
+        "backward_moves": 12691,
+        "winner_days": 4625,
+        "total_days": 32000,
+        "winner_late": 477,
+        "hunter_wins": 103,
+        "points_p10": 107,
+        "points_median": 475,
+        "points_p90": 781,
+        "wallet_p10": 167,
+        "wallet_median": 485,
+        "wallet_p90": 827,
+        "rankByAttendance": {
+          "2": {
+            "players": 3000,
+            "points": 777706,
+            "wins": 0
+          },
+          "4": {
+            "players": 4000,
+            "points": 2105154,
+            "wins": 375
+          },
+          "5": {
+            "players": 2000,
+            "points": 1329357,
+            "wins": 625
+          }
+        }
+      },
+      {
+        "scenario": "quiet",
+        "week": "2026-11-23",
+        "month": "2026-11",
+        "n": 9,
+        "capacity": [
+          4,
+          3,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 29000,
+        "entries": 104849,
+        "bumps": 15556,
+        "casts": 0,
+        "consumed": 0,
+        "pending": 0,
+        "shield_blocks": 0,
+        "spending": 0,
+        "bonuses": 460000,
+        "banked": 3492818,
+        "vault_open": 135,
+        "ending_coins": 4013568,
+        "negative_wallets": 0,
+        "player_weeks": 9000,
+        "blocked_attempts": 17,
+        "locked_at_start": 0,
+        "runs_with_bump": 11531,
+        "forward_moves": 79647,
+        "backward_moves": 10419,
+        "winner_days": 4871,
+        "total_days": 29000,
+        "winner_late": 298,
+        "hunter_wins": 311,
+        "points_p10": 35,
+        "points_median": 348,
+        "points_p90": 769,
+        "wallet_p10": 48,
+        "wallet_median": 424,
+        "wallet_p90": 840,
+        "rankByAttendance": {
+          "1": {
+            "players": 2000,
+            "points": 226742,
+            "wins": 0
+          },
+          "2": {
+            "players": 1000,
+            "points": 266419,
+            "wins": 1
+          },
+          "3": {
+            "players": 2000,
+            "points": 739368,
+            "wins": 27
+          },
+          "4": {
+            "players": 1000,
+            "points": 483397,
+            "wins": 72
+          },
+          "5": {
+            "players": 3000,
+            "points": 1932452,
+            "wins": 900
+          }
+        }
+      },
+      {
+        "scenario": "mixed",
+        "week": "2026-09-07",
+        "month": "2026-09",
+        "n": 15,
+        "capacity": [
+          7,
+          5,
+          4,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 58000,
+        "entries": 190986,
+        "bumps": 21775,
+        "casts": 39072,
+        "consumed": 25027,
+        "pending": 8766,
+        "shield_blocks": 7603,
+        "spending": 1506290,
+        "bonuses": 0,
+        "banked": 6144211,
+        "vault_open": 244,
+        "ending_coins": 4820921,
+        "negative_wallets": 3,
+        "player_weeks": 15000,
+        "blocked_attempts": 322,
+        "locked_at_start": 3,
+        "runs_with_bump": 15194,
+        "forward_moves": 131128,
+        "backward_moves": 10529,
+        "winner_days": 4811,
+        "total_days": 58000,
+        "winner_late": 403,
+        "hunter_wins": 152,
+        "points_p10": 73,
+        "points_median": 389,
+        "points_p90": 802,
+        "wallet_p10": 50,
+        "wallet_median": 218,
+        "wallet_p90": 705,
+        "rankByAttendance": {
+          "1": {
+            "players": 2000,
+            "points": 240349,
+            "wins": 0
+          },
+          "2": {
+            "players": 1000,
+            "points": 194338,
+            "wins": 0
+          },
+          "3": {
+            "players": 1000,
+            "points": 463062,
+            "wins": 31
+          },
+          "4": {
+            "players": 4000,
+            "points": 1777502,
+            "wins": 127
+          },
+          "5": {
+            "players": 7000,
+            "points": 3686710,
+            "wins": 842
+          }
+        }
+      },
+      {
+        "scenario": "mixed",
+        "week": "2026-09-14",
+        "month": "2026-09",
+        "n": 15,
+        "capacity": [
+          7,
+          5,
+          4,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 54000,
+        "entries": 172942,
+        "bumps": 14469,
+        "casts": 30711,
+        "consumed": 20777,
+        "pending": 5811,
+        "shield_blocks": 5889,
+        "spending": 1180375,
+        "bonuses": 0,
+        "banked": 5144471,
+        "vault_open": 42,
+        "ending_coins": 3991396,
+        "negative_wallets": 1,
+        "player_weeks": 13000,
+        "blocked_attempts": 232,
+        "locked_at_start": 0,
+        "runs_with_bump": 10560,
+        "forward_moves": 117540,
+        "backward_moves": 8303,
+        "winner_days": 4655,
+        "total_days": 54000,
+        "winner_late": 403,
+        "hunter_wins": 5,
+        "points_p10": 97,
+        "points_median": 391,
+        "points_p90": 744,
+        "wallet_p10": 51,
+        "wallet_median": 214,
+        "wallet_p90": 668,
+        "rankByAttendance": {
+          "1": {
+            "players": 1000,
+            "points": 109936,
+            "wins": 0
+          },
+          "3": {
+            "players": 1000,
+            "points": 431307,
+            "wins": 59
+          },
+          "4": {
+            "players": 5000,
+            "points": 1943993,
+            "wins": 227
+          },
+          "5": {
+            "players": 6000,
+            "points": 2803925,
+            "wins": 714
+          }
+        }
+      },
+      {
+        "scenario": "mixed",
+        "week": "2026-09-21",
+        "month": "2026-09",
+        "n": 13,
+        "capacity": [
+          6,
+          5,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 61000,
+        "entries": 203332,
+        "bumps": 29260,
+        "casts": 44306,
+        "consumed": 31207,
+        "pending": 6769,
+        "shield_blocks": 9386,
+        "spending": 1720695,
+        "bonuses": 0,
+        "banked": 6362413,
+        "vault_open": 712,
+        "ending_coins": 5140118,
+        "negative_wallets": 0,
+        "player_weeks": 14000,
+        "blocked_attempts": 356,
+        "locked_at_start": 4,
+        "runs_with_bump": 20113,
+        "forward_moves": 139856,
+        "backward_moves": 10165,
+        "winner_days": 4698,
+        "total_days": 61000,
+        "winner_late": 432,
+        "hunter_wins": 0,
+        "points_p10": 138,
+        "points_median": 454,
+        "points_p90": 808,
+        "wallet_p10": 86,
+        "wallet_median": 250,
+        "wallet_p90": 754,
+        "rankByAttendance": {
+          "3": {
+            "players": 2000,
+            "points": 743343,
+            "wins": 66
+          },
+          "4": {
+            "players": 5000,
+            "points": 1989288,
+            "wins": 170
+          },
+          "5": {
+            "players": 7000,
+            "points": 3922382,
+            "wins": 764
+          }
+        }
+      },
+      {
+        "scenario": "mixed",
+        "week": "2026-09-28",
+        "month": "2026-09",
+        "n": 14,
+        "capacity": [
+          6,
+          5,
+          4,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 50000,
+        "entries": 164811,
+        "bumps": 13467,
+        "casts": 24820,
+        "consumed": 16249,
+        "pending": 5875,
+        "shield_blocks": 4494,
+        "spending": 943185,
+        "bonuses": 0,
+        "banked": 4903690,
+        "vault_open": 48,
+        "ending_coins": 3994105,
+        "negative_wallets": 0,
+        "player_weeks": 14000,
+        "blocked_attempts": 160,
+        "locked_at_start": 0,
+        "runs_with_bump": 9829,
+        "forward_moves": 114116,
+        "backward_moves": 8192,
+        "winner_days": 4690,
+        "total_days": 50000,
+        "winner_late": 343,
+        "hunter_wins": 33,
+        "points_p10": 33,
+        "points_median": 312,
+        "points_p90": 736,
+        "wallet_p10": 31,
+        "wallet_median": 174,
+        "wallet_p90": 663,
+        "rankByAttendance": {
+          "1": {
+            "players": 3000,
+            "points": 394260,
+            "wins": 0
+          },
+          "2": {
+            "players": 1000,
+            "points": 157000,
+            "wins": 17
+          },
+          "3": {
+            "players": 1000,
+            "points": 245891,
+            "wins": 49
+          },
+          "4": {
+            "players": 3000,
+            "points": 1172969,
+            "wins": 161
+          },
+          "5": {
+            "players": 6000,
+            "points": 3068240,
+            "wins": 773
+          }
+        }
+      },
+      {
+        "scenario": "mixed",
+        "week": "2026-10-05",
+        "month": "2026-10",
+        "n": 14,
+        "capacity": [
+          6,
+          5,
+          4,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 54000,
+        "entries": 182042,
+        "bumps": 17556,
+        "casts": 29765,
+        "consumed": 20126,
+        "pending": 6190,
+        "shield_blocks": 5827,
+        "spending": 1149465,
+        "bonuses": 250000,
+        "banked": 5856782,
+        "vault_open": 286,
+        "ending_coins": 5157517,
+        "negative_wallets": 0,
+        "player_weeks": 14000,
+        "blocked_attempts": 321,
+        "locked_at_start": 0,
+        "runs_with_bump": 12524,
+        "forward_moves": 125734,
+        "backward_moves": 10299,
+        "winner_days": 4565,
+        "total_days": 54000,
+        "winner_late": 459,
+        "hunter_wins": 145,
+        "points_p10": 49,
+        "points_median": 409,
+        "points_p90": 820,
+        "wallet_p10": 53,
+        "wallet_median": 309,
+        "wallet_p90": 779,
+        "rankByAttendance": {
+          "1": {
+            "players": 2000,
+            "points": 206427,
+            "wins": 2
+          },
+          "2": {
+            "players": 1000,
+            "points": 233045,
+            "wins": 1
+          },
+          "4": {
+            "players": 5000,
+            "points": 2326808,
+            "wins": 424
+          },
+          "5": {
+            "players": 6000,
+            "points": 3266062,
+            "wins": 573
+          }
+        }
+      },
+      {
+        "scenario": "mixed",
+        "week": "2026-10-12",
+        "month": "2026-10",
+        "n": 13,
+        "capacity": [
+          6,
+          5,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 44000,
+        "entries": 147420,
+        "bumps": 16403,
+        "casts": 24857,
+        "consumed": 16608,
+        "pending": 5725,
+        "shield_blocks": 4591,
+        "spending": 952680,
+        "bonuses": 240000,
+        "banked": 4579905,
+        "vault_open": 52,
+        "ending_coins": 3901025,
+        "negative_wallets": 0,
+        "player_weeks": 13000,
+        "blocked_attempts": 188,
+        "locked_at_start": 1,
+        "runs_with_bump": 11454,
+        "forward_moves": 103302,
+        "backward_moves": 7786,
+        "winner_days": 4538,
+        "total_days": 44000,
+        "winner_late": 493,
+        "hunter_wins": 190,
+        "points_p10": 38,
+        "points_median": 345,
+        "points_p90": 715,
+        "wallet_p10": 38,
+        "wallet_median": 193,
+        "wallet_p90": 672,
+        "rankByAttendance": {
+          "1": {
+            "players": 2000,
+            "points": 161339,
+            "wins": 16
+          },
+          "2": {
+            "players": 2000,
+            "points": 473307,
+            "wins": 21
+          },
+          "3": {
+            "players": 2000,
+            "points": 610384,
+            "wins": 0
+          },
+          "4": {
+            "players": 3000,
+            "points": 1440227,
+            "wins": 335
+          },
+          "5": {
+            "players": 4000,
+            "points": 2058678,
+            "wins": 628
+          }
+        }
+      },
+      {
+        "scenario": "mixed",
+        "week": "2026-10-19",
+        "month": "2026-10",
+        "n": 13,
+        "capacity": [
+          6,
+          5,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 42000,
+        "entries": 139652,
+        "bumps": 11371,
+        "casts": 22776,
+        "consumed": 15475,
+        "pending": 4531,
+        "shield_blocks": 4367,
+        "spending": 894040,
+        "bonuses": 280000,
+        "banked": 4143569,
+        "vault_open": 15,
+        "ending_coins": 3537779,
+        "negative_wallets": 0,
+        "player_weeks": 11000,
+        "blocked_attempts": 167,
+        "locked_at_start": 0,
+        "runs_with_bump": 8386,
+        "forward_moves": 95607,
+        "backward_moves": 7784,
+        "winner_days": 4660,
+        "total_days": 42000,
+        "winner_late": 486,
+        "hunter_wins": 185,
+        "points_p10": 55,
+        "points_median": 369,
+        "points_p90": 737,
+        "wallet_p10": 48,
+        "wallet_median": 256,
+        "wallet_p90": 689,
+        "rankByAttendance": {
+          "1": {
+            "players": 1000,
+            "points": 145599,
+            "wins": 0
+          },
+          "2": {
+            "players": 1000,
+            "points": 162763,
+            "wins": 22
+          },
+          "3": {
+            "players": 2000,
+            "points": 574949,
+            "wins": 90
+          },
+          "4": {
+            "players": 2000,
+            "points": 840522,
+            "wins": 94
+          },
+          "5": {
+            "players": 5000,
+            "points": 2533446,
+            "wins": 794
+          }
+        }
+      },
+      {
+        "scenario": "mixed",
+        "week": "2026-10-26",
+        "month": "2026-10",
+        "n": 12,
+        "capacity": [
+          6,
+          4,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 46000,
+        "entries": 148764,
+        "bumps": 12273,
+        "casts": 30716,
+        "consumed": 21363,
+        "pending": 4527,
+        "shield_blocks": 6546,
+        "spending": 1232250,
+        "bonuses": 320000,
+        "banked": 4445047,
+        "vault_open": 118,
+        "ending_coins": 3597697,
+        "negative_wallets": 0,
+        "player_weeks": 11000,
+        "blocked_attempts": 135,
+        "locked_at_start": 1,
+        "runs_with_bump": 9198,
+        "forward_moves": 99801,
+        "backward_moves": 7906,
+        "winner_days": 4730,
+        "total_days": 46000,
+        "winner_late": 456,
+        "hunter_wins": 29,
+        "points_p10": 92,
+        "points_median": 383,
+        "points_p90": 755,
+        "wallet_p10": 66,
+        "wallet_median": 235,
+        "wallet_p90": 699,
+        "rankByAttendance": {
+          "2": {
+            "players": 1000,
+            "points": 216442,
+            "wins": 3
+          },
+          "3": {
+            "players": 2000,
+            "points": 518063,
+            "wins": 39
+          },
+          "4": {
+            "players": 2000,
+            "points": 774736,
+            "wins": 183
+          },
+          "5": {
+            "players": 6000,
+            "points": 3058536,
+            "wins": 775
+          }
+        }
+      },
+      {
+        "scenario": "mixed",
+        "week": "2026-11-02",
+        "month": "2026-11",
+        "n": 11,
+        "capacity": [
+          5,
+          4,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 48000,
+        "entries": 160796,
+        "bumps": 15429,
+        "casts": 41916,
+        "consumed": 28631,
+        "pending": 5484,
+        "shield_blocks": 9785,
+        "spending": 1701450,
+        "bonuses": 760000,
+        "banked": 4487732,
+        "vault_open": 277,
+        "ending_coins": 3698632,
+        "negative_wallets": 0,
+        "player_weeks": 11000,
+        "blocked_attempts": 223,
+        "locked_at_start": 1,
+        "runs_with_bump": 11214,
+        "forward_moves": 105942,
+        "backward_moves": 9039,
+        "winner_days": 4797,
+        "total_days": 48000,
+        "winner_late": 493,
+        "hunter_wins": 138,
+        "points_p10": 83,
+        "points_median": 412,
+        "points_p90": 760,
+        "wallet_p10": 62,
+        "wallet_median": 240,
+        "wallet_p90": 744,
+        "rankByAttendance": {
+          "1": {
+            "players": 1000,
+            "points": 128348,
+            "wins": 0
+          },
+          "3": {
+            "players": 1000,
+            "points": 253212,
+            "wins": 56
+          },
+          "4": {
+            "players": 1000,
+            "points": 335358,
+            "wins": 91
+          },
+          "5": {
+            "players": 8000,
+            "points": 3925104,
+            "wins": 853
+          }
+        }
+      },
+      {
+        "scenario": "mixed",
+        "week": "2026-11-09",
+        "month": "2026-11",
+        "n": 10,
+        "capacity": [
+          4,
+          4,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 31000,
+        "entries": 102980,
+        "bumps": 5909,
+        "casts": 22544,
+        "consumed": 13324,
+        "pending": 5669,
+        "shield_blocks": 4365,
+        "spending": 877105,
+        "bonuses": 420000,
+        "banked": 3054905,
+        "vault_open": 32,
+        "ending_coins": 2615400,
+        "negative_wallets": 2,
+        "player_weeks": 11000,
+        "blocked_attempts": 58,
+        "locked_at_start": 0,
+        "runs_with_bump": 4604,
+        "forward_moves": 70454,
+        "backward_moves": 5001,
+        "winner_days": 3814,
+        "total_days": 31000,
+        "winner_late": 486,
+        "hunter_wins": 84,
+        "points_p10": 33,
+        "points_median": 213,
+        "points_p90": 660,
+        "wallet_p10": 41,
+        "wallet_median": 147,
+        "wallet_p90": 600,
+        "rankByAttendance": {
+          "1": {
+            "players": 3000,
+            "points": 341180,
+            "wins": 23
+          },
+          "2": {
+            "players": 1000,
+            "points": 233641,
+            "wins": 19
+          },
+          "3": {
+            "players": 2000,
+            "points": 634874,
+            "wins": 79
+          },
+          "4": {
+            "players": 5000,
+            "points": 1904300,
+            "wins": 879
+          }
+        }
+      },
+      {
+        "scenario": "mixed",
+        "week": "2026-11-16",
+        "month": "2026-11",
+        "n": 11,
+        "capacity": [
+          5,
+          4,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 32000,
+        "entries": 102705,
+        "bumps": 7026,
+        "casts": 29167,
+        "consumed": 17498,
+        "pending": 5403,
+        "shield_blocks": 7223,
+        "spending": 1187015,
+        "bonuses": 430000,
+        "banked": 3011896,
+        "vault_open": 1,
+        "ending_coins": 2255331,
+        "negative_wallets": 1,
+        "player_weeks": 9000,
+        "blocked_attempts": 67,
+        "locked_at_start": 0,
+        "runs_with_bump": 5531,
+        "forward_moves": 67992,
+        "backward_moves": 6428,
+        "winner_days": 4231,
+        "total_days": 32000,
+        "winner_late": 431,
+        "hunter_wins": 178,
+        "points_p10": 56,
+        "points_median": 319,
+        "points_p90": 690,
+        "wallet_p10": 51,
+        "wallet_median": 168,
+        "wallet_p90": 603,
+        "rankByAttendance": {
+          "2": {
+            "players": 3000,
+            "points": 559859,
+            "wins": 115
+          },
+          "4": {
+            "players": 4000,
+            "points": 1475772,
+            "wins": 424
+          },
+          "5": {
+            "players": 2000,
+            "points": 1046525,
+            "wins": 461
+          }
+        }
+      },
+      {
+        "scenario": "mixed",
+        "week": "2026-11-23",
+        "month": "2026-11",
+        "n": 9,
+        "capacity": [
+          4,
+          3,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 29000,
+        "entries": 89137,
+        "bumps": 4432,
+        "casts": 25740,
+        "consumed": 14357,
+        "pending": 5237,
+        "shield_blocks": 6604,
+        "spending": 1082830,
+        "bonuses": 460000,
+        "banked": 2506561,
+        "vault_open": 7,
+        "ending_coins": 1886881,
+        "negative_wallets": 27,
+        "player_weeks": 9000,
+        "blocked_attempts": 19,
+        "locked_at_start": 0,
+        "runs_with_bump": 3618,
+        "forward_moves": 58798,
+        "backward_moves": 4641,
+        "winner_days": 4405,
+        "total_days": 29000,
+        "winner_late": 219,
+        "hunter_wins": 276,
+        "points_p10": 28,
+        "points_median": 207,
+        "points_p90": 655,
+        "wallet_p10": 30,
+        "wallet_median": 142,
+        "wallet_p90": 511,
+        "rankByAttendance": {
+          "1": {
+            "players": 2000,
+            "points": 163388,
+            "wins": 17
+          },
+          "2": {
+            "players": 1000,
+            "points": 188593,
+            "wins": 0
+          },
+          "3": {
+            "players": 2000,
+            "points": 544495,
+            "wins": 187
+          },
+          "4": {
+            "players": 1000,
+            "points": 285369,
+            "wins": 153
+          },
+          "5": {
+            "players": 3000,
+            "points": 1369036,
+            "wins": 643
+          }
+        }
+      },
+      {
+        "scenario": "rational",
+        "week": "2026-09-07",
+        "month": "2026-09",
+        "n": 15,
+        "capacity": [
+          7,
+          5,
+          4,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 58000,
+        "entries": 212501,
+        "bumps": 44239,
+        "casts": 0,
+        "consumed": 0,
+        "pending": 0,
+        "shield_blocks": 0,
+        "spending": 0,
+        "bonuses": 0,
+        "banked": 9375442,
+        "vault_open": 993,
+        "ending_coins": 10120192,
+        "negative_wallets": 0,
+        "player_weeks": 15000,
+        "blocked_attempts": 394,
+        "locked_at_start": 11,
+        "runs_with_bump": 29730,
+        "forward_moves": 162069,
+        "backward_moves": 21593,
+        "winner_days": 4883,
+        "total_days": 58000,
+        "winner_late": 468,
+        "hunter_wins": 121,
+        "points_p10": 82,
+        "points_median": 678,
+        "points_p90": 1189,
+        "wallet_p10": 131,
+        "wallet_median": 697,
+        "wallet_p90": 1174,
+        "rankByAttendance": {
+          "1": {
+            "players": 2000,
+            "points": 308822,
+            "wins": 0
+          },
+          "2": {
+            "players": 1000,
+            "points": 311180,
+            "wins": 0
+          },
+          "3": {
+            "players": 1000,
+            "points": 514794,
+            "wins": 0
+          },
+          "4": {
+            "players": 4000,
+            "points": 2719129,
+            "wins": 117
+          },
+          "5": {
+            "players": 7000,
+            "points": 5963907,
+            "wins": 883
+          }
+        }
+      },
+      {
+        "scenario": "rational",
+        "week": "2026-09-14",
+        "month": "2026-09",
+        "n": 15,
+        "capacity": [
+          7,
+          5,
+          4,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 54000,
+        "entries": 190807,
+        "bumps": 26303,
+        "casts": 0,
+        "consumed": 0,
+        "pending": 0,
+        "shield_blocks": 0,
+        "spending": 0,
+        "bonuses": 0,
+        "banked": 7921889,
+        "vault_open": 891,
+        "ending_coins": 8501039,
+        "negative_wallets": 0,
+        "player_weeks": 13000,
+        "blocked_attempts": 118,
+        "locked_at_start": 1,
+        "runs_with_bump": 19342,
+        "forward_moves": 143262,
+        "backward_moves": 15024,
+        "winner_days": 4790,
+        "total_days": 54000,
+        "winner_late": 421,
+        "hunter_wins": 37,
+        "points_p10": 154,
+        "points_median": 650,
+        "points_p90": 1067,
+        "wallet_p10": 194,
+        "wallet_median": 669,
+        "wallet_p90": 1079,
+        "rankByAttendance": {
+          "1": {
+            "players": 1000,
+            "points": 139637,
+            "wins": 0
+          },
+          "3": {
+            "players": 1000,
+            "points": 473706,
+            "wins": 8
+          },
+          "4": {
+            "players": 5000,
+            "points": 3012301,
+            "wins": 194
+          },
+          "5": {
+            "players": 6000,
+            "points": 4559275,
+            "wins": 798
+          }
+        }
+      },
+      {
+        "scenario": "rational",
+        "week": "2026-09-21",
+        "month": "2026-09",
+        "n": 13,
+        "capacity": [
+          6,
+          5,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 61000,
+        "entries": 224524,
+        "bumps": 55527,
+        "casts": 0,
+        "consumed": 0,
+        "pending": 0,
+        "shield_blocks": 0,
+        "spending": 0,
+        "bonuses": 0,
+        "banked": 9999722,
+        "vault_open": 1000,
+        "ending_coins": 10699722,
+        "negative_wallets": 0,
+        "player_weeks": 14000,
+        "blocked_attempts": 689,
+        "locked_at_start": 18,
+        "runs_with_bump": 35581,
+        "forward_moves": 174577,
+        "backward_moves": 20287,
+        "winner_days": 4861,
+        "total_days": 61000,
+        "winner_late": 481,
+        "hunter_wins": 35,
+        "points_p10": 371,
+        "points_median": 718,
+        "points_p90": 1222,
+        "wallet_p10": 404,
+        "wallet_median": 733,
+        "wallet_p90": 1201,
+        "rankByAttendance": {
+          "3": {
+            "players": 2000,
+            "points": 1030362,
+            "wins": 4
+          },
+          "4": {
+            "players": 5000,
+            "points": 3497447,
+            "wins": 131
+          },
+          "5": {
+            "players": 7000,
+            "points": 6027183,
+            "wins": 865
+          }
+        }
+      },
+      {
+        "scenario": "rational",
+        "week": "2026-09-28",
+        "month": "2026-09",
+        "n": 14,
+        "capacity": [
+          6,
+          5,
+          4,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 50000,
+        "entries": 179482,
+        "bumps": 27918,
+        "casts": 0,
+        "consumed": 0,
+        "pending": 0,
+        "shield_blocks": 0,
+        "spending": 0,
+        "bonuses": 0,
+        "banked": 7579940,
+        "vault_open": 913,
+        "ending_coins": 8219040,
+        "negative_wallets": 0,
+        "player_weeks": 14000,
+        "blocked_attempts": 43,
+        "locked_at_start": 2,
+        "runs_with_bump": 20414,
+        "forward_moves": 138099,
+        "backward_moves": 12755,
+        "winner_days": 4856,
+        "total_days": 50000,
+        "winner_late": 405,
+        "hunter_wins": 145,
+        "points_p10": 50,
+        "points_median": 499,
+        "points_p90": 1050,
+        "wallet_p10": 97,
+        "wallet_median": 533,
+        "wallet_p90": 1062,
+        "rankByAttendance": {
+          "1": {
+            "players": 3000,
+            "points": 467170,
+            "wins": 0
+          },
+          "2": {
+            "players": 1000,
+            "points": 309090,
+            "wins": 0
+          },
+          "3": {
+            "players": 1000,
+            "points": 459569,
+            "wins": 6
+          },
+          "4": {
+            "players": 3000,
+            "points": 1914607,
+            "wins": 132
+          },
+          "5": {
+            "players": 6000,
+            "points": 4708684,
+            "wins": 862
+          }
+        }
+      },
+      {
+        "scenario": "rational",
+        "week": "2026-10-05",
+        "month": "2026-10",
+        "n": 14,
+        "capacity": [
+          6,
+          5,
+          4,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 54000,
+        "entries": 197866,
+        "bumps": 40606,
+        "casts": 0,
+        "consumed": 0,
+        "pending": 0,
+        "shield_blocks": 0,
+        "spending": 0,
+        "bonuses": 250000,
+        "banked": 8792605,
+        "vault_open": 995,
+        "ending_coins": 9739105,
+        "negative_wallets": 0,
+        "player_weeks": 14000,
+        "blocked_attempts": 200,
+        "locked_at_start": 1,
+        "runs_with_bump": 27764,
+        "forward_moves": 153440,
+        "backward_moves": 16979,
+        "winner_days": 4819,
+        "total_days": 54000,
+        "winner_late": 496,
+        "hunter_wins": 123,
+        "points_p10": 113,
+        "points_median": 682,
+        "points_p90": 1121,
+        "wallet_p10": 175,
+        "wallet_median": 719,
+        "wallet_p90": 1151,
+        "rankByAttendance": {
+          "1": {
+            "players": 2000,
+            "points": 346311,
+            "wins": 0
+          },
+          "2": {
+            "players": 1000,
+            "points": 326706,
+            "wins": 0
+          },
+          "4": {
+            "players": 5000,
+            "points": 3463841,
+            "wins": 181
+          },
+          "5": {
+            "players": 6000,
+            "points": 5061807,
+            "wins": 819
+          }
+        }
+      },
+      {
+        "scenario": "rational",
+        "week": "2026-10-12",
+        "month": "2026-10",
+        "n": 13,
+        "capacity": [
+          6,
+          5,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 44000,
+        "entries": 161777,
+        "bumps": 33294,
+        "casts": 0,
+        "consumed": 0,
+        "pending": 0,
+        "shield_blocks": 0,
+        "spending": 0,
+        "bonuses": 240000,
+        "banked": 6915968,
+        "vault_open": 898,
+        "ending_coins": 7739668,
+        "negative_wallets": 0,
+        "player_weeks": 13000,
+        "blocked_attempts": 101,
+        "locked_at_start": 4,
+        "runs_with_bump": 22678,
+        "forward_moves": 125914,
+        "backward_moves": 13552,
+        "winner_days": 4793,
+        "total_days": 44000,
+        "winner_late": 531,
+        "hunter_wins": 220,
+        "points_p10": 50,
+        "points_median": 588,
+        "points_p90": 1008,
+        "wallet_p10": 105,
+        "wallet_median": 610,
+        "wallet_p90": 1038,
+        "rankByAttendance": {
+          "1": {
+            "players": 2000,
+            "points": 321599,
+            "wins": 0
+          },
+          "2": {
+            "players": 2000,
+            "points": 648304,
+            "wins": 0
+          },
+          "3": {
+            "players": 2000,
+            "points": 969269,
+            "wins": 11
+          },
+          "4": {
+            "players": 3000,
+            "points": 2004931,
+            "wins": 185
+          },
+          "5": {
+            "players": 4000,
+            "points": 3304805,
+            "wins": 804
+          }
+        }
+      },
+      {
+        "scenario": "rational",
+        "week": "2026-10-19",
+        "month": "2026-10",
+        "n": 13,
+        "capacity": [
+          6,
+          5,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 42000,
+        "entries": 152319,
+        "bumps": 26409,
+        "casts": 0,
+        "consumed": 0,
+        "pending": 0,
+        "shield_blocks": 0,
+        "spending": 0,
+        "bonuses": 280000,
+        "banked": 6418296,
+        "vault_open": 733,
+        "ending_coins": 7101446,
+        "negative_wallets": 0,
+        "player_weeks": 11000,
+        "blocked_attempts": 67,
+        "locked_at_start": 4,
+        "runs_with_bump": 18916,
+        "forward_moves": 116815,
+        "backward_moves": 12979,
+        "winner_days": 4879,
+        "total_days": 42000,
+        "winner_late": 520,
+        "hunter_wins": 178,
+        "points_p10": 86,
+        "points_median": 645,
+        "points_p90": 1031,
+        "wallet_p10": 139,
+        "wallet_median": 677,
+        "wallet_p90": 1069,
+        "rankByAttendance": {
+          "1": {
+            "players": 1000,
+            "points": 141170,
+            "wins": 0
+          },
+          "2": {
+            "players": 1000,
+            "points": 303355,
+            "wins": 0
+          },
+          "3": {
+            "players": 2000,
+            "points": 945037,
+            "wins": 9
+          },
+          "4": {
+            "players": 2000,
+            "points": 1293358,
+            "wins": 103
+          },
+          "5": {
+            "players": 5000,
+            "points": 3999466,
+            "wins": 888
+          }
+        }
+      },
+      {
+        "scenario": "rational",
+        "week": "2026-10-26",
+        "month": "2026-10",
+        "n": 12,
+        "capacity": [
+          6,
+          4,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 46000,
+        "entries": 159668,
+        "bumps": 25414,
+        "casts": 0,
+        "consumed": 0,
+        "pending": 0,
+        "shield_blocks": 0,
+        "spending": 0,
+        "bonuses": 320000,
+        "banked": 7012569,
+        "vault_open": 959,
+        "ending_coins": 7860019,
+        "negative_wallets": 0,
+        "player_weeks": 11000,
+        "blocked_attempts": 128,
+        "locked_at_start": 6,
+        "runs_with_bump": 18055,
+        "forward_moves": 121301,
+        "backward_moves": 13214,
+        "winner_days": 4888,
+        "total_days": 46000,
+        "winner_late": 496,
+        "hunter_wins": 162,
+        "points_p10": 248,
+        "points_median": 660,
+        "points_p90": 1075,
+        "wallet_p10": 314,
+        "wallet_median": 710,
+        "wallet_p90": 1122,
+        "rankByAttendance": {
+          "2": {
+            "players": 1000,
+            "points": 304449,
+            "wins": 0
+          },
+          "3": {
+            "players": 2000,
+            "points": 914081,
+            "wins": 6
+          },
+          "4": {
+            "players": 2000,
+            "points": 1281373,
+            "wins": 100
+          },
+          "5": {
+            "players": 6000,
+            "points": 4766806,
+            "wins": 894
+          }
+        }
+      },
+      {
+        "scenario": "rational",
+        "week": "2026-11-02",
+        "month": "2026-11",
+        "n": 11,
+        "capacity": [
+          5,
+          4,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 48000,
+        "entries": 174143,
+        "bumps": 33233,
+        "casts": 0,
+        "consumed": 0,
+        "pending": 0,
+        "shield_blocks": 0,
+        "spending": 0,
+        "bonuses": 760000,
+        "banked": 7560850,
+        "vault_open": 998,
+        "ending_coins": 8869750,
+        "negative_wallets": 0,
+        "player_weeks": 11000,
+        "blocked_attempts": 181,
+        "locked_at_start": 8,
+        "runs_with_bump": 22908,
+        "forward_moves": 131712,
+        "backward_moves": 17036,
+        "winner_days": 4979,
+        "total_days": 48000,
+        "winner_late": 478,
+        "hunter_wins": 119,
+        "points_p10": 277,
+        "points_median": 718,
+        "points_p90": 1203,
+        "wallet_p10": 338,
+        "wallet_median": 817,
+        "wallet_p90": 1276,
+        "rankByAttendance": {
+          "1": {
+            "players": 1000,
+            "points": 164802,
+            "wins": 0
+          },
+          "3": {
+            "players": 1000,
+            "points": 470490,
+            "wins": 3
+          },
+          "4": {
+            "players": 1000,
+            "points": 630005,
+            "wins": 15
+          },
+          "5": {
+            "players": 8000,
+            "points": 6627883,
+            "wins": 982
+          }
+        }
+      },
+      {
+        "scenario": "rational",
+        "week": "2026-11-09",
+        "month": "2026-11",
+        "n": 10,
+        "capacity": [
+          4,
+          4,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 31000,
+        "entries": 114007,
+        "bumps": 18727,
+        "casts": 0,
+        "consumed": 0,
+        "pending": 0,
+        "shield_blocks": 0,
+        "spending": 0,
+        "bonuses": 420000,
+        "banked": 5092992,
+        "vault_open": 776,
+        "ending_coins": 5939792,
+        "negative_wallets": 0,
+        "player_weeks": 11000,
+        "blocked_attempts": 57,
+        "locked_at_start": 2,
+        "runs_with_bump": 13462,
+        "forward_moves": 88354,
+        "backward_moves": 10290,
+        "winner_days": 3908,
+        "total_days": 31000,
+        "winner_late": 486,
+        "hunter_wins": 194,
+        "points_p10": 36,
+        "points_median": 390,
+        "points_p90": 957,
+        "wallet_p10": 91,
+        "wallet_median": 469,
+        "wallet_p90": 1028,
+        "rankByAttendance": {
+          "1": {
+            "players": 3000,
+            "points": 529790,
+            "wins": 0
+          },
+          "2": {
+            "players": 1000,
+            "points": 337562,
+            "wins": 3
+          },
+          "3": {
+            "players": 2000,
+            "points": 1011075,
+            "wins": 86
+          },
+          "4": {
+            "players": 5000,
+            "points": 3401835,
+            "wins": 911
+          }
+        }
+      },
+      {
+        "scenario": "rational",
+        "week": "2026-11-16",
+        "month": "2026-11",
+        "n": 11,
+        "capacity": [
+          5,
+          4,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 32000,
+        "entries": 116682,
+        "bumps": 17488,
+        "casts": 0,
+        "consumed": 0,
+        "pending": 0,
+        "shield_blocks": 0,
+        "spending": 0,
+        "bonuses": 430000,
+        "banked": 5078771,
+        "vault_open": 571,
+        "ending_coins": 5765721,
+        "negative_wallets": 0,
+        "player_weeks": 9000,
+        "blocked_attempts": 40,
+        "locked_at_start": 0,
+        "runs_with_bump": 12818,
+        "forward_moves": 88235,
+        "backward_moves": 11507,
+        "winner_days": 4569,
+        "total_days": 32000,
+        "winner_late": 479,
+        "hunter_wins": 109,
+        "points_p10": 100,
+        "points_median": 607,
+        "points_p90": 1017,
+        "wallet_p10": 161,
+        "wallet_median": 634,
+        "wallet_p90": 1096,
+        "rankByAttendance": {
+          "2": {
+            "players": 3000,
+            "points": 977823,
+            "wins": 2
+          },
+          "4": {
+            "players": 4000,
+            "points": 2631267,
+            "wins": 425
+          },
+          "5": {
+            "players": 2000,
+            "points": 1644561,
+            "wins": 573
+          }
+        }
+      },
+      {
+        "scenario": "rational",
+        "week": "2026-11-23",
+        "month": "2026-11",
+        "n": 9,
+        "capacity": [
+          4,
+          3,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 29000,
+        "entries": 104231,
+        "bumps": 12266,
+        "casts": 0,
+        "consumed": 0,
+        "pending": 0,
+        "shield_blocks": 0,
+        "spending": 0,
+        "bonuses": 460000,
+        "banked": 4421054,
+        "vault_open": 698,
+        "ending_coins": 5195154,
+        "negative_wallets": 0,
+        "player_weeks": 9000,
+        "blocked_attempts": 6,
+        "locked_at_start": 0,
+        "runs_with_bump": 9622,
+        "forward_moves": 79356,
+        "backward_moves": 8624,
+        "winner_days": 4842,
+        "total_days": 29000,
+        "winner_late": 302,
+        "hunter_wins": 300,
+        "points_p10": 39,
+        "points_median": 422,
+        "points_p90": 1010,
+        "wallet_p10": 94,
+        "wallet_median": 507,
+        "wallet_p90": 1108,
+        "rankByAttendance": {
+          "1": {
+            "players": 2000,
+            "points": 291948,
+            "wins": 0
+          },
+          "2": {
+            "players": 1000,
+            "points": 338587,
+            "wins": 1
+          },
+          "3": {
+            "players": 2000,
+            "points": 915032,
+            "wins": 36
+          },
+          "4": {
+            "players": 1000,
+            "points": 607243,
+            "wins": 83
+          },
+          "5": {
+            "players": 3000,
+            "points": 2390904,
+            "wins": 880
+          }
+        }
+      },
+      {
+        "scenario": "conflict",
+        "week": "2026-09-07",
+        "month": "2026-09",
+        "n": 15,
+        "capacity": [
+          7,
+          5,
+          4,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 58000,
+        "entries": 209523,
+        "bumps": 31957,
+        "casts": 79757,
+        "consumed": 45218,
+        "pending": 13628,
+        "shield_blocks": 22172,
+        "spending": 3246705,
+        "bonuses": 0,
+        "banked": 8149274,
+        "vault_open": 944,
+        "ending_coins": 5610569,
+        "negative_wallets": 0,
+        "player_weeks": 15000,
+        "blocked_attempts": 80,
+        "locked_at_start": 1,
+        "runs_with_bump": 22649,
+        "forward_moves": 145523,
+        "backward_moves": 11060,
+        "winner_days": 4846,
+        "total_days": 58000,
+        "winner_late": 437,
+        "hunter_wins": 119,
+        "points_p10": 72,
+        "points_median": 611,
+        "points_p90": 965,
+        "wallet_p10": 82,
+        "wallet_median": 354,
+        "wallet_p90": 653,
+        "rankByAttendance": {
+          "1": {
+            "players": 2000,
+            "points": 306319,
+            "wins": 0
+          },
+          "2": {
+            "players": 1000,
+            "points": 277737,
+            "wins": 0
+          },
+          "3": {
+            "players": 1000,
+            "points": 449283,
+            "wins": 5
+          },
+          "4": {
+            "players": 4000,
+            "points": 2342887,
+            "wins": 144
+          },
+          "5": {
+            "players": 7000,
+            "points": 5092618,
+            "wins": 851
+          }
+        }
+      },
+      {
+        "scenario": "conflict",
+        "week": "2026-09-14",
+        "month": "2026-09",
+        "n": 15,
+        "capacity": [
+          7,
+          5,
+          4,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 54000,
+        "entries": 187887,
+        "bumps": 19149,
+        "casts": 67153,
+        "consumed": 38179,
+        "pending": 10711,
+        "shield_blocks": 19158,
+        "spending": 2789865,
+        "bonuses": 0,
+        "banked": 6962996,
+        "vault_open": 585,
+        "ending_coins": 4553381,
+        "negative_wallets": 1,
+        "player_weeks": 13000,
+        "blocked_attempts": 36,
+        "locked_at_start": 0,
+        "runs_with_bump": 14489,
+        "forward_moves": 127870,
+        "backward_moves": 8331,
+        "winner_days": 4743,
+        "total_days": 54000,
+        "winner_late": 423,
+        "hunter_wins": 44,
+        "points_p10": 138,
+        "points_median": 547,
+        "points_p90": 938,
+        "wallet_p10": 77,
+        "wallet_median": 333,
+        "wallet_p90": 620,
+        "rankByAttendance": {
+          "1": {
+            "players": 1000,
+            "points": 137711,
+            "wins": 0
+          },
+          "3": {
+            "players": 1000,
+            "points": 414817,
+            "wins": 15
+          },
+          "4": {
+            "players": 5000,
+            "points": 2654431,
+            "wins": 227
+          },
+          "5": {
+            "players": 6000,
+            "points": 3947527,
+            "wins": 758
+          }
+        }
+      },
+      {
+        "scenario": "conflict",
+        "week": "2026-09-21",
+        "month": "2026-09",
+        "n": 13,
+        "capacity": [
+          6,
+          5,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 61000,
+        "entries": 222299,
+        "bumps": 41383,
+        "casts": 85506,
+        "consumed": 49504,
+        "pending": 13179,
+        "shield_blocks": 24132,
+        "spending": 3521815,
+        "bonuses": 0,
+        "banked": 8643356,
+        "vault_open": 998,
+        "ending_coins": 5820141,
+        "negative_wallets": 0,
+        "player_weeks": 14000,
+        "blocked_attempts": 111,
+        "locked_at_start": 0,
+        "runs_with_bump": 27419,
+        "forward_moves": 154044,
+        "backward_moves": 11833,
+        "winner_days": 4811,
+        "total_days": 61000,
+        "winner_late": 433,
+        "hunter_wins": 40,
+        "points_p10": 342,
+        "points_median": 655,
+        "points_p90": 986,
+        "wallet_p10": 150,
+        "wallet_median": 409,
+        "wallet_p90": 676,
+        "rankByAttendance": {
+          "3": {
+            "players": 2000,
+            "points": 894615,
+            "wins": 4
+          },
+          "4": {
+            "players": 5000,
+            "points": 3007419,
+            "wins": 181
+          },
+          "5": {
+            "players": 7000,
+            "points": 5155152,
+            "wins": 815
+          }
+        }
+      },
+      {
+        "scenario": "conflict",
+        "week": "2026-09-28",
+        "month": "2026-09",
+        "n": 14,
+        "capacity": [
+          6,
+          5,
+          4,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 50000,
+        "entries": 177546,
+        "bumps": 21380,
+        "casts": 62436,
+        "consumed": 33687,
+        "pending": 11976,
+        "shield_blocks": 17704,
+        "spending": 2576480,
+        "bonuses": 0,
+        "banked": 6670285,
+        "vault_open": 652,
+        "ending_coins": 4550205,
+        "negative_wallets": 0,
+        "player_weeks": 14000,
+        "blocked_attempts": 42,
+        "locked_at_start": 0,
+        "runs_with_bump": 15994,
+        "forward_moves": 124161,
+        "backward_moves": 7950,
+        "winner_days": 4817,
+        "total_days": 50000,
+        "winner_late": 371,
+        "hunter_wins": 125,
+        "points_p10": 45,
+        "points_median": 444,
+        "points_p90": 926,
+        "wallet_p10": 64,
+        "wallet_median": 315,
+        "wallet_p90": 599,
+        "rankByAttendance": {
+          "1": {
+            "players": 3000,
+            "points": 436971,
+            "wins": 0
+          },
+          "2": {
+            "players": 1000,
+            "points": 289841,
+            "wins": 1
+          },
+          "3": {
+            "players": 1000,
+            "points": 428784,
+            "wins": 10
+          },
+          "4": {
+            "players": 3000,
+            "points": 1663868,
+            "wins": 160
+          },
+          "5": {
+            "players": 6000,
+            "points": 4064621,
+            "wins": 829
+          }
+        }
+      },
+      {
+        "scenario": "conflict",
+        "week": "2026-10-05",
+        "month": "2026-10",
+        "n": 14,
+        "capacity": [
+          6,
+          5,
+          4,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 54000,
+        "entries": 194529,
+        "bumps": 29533,
+        "casts": 75221,
+        "consumed": 41906,
+        "pending": 13109,
+        "shield_blocks": 21195,
+        "spending": 3065100,
+        "bonuses": 250000,
+        "banked": 7622978,
+        "vault_open": 912,
+        "ending_coins": 5446278,
+        "negative_wallets": 1,
+        "player_weeks": 14000,
+        "blocked_attempts": 72,
+        "locked_at_start": 0,
+        "runs_with_bump": 20900,
+        "forward_moves": 135700,
+        "backward_moves": 9629,
+        "winner_days": 4785,
+        "total_days": 54000,
+        "winner_late": 484,
+        "hunter_wins": 130,
+        "points_p10": 80,
+        "points_median": 611,
+        "points_p90": 966,
+        "wallet_p10": 90,
+        "wallet_median": 368,
+        "wallet_p90": 668,
+        "rankByAttendance": {
+          "1": {
+            "players": 2000,
+            "points": 320014,
+            "wins": 0
+          },
+          "2": {
+            "players": 1000,
+            "points": 292781,
+            "wins": 0
+          },
+          "4": {
+            "players": 5000,
+            "points": 2959311,
+            "wins": 215
+          },
+          "5": {
+            "players": 6000,
+            "points": 4346202,
+            "wins": 785
+          }
+        }
+      },
+      {
+        "scenario": "conflict",
+        "week": "2026-10-12",
+        "month": "2026-10",
+        "n": 13,
+        "capacity": [
+          6,
+          5,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 44000,
+        "entries": 159086,
+        "bumps": 24739,
+        "casts": 57990,
+        "consumed": 31994,
+        "pending": 11853,
+        "shield_blocks": 14965,
+        "spending": 2293090,
+        "bonuses": 240000,
+        "banked": 5997784,
+        "vault_open": 568,
+        "ending_coins": 4313894,
+        "negative_wallets": 1,
+        "player_weeks": 13000,
+        "blocked_attempts": 35,
+        "locked_at_start": 0,
+        "runs_with_bump": 17047,
+        "forward_moves": 111814,
+        "backward_moves": 7746,
+        "winner_days": 4740,
+        "total_days": 44000,
+        "winner_late": 468,
+        "hunter_wins": 216,
+        "points_p10": 44,
+        "points_median": 398,
+        "points_p90": 915,
+        "wallet_p10": 57,
+        "wallet_median": 317,
+        "wallet_p90": 605,
+        "rankByAttendance": {
+          "1": {
+            "players": 2000,
+            "points": 301421,
+            "wins": 0
+          },
+          "2": {
+            "players": 2000,
+            "points": 586401,
+            "wins": 2
+          },
+          "3": {
+            "players": 2000,
+            "points": 855332,
+            "wins": 25
+          },
+          "4": {
+            "players": 3000,
+            "points": 1710880,
+            "wins": 204
+          },
+          "5": {
+            "players": 4000,
+            "points": 2791140,
+            "wins": 769
+          }
+        }
+      },
+      {
+        "scenario": "conflict",
+        "week": "2026-10-19",
+        "month": "2026-10",
+        "n": 13,
+        "capacity": [
+          6,
+          5,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 42000,
+        "entries": 150546,
+        "bumps": 19479,
+        "casts": 55447,
+        "consumed": 32574,
+        "pending": 8578,
+        "shield_blocks": 14901,
+        "spending": 2247555,
+        "bonuses": 280000,
+        "banked": 5552894,
+        "vault_open": 359,
+        "ending_coins": 3782789,
+        "negative_wallets": 2,
+        "player_weeks": 11000,
+        "blocked_attempts": 28,
+        "locked_at_start": 0,
+        "runs_with_bump": 13986,
+        "forward_moves": 103529,
+        "backward_moves": 7749,
+        "winner_days": 4855,
+        "total_days": 42000,
+        "winner_late": 480,
+        "hunter_wins": 165,
+        "points_p10": 74,
+        "points_median": 541,
+        "points_p90": 930,
+        "wallet_p10": 56,
+        "wallet_median": 329,
+        "wallet_p90": 625,
+        "rankByAttendance": {
+          "1": {
+            "players": 1000,
+            "points": 134562,
+            "wins": 0
+          },
+          "2": {
+            "players": 1000,
+            "points": 277841,
+            "wins": 0
+          },
+          "3": {
+            "players": 2000,
+            "points": 827683,
+            "wins": 18
+          },
+          "4": {
+            "players": 2000,
+            "points": 1108094,
+            "wins": 109
+          },
+          "5": {
+            "players": 5000,
+            "points": 3399504,
+            "wins": 873
+          }
+        }
+      },
+      {
+        "scenario": "conflict",
+        "week": "2026-10-26",
+        "month": "2026-10",
+        "n": 12,
+        "capacity": [
+          6,
+          4,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 46000,
+        "entries": 159841,
+        "bumps": 17777,
+        "casts": 62111,
+        "consumed": 35238,
+        "pending": 9477,
+        "shield_blocks": 18040,
+        "spending": 2596475,
+        "bonuses": 320000,
+        "banked": 6147598,
+        "vault_open": 826,
+        "ending_coins": 4325423,
+        "negative_wallets": 1,
+        "player_weeks": 11000,
+        "blocked_attempts": 37,
+        "locked_at_start": 0,
+        "runs_with_bump": 12830,
+        "forward_moves": 107418,
+        "backward_moves": 8109,
+        "winner_days": 4837,
+        "total_days": 46000,
+        "winner_late": 467,
+        "hunter_wins": 146,
+        "points_p10": 182,
+        "points_median": 589,
+        "points_p90": 962,
+        "wallet_p10": 110,
+        "wallet_median": 372,
+        "wallet_p90": 672,
+        "rankByAttendance": {
+          "2": {
+            "players": 1000,
+            "points": 275364,
+            "wins": 1
+          },
+          "3": {
+            "players": 2000,
+            "points": 827770,
+            "wins": 20
+          },
+          "4": {
+            "players": 2000,
+            "points": 1136020,
+            "wins": 120
+          },
+          "5": {
+            "players": 6000,
+            "points": 4086214,
+            "wins": 859
+          }
+        }
+      },
+      {
+        "scenario": "conflict",
+        "week": "2026-11-02",
+        "month": "2026-11",
+        "n": 11,
+        "capacity": [
+          5,
+          4,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 48000,
+        "entries": 172192,
+        "bumps": 24344,
+        "casts": 72453,
+        "consumed": 45509,
+        "pending": 8694,
+        "shield_blocks": 18957,
+        "spending": 2909050,
+        "bonuses": 760000,
+        "banked": 6451443,
+        "vault_open": 957,
+        "ending_coins": 4828743,
+        "negative_wallets": 0,
+        "player_weeks": 11000,
+        "blocked_attempts": 52,
+        "locked_at_start": 0,
+        "runs_with_bump": 16830,
+        "forward_moves": 114435,
+        "backward_moves": 10126,
+        "winner_days": 4950,
+        "total_days": 48000,
+        "winner_late": 482,
+        "hunter_wins": 117,
+        "points_p10": 170,
+        "points_median": 629,
+        "points_p90": 988,
+        "wallet_p10": 132,
+        "wallet_median": 424,
+        "wallet_p90": 726,
+        "rankByAttendance": {
+          "1": {
+            "players": 1000,
+            "points": 156991,
+            "wins": 0
+          },
+          "3": {
+            "players": 1000,
+            "points": 428545,
+            "wins": 3
+          },
+          "4": {
+            "players": 1000,
+            "points": 556815,
+            "wins": 44
+          },
+          "5": {
+            "players": 8000,
+            "points": 5552532,
+            "wins": 953
+          }
+        }
+      },
+      {
+        "scenario": "conflict",
+        "week": "2026-11-09",
+        "month": "2026-11",
+        "n": 10,
+        "capacity": [
+          4,
+          4,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 31000,
+        "entries": 112223,
+        "bumps": 12938,
+        "casts": 41648,
+        "consumed": 23275,
+        "pending": 9597,
+        "shield_blocks": 9266,
+        "spending": 1564945,
+        "bonuses": 420000,
+        "banked": 4409433,
+        "vault_open": 447,
+        "ending_coins": 3510338,
+        "negative_wallets": 5,
+        "player_weeks": 11000,
+        "blocked_attempts": 22,
+        "locked_at_start": 0,
+        "runs_with_bump": 9456,
+        "forward_moves": 78803,
+        "backward_moves": 5903,
+        "winner_days": 3894,
+        "total_days": 31000,
+        "winner_late": 506,
+        "hunter_wins": 170,
+        "points_p10": 35,
+        "points_median": 357,
+        "points_p90": 839,
+        "wallet_p10": 44,
+        "wallet_median": 307,
+        "wallet_p90": 601,
+        "rankByAttendance": {
+          "1": {
+            "players": 3000,
+            "points": 496829,
+            "wins": 0
+          },
+          "2": {
+            "players": 1000,
+            "points": 289028,
+            "wins": 2
+          },
+          "3": {
+            "players": 2000,
+            "points": 867919,
+            "wins": 102
+          },
+          "4": {
+            "players": 5000,
+            "points": 2885037,
+            "wins": 896
+          }
+        }
+      },
+      {
+        "scenario": "conflict",
+        "week": "2026-11-16",
+        "month": "2026-11",
+        "n": 11,
+        "capacity": [
+          5,
+          4,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 32000,
+        "entries": 114324,
+        "bumps": 12170,
+        "casts": 44508,
+        "consumed": 26221,
+        "pending": 8061,
+        "shield_blocks": 10653,
+        "spending": 1721720,
+        "bonuses": 430000,
+        "banked": 4377062,
+        "vault_open": 219,
+        "ending_coins": 3183892,
+        "negative_wallets": 6,
+        "player_weeks": 9000,
+        "blocked_attempts": 17,
+        "locked_at_start": 0,
+        "runs_with_bump": 8941,
+        "forward_moves": 77685,
+        "backward_moves": 6595,
+        "winner_days": 4538,
+        "total_days": 32000,
+        "winner_late": 411,
+        "hunter_wins": 102,
+        "points_p10": 80,
+        "points_median": 437,
+        "points_p90": 913,
+        "wallet_p10": 58,
+        "wallet_median": 325,
+        "wallet_p90": 641,
+        "rankByAttendance": {
+          "2": {
+            "players": 3000,
+            "points": 866160,
+            "wins": 3
+          },
+          "4": {
+            "players": 4000,
+            "points": 2241766,
+            "wins": 453
+          },
+          "5": {
+            "players": 2000,
+            "points": 1390836,
+            "wins": 544
+          }
+        }
+      },
+      {
+        "scenario": "conflict",
+        "week": "2026-11-23",
+        "month": "2026-11",
+        "n": 9,
+        "capacity": [
+          4,
+          3,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 29000,
+        "entries": 102357,
+        "bumps": 8536,
+        "casts": 37775,
+        "consumed": 21539,
+        "pending": 7433,
+        "shield_blocks": 9095,
+        "spending": 1470350,
+        "bonuses": 460000,
+        "banked": 3803684,
+        "vault_open": 352,
+        "ending_coins": 2951734,
+        "negative_wallets": 18,
+        "player_weeks": 9000,
+        "blocked_attempts": 8,
+        "locked_at_start": 0,
+        "runs_with_bump": 6648,
+        "forward_moves": 70276,
+        "backward_moves": 5325,
+        "winner_days": 4750,
+        "total_days": 29000,
+        "winner_late": 273,
+        "hunter_wins": 273,
+        "points_p10": 32,
+        "points_median": 369,
+        "points_p90": 892,
+        "wallet_p10": 43,
+        "wallet_median": 308,
+        "wallet_p90": 643,
+        "rankByAttendance": {
+          "1": {
+            "players": 2000,
+            "points": 248636,
+            "wins": 0
+          },
+          "2": {
+            "players": 1000,
+            "points": 285946,
+            "wins": 7
+          },
+          "3": {
+            "players": 2000,
+            "points": 787213,
+            "wins": 65
+          },
+          "4": {
+            "players": 1000,
+            "points": 526818,
+            "wins": 99
+          },
+          "5": {
+            "players": 3000,
+            "points": 2040431,
+            "wins": 829
+          }
+        }
+      },
+      {
+        "scenario": "conflict_interleaved",
+        "week": "2026-09-07",
+        "month": "2026-09",
+        "n": 15,
+        "capacity": [
+          7,
+          5,
+          4,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 58000,
+        "entries": 217904,
+        "bumps": 33988,
+        "casts": 115343,
+        "consumed": 75407,
+        "pending": 10184,
+        "shield_blocks": 35484,
+        "spending": 4789825,
+        "bonuses": 0,
+        "banked": 7349456,
+        "vault_open": 754,
+        "ending_coins": 3125131,
+        "negative_wallets": 93,
+        "player_weeks": 15000,
+        "blocked_attempts": 115,
+        "locked_at_start": 0,
+        "runs_with_bump": 24614,
+        "forward_moves": 138921,
+        "backward_moves": 9701,
+        "winner_days": 4818,
+        "total_days": 58000,
+        "winner_late": 424,
+        "hunter_wins": 101,
+        "points_p10": 69,
+        "points_median": 505,
+        "points_p90": 932,
+        "wallet_p10": 39,
+        "wallet_median": 203,
+        "wallet_p90": 388,
+        "rankByAttendance": {
+          "1": {
+            "players": 2000,
+            "points": 277544,
+            "wins": 0
+          },
+          "2": {
+            "players": 1000,
+            "points": 248727,
+            "wins": 1
+          },
+          "3": {
+            "players": 1000,
+            "points": 413985,
+            "wins": 6
+          },
+          "4": {
+            "players": 4000,
+            "points": 2138204,
+            "wins": 167
+          },
+          "5": {
+            "players": 7000,
+            "points": 4610876,
+            "wins": 826
+          }
+        }
+      },
+      {
+        "scenario": "conflict_interleaved",
+        "week": "2026-09-14",
+        "month": "2026-09",
+        "n": 15,
+        "capacity": [
+          7,
+          5,
+          4,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 54000,
+        "entries": 194812,
+        "bumps": 24160,
+        "casts": 96300,
+        "consumed": 63800,
+        "pending": 7560,
+        "shield_blocks": 28552,
+        "spending": 3964050,
+        "bonuses": 0,
+        "banked": 6300905,
+        "vault_open": 300,
+        "ending_coins": 2531855,
+        "negative_wallets": 159,
+        "player_weeks": 13000,
+        "blocked_attempts": 68,
+        "locked_at_start": 0,
+        "runs_with_bump": 18609,
+        "forward_moves": 122628,
+        "backward_moves": 7100,
+        "winner_days": 4730,
+        "total_days": 54000,
+        "winner_late": 426,
+        "hunter_wins": 50,
+        "points_p10": 117,
+        "points_median": 483,
+        "points_p90": 888,
+        "wallet_p10": 25,
+        "wallet_median": 178,
+        "wallet_p90": 391,
+        "rankByAttendance": {
+          "1": {
+            "players": 1000,
+            "points": 144080,
+            "wins": 0
+          },
+          "3": {
+            "players": 1000,
+            "points": 372017,
+            "wins": 10
+          },
+          "4": {
+            "players": 5000,
+            "points": 2422361,
+            "wins": 250
+          },
+          "5": {
+            "players": 6000,
+            "points": 3604047,
+            "wins": 740
+          }
+        }
+      },
+      {
+        "scenario": "conflict_interleaved",
+        "week": "2026-09-21",
+        "month": "2026-09",
+        "n": 13,
+        "capacity": [
+          6,
+          5,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 61000,
+        "entries": 231301,
+        "bumps": 48271,
+        "casts": 125068,
+        "consumed": 83235,
+        "pending": 9814,
+        "shield_blocks": 39119,
+        "spending": 5236880,
+        "bonuses": 0,
+        "banked": 7717915,
+        "vault_open": 987,
+        "ending_coins": 3171935,
+        "negative_wallets": 46,
+        "player_weeks": 14000,
+        "blocked_attempts": 84,
+        "locked_at_start": 0,
+        "runs_with_bump": 33892,
+        "forward_moves": 142959,
+        "backward_moves": 13853,
+        "winner_days": 4778,
+        "total_days": 61000,
+        "winner_late": 426,
+        "hunter_wins": 27,
+        "points_p10": 261,
+        "points_median": 588,
+        "points_p90": 951,
+        "wallet_p10": 45,
+        "wallet_median": 225,
+        "wallet_p90": 417,
+        "rankByAttendance": {
+          "3": {
+            "players": 2000,
+            "points": 800958,
+            "wins": 8
+          },
+          "4": {
+            "players": 5000,
+            "points": 2747502,
+            "wins": 206
+          },
+          "5": {
+            "players": 7000,
+            "points": 4652165,
+            "wins": 786
+          }
+        }
+      },
+      {
+        "scenario": "conflict_interleaved",
+        "week": "2026-09-28",
+        "month": "2026-09",
+        "n": 14,
+        "capacity": [
+          6,
+          5,
+          4,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 50000,
+        "entries": 183691,
+        "bumps": 27885,
+        "casts": 89558,
+        "consumed": 54104,
+        "pending": 11731,
+        "shield_blocks": 27230,
+        "spending": 3697015,
+        "bonuses": 0,
+        "banked": 6078080,
+        "vault_open": 382,
+        "ending_coins": 2648465,
+        "negative_wallets": 118,
+        "player_weeks": 14000,
+        "blocked_attempts": 94,
+        "locked_at_start": 0,
+        "runs_with_bump": 21341,
+        "forward_moves": 118987,
+        "backward_moves": 8138,
+        "winner_days": 4790,
+        "total_days": 50000,
+        "winner_late": 378,
+        "hunter_wins": 132,
+        "points_p10": 42,
+        "points_median": 405,
+        "points_p90": 888,
+        "wallet_p10": 22,
+        "wallet_median": 174,
+        "wallet_p90": 376,
+        "rankByAttendance": {
+          "1": {
+            "players": 3000,
+            "points": 393196,
+            "wins": 0
+          },
+          "2": {
+            "players": 1000,
+            "points": 267144,
+            "wins": 2
+          },
+          "3": {
+            "players": 1000,
+            "points": 407097,
+            "wins": 17
+          },
+          "4": {
+            "players": 3000,
+            "points": 1523356,
+            "wins": 170
+          },
+          "5": {
+            "players": 6000,
+            "points": 3766137,
+            "wins": 811
+          }
+        }
+      },
+      {
+        "scenario": "conflict_interleaved",
+        "week": "2026-10-05",
+        "month": "2026-10",
+        "n": 14,
+        "capacity": [
+          6,
+          5,
+          4,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 54000,
+        "entries": 201529,
+        "bumps": 34235,
+        "casts": 109194,
+        "consumed": 70030,
+        "pending": 10092,
+        "shield_blocks": 33743,
+        "spending": 4539520,
+        "bonuses": 250000,
+        "banked": 6889905,
+        "vault_open": 748,
+        "ending_coins": 3123985,
+        "negative_wallets": 63,
+        "player_weeks": 14000,
+        "blocked_attempts": 87,
+        "locked_at_start": 0,
+        "runs_with_bump": 25257,
+        "forward_moves": 127095,
+        "backward_moves": 10102,
+        "winner_days": 4760,
+        "total_days": 54000,
+        "winner_late": 490,
+        "hunter_wins": 118,
+        "points_p10": 83,
+        "points_median": 511,
+        "points_p90": 927,
+        "wallet_p10": 44,
+        "wallet_median": 227,
+        "wallet_p90": 406,
+        "rankByAttendance": {
+          "1": {
+            "players": 2000,
+            "points": 316502,
+            "wins": 0
+          },
+          "2": {
+            "players": 1000,
+            "points": 269344,
+            "wins": 0
+          },
+          "4": {
+            "players": 5000,
+            "points": 2682970,
+            "wins": 240
+          },
+          "5": {
+            "players": 6000,
+            "points": 3963439,
+            "wins": 760
+          }
+        }
+      },
+      {
+        "scenario": "conflict_interleaved",
+        "week": "2026-10-12",
+        "month": "2026-10",
+        "n": 13,
+        "capacity": [
+          6,
+          5,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 44000,
+        "entries": 164520,
+        "bumps": 27219,
+        "casts": 81875,
+        "consumed": 50925,
+        "pending": 10484,
+        "shield_blocks": 24038,
+        "spending": 3344685,
+        "bonuses": 240000,
+        "banked": 5482489,
+        "vault_open": 305,
+        "ending_coins": 2576054,
+        "negative_wallets": 138,
+        "player_weeks": 13000,
+        "blocked_attempts": 40,
+        "locked_at_start": 0,
+        "runs_with_bump": 19726,
+        "forward_moves": 106206,
+        "backward_moves": 7954,
+        "winner_days": 4701,
+        "total_days": 44000,
+        "winner_late": 503,
+        "hunter_wins": 195,
+        "points_p10": 47,
+        "points_median": 377,
+        "points_p90": 858,
+        "wallet_p10": 23,
+        "wallet_median": 202,
+        "wallet_p90": 378,
+        "rankByAttendance": {
+          "1": {
+            "players": 2000,
+            "points": 290276,
+            "wins": 0
+          },
+          "2": {
+            "players": 2000,
+            "points": 563433,
+            "wins": 4
+          },
+          "3": {
+            "players": 2000,
+            "points": 783624,
+            "wins": 29
+          },
+          "4": {
+            "players": 3000,
+            "points": 1553626,
+            "wins": 229
+          },
+          "5": {
+            "players": 4000,
+            "points": 2563720,
+            "wins": 738
+          }
+        }
+      },
+      {
+        "scenario": "conflict_interleaved",
+        "week": "2026-10-19",
+        "month": "2026-10",
+        "n": 13,
+        "capacity": [
+          6,
+          5,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 42000,
+        "entries": 155562,
+        "bumps": 21404,
+        "casts": 79577,
+        "consumed": 50741,
+        "pending": 7097,
+        "shield_blocks": 24758,
+        "spending": 3336835,
+        "bonuses": 280000,
+        "banked": 5077233,
+        "vault_open": 157,
+        "ending_coins": 2106748,
+        "negative_wallets": 150,
+        "player_weeks": 11000,
+        "blocked_attempts": 56,
+        "locked_at_start": 0,
+        "runs_with_bump": 15831,
+        "forward_moves": 98603,
+        "backward_moves": 7204,
+        "winner_days": 4802,
+        "total_days": 42000,
+        "winner_late": 488,
+        "hunter_wins": 168,
+        "points_p10": 66,
+        "points_median": 439,
+        "points_p90": 899,
+        "wallet_p10": 20,
+        "wallet_median": 185,
+        "wallet_p90": 379,
+        "rankByAttendance": {
+          "1": {
+            "players": 1000,
+            "points": 116266,
+            "wins": 0
+          },
+          "2": {
+            "players": 1000,
+            "points": 252490,
+            "wins": 1
+          },
+          "3": {
+            "players": 2000,
+            "points": 749515,
+            "wins": 32
+          },
+          "4": {
+            "players": 2000,
+            "points": 1009973,
+            "wins": 131
+          },
+          "5": {
+            "players": 5000,
+            "points": 3163029,
+            "wins": 836
+          }
+        }
+      },
+      {
+        "scenario": "conflict_interleaved",
+        "week": "2026-10-26",
+        "month": "2026-10",
+        "n": 12,
+        "capacity": [
+          6,
+          4,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 46000,
+        "entries": 166304,
+        "bumps": 22991,
+        "casts": 89335,
+        "consumed": 58614,
+        "pending": 6861,
+        "shield_blocks": 27072,
+        "spending": 3728545,
+        "bonuses": 320000,
+        "banked": 5518306,
+        "vault_open": 554,
+        "ending_coins": 2414461,
+        "negative_wallets": 146,
+        "player_weeks": 11000,
+        "blocked_attempts": 56,
+        "locked_at_start": 0,
+        "runs_with_bump": 17774,
+        "forward_moves": 101639,
+        "backward_moves": 7958,
+        "winner_days": 4849,
+        "total_days": 46000,
+        "winner_late": 464,
+        "hunter_wins": 141,
+        "points_p10": 141,
+        "points_median": 500,
+        "points_p90": 918,
+        "wallet_p10": 30,
+        "wallet_median": 214,
+        "wallet_p90": 423,
+        "rankByAttendance": {
+          "2": {
+            "players": 1000,
+            "points": 256706,
+            "wins": 0
+          },
+          "3": {
+            "players": 2000,
+            "points": 705759,
+            "wins": 12
+          },
+          "4": {
+            "players": 2000,
+            "points": 1027307,
+            "wins": 127
+          },
+          "5": {
+            "players": 6000,
+            "points": 3758444,
+            "wins": 861
+          }
+        }
+      },
+      {
+        "scenario": "conflict_interleaved",
+        "week": "2026-11-02",
+        "month": "2026-11",
+        "n": 11,
+        "capacity": [
+          5,
+          4,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 48000,
+        "entries": 179431,
+        "bumps": 27956,
+        "casts": 105573,
+        "consumed": 72054,
+        "pending": 6428,
+        "shield_blocks": 31550,
+        "spending": 4356145,
+        "bonuses": 760000,
+        "banked": 5741735,
+        "vault_open": 839,
+        "ending_coins": 2607040,
+        "negative_wallets": 52,
+        "player_weeks": 11000,
+        "blocked_attempts": 63,
+        "locked_at_start": 0,
+        "runs_with_bump": 21451,
+        "forward_moves": 107665,
+        "backward_moves": 9955,
+        "winner_days": 4952,
+        "total_days": 48000,
+        "winner_late": 475,
+        "hunter_wins": 103,
+        "points_p10": 120,
+        "points_median": 548,
+        "points_p90": 942,
+        "wallet_p10": 54,
+        "wallet_median": 221,
+        "wallet_p90": 449,
+        "rankByAttendance": {
+          "1": {
+            "players": 1000,
+            "points": 149846,
+            "wins": 0
+          },
+          "3": {
+            "players": 1000,
+            "points": 367989,
+            "wins": 8
+          },
+          "4": {
+            "players": 1000,
+            "points": 485321,
+            "wins": 32
+          },
+          "5": {
+            "players": 8000,
+            "points": 5018139,
+            "wins": 960
+          }
+        }
+      },
+      {
+        "scenario": "conflict_interleaved",
+        "week": "2026-11-09",
+        "month": "2026-11",
+        "n": 10,
+        "capacity": [
+          4,
+          4,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 31000,
+        "entries": 116262,
+        "bumps": 16457,
+        "casts": 56853,
+        "consumed": 37586,
+        "pending": 6437,
+        "shield_blocks": 14932,
+        "spending": 2252795,
+        "bonuses": 420000,
+        "banked": 3992084,
+        "vault_open": 218,
+        "ending_coins": 2279189,
+        "negative_wallets": 144,
+        "player_weeks": 11000,
+        "blocked_attempts": 44,
+        "locked_at_start": 0,
+        "runs_with_bump": 13344,
+        "forward_moves": 74690,
+        "backward_moves": 5743,
+        "winner_days": 3885,
+        "total_days": 31000,
+        "winner_late": 491,
+        "hunter_wins": 185,
+        "points_p10": 31,
+        "points_median": 335,
+        "points_p90": 753,
+        "wallet_p10": 21,
+        "wallet_median": 214,
+        "wallet_p90": 405,
+        "rankByAttendance": {
+          "1": {
+            "players": 3000,
+            "points": 431662,
+            "wins": 0
+          },
+          "2": {
+            "players": 1000,
+            "points": 272916,
+            "wins": 12
+          },
+          "3": {
+            "players": 2000,
+            "points": 773312,
+            "wins": 91
+          },
+          "4": {
+            "players": 5000,
+            "points": 2678764,
+            "wins": 897
+          }
+        }
+      },
+      {
+        "scenario": "conflict_interleaved",
+        "week": "2026-11-16",
+        "month": "2026-11",
+        "n": 11,
+        "capacity": [
+          5,
+          4,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 32000,
+        "entries": 117466,
+        "bumps": 13263,
+        "casts": 61310,
+        "consumed": 38267,
+        "pending": 7585,
+        "shield_blocks": 17389,
+        "spending": 2487915,
+        "bonuses": 430000,
+        "banked": 4000573,
+        "vault_open": 74,
+        "ending_coins": 1975958,
+        "negative_wallets": 85,
+        "player_weeks": 9000,
+        "blocked_attempts": 50,
+        "locked_at_start": 0,
+        "runs_with_bump": 10172,
+        "forward_moves": 74929,
+        "backward_moves": 5910,
+        "winner_days": 4494,
+        "total_days": 32000,
+        "winner_late": 429,
+        "hunter_wins": 86,
+        "points_p10": 66,
+        "points_median": 398,
+        "points_p90": 869,
+        "wallet_p10": 26,
+        "wallet_median": 212,
+        "wallet_p90": 431,
+        "rankByAttendance": {
+          "2": {
+            "players": 3000,
+            "points": 783261,
+            "wins": 13
+          },
+          "4": {
+            "players": 4000,
+            "points": 2050190,
+            "wins": 467
+          },
+          "5": {
+            "players": 2000,
+            "points": 1299752,
+            "wins": 520
+          }
+        }
+      },
+      {
+        "scenario": "conflict_interleaved",
+        "week": "2026-11-23",
+        "month": "2026-11",
+        "n": 9,
+        "capacity": [
+          4,
+          3,
+          3,
+          2,
+          1
+        ],
+        "weeks": 1000,
+        "runs": 29000,
+        "entries": 105034,
+        "bumps": 13909,
+        "casts": 51984,
+        "consumed": 31511,
+        "pending": 7871,
+        "shield_blocks": 13987,
+        "spending": 2058855,
+        "bonuses": 460000,
+        "banked": 3513673,
+        "vault_open": 194,
+        "ending_coins": 2002118,
+        "negative_wallets": 77,
+        "player_weeks": 9000,
+        "blocked_attempts": 28,
+        "locked_at_start": 0,
+        "runs_with_bump": 10980,
+        "forward_moves": 67178,
+        "backward_moves": 5639,
+        "winner_days": 4710,
+        "total_days": 29000,
+        "winner_late": 296,
+        "hunter_wins": 252,
+        "points_p10": 30,
+        "points_median": 346,
+        "points_p90": 859,
+        "wallet_p10": 24,
+        "wallet_median": 211,
+        "wallet_p90": 459,
+        "rankByAttendance": {
+          "1": {
+            "players": 2000,
+            "points": 224544,
+            "wins": 0
+          },
+          "2": {
+            "players": 1000,
+            "points": 266567,
+            "wins": 7
+          },
+          "3": {
+            "players": 2000,
+            "points": 735233,
+            "wins": 76
+          },
+          "4": {
+            "players": 1000,
+            "points": 495244,
+            "wins": 117
+          },
+          "5": {
+            "players": 3000,
+            "points": 1931175,
+            "wins": 800
+          }
+        }
+      }
+    ]
+  }
+}

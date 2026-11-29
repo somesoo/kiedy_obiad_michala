@@ -2,9 +2,39 @@
 
 Biurowe gry dla ~15 osób. Express + SQLite (`node:sqlite`), front to czysty JS/HTML/CSS
 w `public/` — **bez bundlera i bez kroku budowania**. Wdrożenie: pm2 na małym VPS-ie,
-właściciel przeładowuje ręcznie. Serwis to dziś **Snakes Game** pod `/snakes` (`/`
-przekierowuje); Wordle wrócił po przerwie pod `/wordle` jako dodatek: odgadnięte hasło dnia
-= Extra Move w Snakes.
+właściciel przeładowuje ręcznie. Domyślny tryb po wdrożeniu to **Biurowy Skok** pod
+`/skok`; `/` i stare `/snakes` przekierowują do niego. Wordle nadal działa pod `/wordle`;
+odgadnięte hasło daje 10 coins w Skoku.
+
+## Biurowy Skok — przejście z węży (28.11.2026)
+
+Opis migracji, reguł, testowania i wycofania: `docs/biurowy-skok.md`.
+`lib/heist-engine.js` to reguły i czas, `lib/heist.js` to stan, transakcje, migracja i API,
+`public/heist.{html,js,css}` to gra, `public/heist-admin.*` to panel `/skok/admin`.
+Nowe tabele `snakes.heist_*` żyją w dotychczasowym `snakes.db`.
+Wspólna mapa i walka między graczami: `lib/heist-social.js`,
+`public/heist-board.js` i `public/heist-board.css`. Obowiązuje jeden skok dziennie do
+5 wejść. Mróz i cofnięcie zużywają wejście, a nie tylko dodatkowy klik.
+Pozycje zostają między skokami. Zbicie przesuwa rywala i PRZELEWA łup albo coins;
+osobne 10 pkt zapisuje się w `heist_points`. Efekty czekające są prywatne.
+Nie dodawaj celu lub wariantu do publicznych zdarzeń przed odpaleniem.
+
+**Pierwszy start automatycznie zamyka aktualny sezon węży**, po wykonaniu chronionej
+kopii obu baz. Każde istniejące konto dostaje koronację. Flaga `heist_migration_v1`
+zapobiega ponownemu zamknięciu przy restarcie. Konta, tokeny, zdjęcia, garderoba, medale i historia zostają. Skok zaczyna się od 0 coins, stare saldo zostaje w wężach; stare bilety są jednorazowo wymieniane po 10 coins. Stare mutujące API
+gry jest zablokowane. Do testów ustaw `GAME_DATA_DIR` na osobną ROBOCZĄ kopię.
+Nigdy nie podmieniaj produkcji kopią z rozegranymi turami QA.
+
+Koronacje są kolejką, a nie tylko ostatnim sezonem. Potwierdzenie zapisuje się na
+serwerze po obejrzeniu. Tygodniowe wyniki są zdjęciem; coins zostają.
+Wspólne rozliczenie przy żądaniu i w schedulerze zabezpiecza torby oraz zamyka tygodnie
+także po przestoju. Wordle przyznaje 10 coins **wewnątrz swojej transakcji**, więc
+`heist.grantWordle` nie może otwierać zagnieżdżonej.
+
+`npm test` sprawdza nowy tryb. `test/check-production-copy.js` sprawdza HTTP na lokalnej
+kopii produkcji i potwierdza koronacje wszystkich kont. Historyczne sekcje o wężach
+poniżej opisują ich archiwalny kod; nie przywracaj ich schedulera lub mutacji w nowym
+trybie. Awatar i warstwy kostiumu współdzielą `public/sl/pawn.js`.
 
 ## Mapa modułów
 
@@ -737,3 +767,11 @@ rm -rf db   # na koniec
   tylko polskiej zostawia angielską przy starym (domyślnym) tekście.
 - **Okienko promocji garderoby (`#promo-overlay`) i baner bossa** mają treść w HTML/JS,
   nie w panelu — oba są dziś wyłączone stałymi (`PROMO_ACTIVE`, `BOSS_NOTICE_ACTIVE`).
+
+Plansza Skoku: `lib/heist-map.js` zapisuje tygodniowy układ w `heist_maps`: n różnych aktywnych w ostatnich 7 dniach + 5 miejsc, zwężających się ku sejfowi. Demo-skoki (`is_demo=1`) nie liczą się do n. Mróz/klątwa/psikus wymagają korytarza do pokoju celu; kliknięcie kupuje i rzuca atomowo, bez kosztu przy błędnym zasięgu.
+
+Aktualne reguły: jeden skok dziennie; Wordle i biuro po 10 coins. `heist_coin_bonus_v1` wymienia stare bilety raz. Węże zachowują pełny wynik/saldo, Skok ma bazowe 0 coins. Pokoje mają pojemności (dla n=9: 4,3,3,2,1); n+5 to suma miejsc, a nie liczba pokoi. Zbicie tylko przy pełnym pokoju; tarcza odsyła wchodzącego bez przekroczenia pojemności. Recepcja to bezpieczna poczekalnia. Analiza i reprodukcja: `docs/balance/report.md`, `scripts/balance/`.
+
+Taktyka v4: `TACTICAL_ROOMS` i `roomPlan` w heist-engine.js są źródłem połączeń i stawek pokoju. UI to siatka 2×3: [Serwerownia, Biuro prezesa] / [Sala Konferencyjna, Korytarz na piętrze] / [Lobby, Kuchnia]. Wartości wejścia są per cel, z +3 pp czujności za wejście i modyfikatorem dnia. `entry_options` w każdym pokoju są wiążącym podglądem zwykłego ryzyka (ukryte klątwy pozostają ukryte). Dym chroni 60%, domyślny sejf n×400. Powrót do Lobby bankuje i kończy skok, bankowanie przyciskiem zostawia pozycję. Nie przywracaj liniowych stawek przy refaktorze. Stare analizy w docs/balance/report.* są archiwalne; aktualne strategie sprawdza tactics.js, a transakcje weryfikuje verify.js.
+
+Zbicie w Skoku wysyła ofiarę zawsze do Lobby (0), nie na poprzednią pozycję atakującego. Zdarzenie bump ma to_node=0. Samo zbicie nie kończy aktywnego skoku ofiary i nie zużywa jej wejścia; nie przyznaje dodatkowego skoku.

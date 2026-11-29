@@ -1,0 +1,171 @@
+# Biurowy Skok
+
+Express + `node:sqlite`, Node 22+, bez bundlera i nowych zależności.
+Gra: `/skok`. Panel: `/skok/admin`. Wordle: `/wordle`.
+Wspólna mapa i interakcje: `lib/heist-map.js`, `lib/heist-social.js`, `public/heist-board.js` oraz `public/heist-board.css`.
+Stare `/`, `/snakes` i `/snakes.html` przekierowują do Skoku.
+
+## Migracja po wdrożeniu
+
+Nowa gra jest domyślnie włączona. Pierwszy restart nowego kodu automatycznie:
+
+1. Tworzy spójną kopię `michal.db` i `snakes.db` w `db/backups/przed-skokiem-<czas>/`.
+   Rotacja trzech kopii dziennych jej nie usuwa. Błąd kopii przerywa migrację.
+2. W jednej transakcji archiwizuje aktualny sezon węży i zapisuje znacznik
+   `heist_migration_v1`. Do finału trafia każde istniejące konto, także spoza podium.
+3. Zachowuje konta, tokeny, nicki, zdjęcia, wcześniejsze medale i kupione kostiumy,
+   w tym skiny wsparcia. Skok ma saldo bazowe 0 coins; wynik i saldo węży pozostają bez zmian w starej bazie i archiwum. Niewykorzystane
+   sztuki Extra Move są jednorazowo wymieniane po 10 coins, osobno ponad saldo bazowe.
+4. Pozostawia historyczne `sl_*`; nowa gra zapisuje się w `snakes.heist_*`, w tym samym
+   `snakes.db`. Blokuje stare ruchy, sklep, zmianę sezonu i reset, również z otwartych
+   kart i starego panelu. Nie rozlicza starego bossa karą ani nie rozpoczyna nowego.
+
+Kolejne restarty nie archiwizują ponownie sezonu i nie powielają coins ani biletów.
+Produkcyjne awatary nadal korzystają z `public/avatars/`.
+
+**Nie wgrywaj testowej bazy na produkcję.** Zawiera rozgrywki QA, obejrzane koronacje
+i zmienione godziny. Wdrożenie ma wykonać migrację na aktualnej bazie produkcyjnej.
+
+## Koronacje i tygodnie
+
+Niewidziane finały węży tworzą kolejkę od najstarszego do najnowszego; po nich pojawiają
+się finały Skoku. Nowe konto nie ogląda cudzych starych sezonów. Potwierdzenie następuje
+po przycisku „Gramy dalej” i udanym zapisie na serwerze. Błąd połączenia pozostawia
+podium otwarte. Pamięć jest na gracza, niezależnie od przeglądarki.
+
+Tydzień ma klucz poniedziałku w strefie Europe/Warsaw. Zwykle zamyka się w piątek
+o końcu godzin gry; z włączonymi weekendami w niedzielę. Termin ustala pierwsze wejście
+w danym tygodniu i nie przesuwa się po zmianie godzin. Przy remisie rozstrzyga stałe ID
+konta. Ranking zamkniętego tygodnia jest zdjęciem wyników.
+
+Nowy tydzień zeruje punkty. Coins, garderoba, tytuły i medale zostają.
+Po zamknięciu godzin gry aktywne torby zabezpieczają się automatycznie, również po
+zamknięciu przeglądarki. Scheduler i żądania gry wykonują to samo rozliczenie, więc
+przestój przez weekend nie gubi wyniku. Łup należy do tygodnia rozpoczęcia skoku.
+
+## Reguły
+
+- Mapa ma n+5 miejsc łącznie ze startem, rozdzielonych między pokoje. Recepcja jest bezpieczną poczekalnią dla wszystkich; nie blokuje dołączania. n to różni gracze, którzy wykonali ruch w wężach, wpisali próbę Wordle lub zagrali w Skok przez siedem dni kończących się dniem utworzenia mapy (włącznie). Zaczęte puste skoki i skoki z `is_demo=1` nie zawyżają n. Układ zapisuje się w `heist_maps` na cały tydzień. Pokoje mają coraz mniej miejsc ku sejfowi; dla n=9 pojemności wynoszą 4→3→3→2→1 oraz start. Po zmianie tygodnia pozycje są przenoszone do odpowiednich pasów nowej mapy.
+- Atak: wybierz mróz/klątwę nad planszą, następnie kliknij podświetlonego rywala w bezpośrednio połączonym pokoju. Własny pokój i dalsze pokoje są poza zasięgiem. Serwer ponownie sprawdza zasięg; zakup i rzut są atomowe, błędny cel nie kosztuje coins ani przedmiotu. Taki sam zasięg obowiązuje psikus.
+- Jeden skok dziennie, do pięciu wejść. Bonus nie daje kolejnego skoku.
+- Do 5 wejść w skoku; ostrożne lub odważne wejście do sąsiedniego pokoju wspólnej mapy. Serwer pokazuje bazowe ryzyko i zakres
+  nagrody przed decyzją. Warunki dnia są wspólne, losowania i łup niezależne.
+- Można wyjść z całą torbą po każdym udanym wejściu. Wpadka zachowuje 25% dotychczasowej
+  torby, zaokrąglone w dół. Piąty pokój zabezpiecza wszystko.
+- Jeden darmowy gadżet dziennie: skaner (−15 pp ryzyka następnego wejścia), dym (zachowanie
+  60% torby przy wpadce w tym skoku), psikus (+8 pp ryzyka jednego wejścia znajomego).
+  Jedna osoba otrzymuje najwyżej jeden psikus dziennie; nie zabiera on tur.
+  Publiczny dziennik nie ujawnia celu.
+- Pionki zostają w pokojach między skokami. Wejście na wolne miejsce nie zbija nikogo. Dopiero wejście do pełnego pokoju zbija wybranego rywala do Lobby.
+  Jeśli ma niewykorzystane wejścia, może stamtąd kontynuować skok. Atakujący przejmuje do 20 łupu z torby albo do 10 coins z pustej
+  torby i daje osobno 10 pkt. Zabezpieczone punkty ofiary nie maleją. Recepcja jest
+  bezpieczna. Jedno zbicie danej osoby przez danego gracza dziennie, najwyżej trzy
+  zbicia jednej osoby dziennie w całym biurze. Gracz wybiera cel, jeśli w pokoju stoi
+  więcej osób; bez wyboru pierwszeństwo ma najbogatsza torba.
+- Sklep: mróz 30 coins, klątwa 20, tarcza 55. Mróz zużywa jedno z pięciu wejść bez
+  nagrody. Klątwa: dodatkowe 15 pp ryzyka, połowa nagrody, cofnięcie kosztem wejścia
+  lub przelew 25 coins do rzucającego (także w dług). Tarcza blokuje jedno zbicie lub
+  atak. Efekty czekają na ruch rywala, również po zmianie dnia. Cel i wariant nie są
+  publiczne do odpalenia; tarcza jest widoczna tylko właścicielowi do blokady.
+  Dzienny limit na ofiarę: jeden mróz i dwie klątwy; kolejka najwyżej dwóch efektów.
+  Od danego rzucającego jeden atak każdego typu na osobę dziennie.
+- Zabezpieczony łup daje równocześnie pkt i coins. Coins służą atakom, obronie i kosmetyce;
+  zakup nie zmienia punktów. Dotychczasowa garderoba i ekwipunek nadal działają.
+- Wordle daje 10 coins w tej samej transakcji co wygrana. Bonus za obecność w biurze to również 10 coins, raz dziennie; używa istniejącej
+  konfiguracji sieci biura i zaufanych proxy; odbiór sprawdza adres ponownie na serwerze.
+- Cel wspólnego sejfu bazuje na aktywności z siedmiu dni przy ustaleniu planszy; można go zmienić w panelu.
+  Otwarcie daje raz 50 coins każdemu uczestnikowi tygodnia, także dołączającemu później.
+  Nie daje punktów do rankingu.
+- Identyfikator żądania i wersja stanu chronią przed podwójnym naliczeniem i starą kartą.
+
+Mapa pokazuje pokoje, połączone korytarze, awatary z garderobą, niesiony łup i dostępne
+przejścia. Zmiany pozycji są animowane; zbicia, mróz, klątwy i tarcze mają osobne efekty
+oraz komentarz. Komunikat akcji znika po 1 s, efekt na mapie po 850 ms, toast po 1,8 s. Publiczne zdarzenia nie ujawniają oczekujących celów. Historia pięciu
+wejść pokazuje także wejście stracone przez mróz lub cofnięcie.
+
+Zasady i opisy PL/EN są edytowalne w nowym panelu. Stare teksty węży pozostają osobno.
+Discord używa istniejącego webhooka i osobnych przełączników: zbicia i odbite ataki,
+mróz i klątwy, podsumowanie dnia, tygodniowe podium, wspólny sejf. Rzucenie czaru
+nie ujawnia celu ani wariantu; komunikat o odpaleniu nazywa już ofiarę. Po restarcie po godzinie podsumowania nie wysyła
+wstecz dzisiejszego raportu.
+
+## Testy na kopii danych
+
+`npm test` sprawdza reguły, migrację, koronacje, ekonomię i granice czasu.
+Składnię zmienionych skryptów sprawdzaj także przez `node --check`.
+
+Zachowaj osobno nietknięty oryginał obu baz. Pracuj na drugim egzemplarzu:
+
+```sh
+GAME_DATA_DIR=/pełna/ścieżka/do/roboczej-kopii \
+GAME_AVATARS_DIR=/pełna/ścieżka/do/testowych-awatarów \
+PORT=31536 ADMIN_PASSWORD=hasło-lokalne \
+DISCORD_WEBHOOK_URL= SNAKES_DISCORD_WEBHOOK_URL= node server.js
+```
+
+Katalog `GAME_DATA_DIR` musi zawierać oba pliki `.db`. Zawierają tokeny użytkowników
+i hasła Wordle, dlatego przechowuj je w ignorowanym `db/`; raportuj tylko statystyki.
+
+Kontrolę HTTP uruchom **raz na świeżej roboczej kopii**, po starcie lokalnego serwera:
+
+```sh
+HEIST_TEST_ADMIN=hasło-lokalne node test/check-production-copy.js \
+  /pełna/ścieżka/do/nietkniętego-oryginału \
+  /pełna/ścieżka/do/roboczej-kopii http://127.0.0.1:31536
+```
+
+Sprawdza zachowanie danych, potwierdza koronacje wszystkich kont i rozgrywa turę QA.
+Zmienia godziny i adresy biura w kopii. Przyjmuje tylko lokalny adres; nie wypisuje
+tokenów ani odpowiedzi Wordle.
+
+Kopia produkcji pobrana 28.11.2026 zawierała 39 kont, 22 stany węży, 2567 ruchów
+i dwa zakończone sezony. Aktywny: `klasyka`. Kontrola migracji objęła wszystkie 39 kont.
+
+## Wycofanie
+
+Przy zatrzymanym procesie wróć do poprzedniej wersji kodu i przywróć **oba** pliki
+z chronionej kopii `przed-skokiem-*`, następnie uruchom poprzednią wersję.
+Samo przywrócenie starej bazy pod nowym kodem uruchomi migrację ponownie.
+Przywrócenie odrzuca postęp po wykonaniu kopii.
+
+`HEIST_ENABLED=0` służy do lokalnej kontroli starego trybu; nie zastępuje pełnego
+wycofania kodu i danych.
+
+## Analiza balansu
+
+Raport: [balans](balance/report.md), samodzielny podgląd: `docs/balance/report.html`.
+Reprodukcja (źródłowe bazy otwierane wyłącznie do odczytu):
+
+```sh
+node scripts/balance/run.js /ścieżka/do/nietkniętego-źródła
+node scripts/balance/candidate.js /ścieżka/do/nietkniętego-źródła
+node scripts/balance/verify.js
+MPLCONFIGDIR=/tmp/skok-mpl python3 scripts/balance/report.py
+```
+
+Model jest sprawdzany przeciw rzeczywistym transakcjom SQLite. Wariant porównawczy
+z raportu nie zmienia automatycznie parametrów gry.
+
+## Motyw grudniowy
+
+`public/heist-winter.js` rysuje sześć zwykłych wnętrz biurowych SVG z drobnymi ozdobami świątecznymi. `public/heist-winter.css` odpowiada za kolory, siatkę 2×3 i układ panelu ruchu. `heist-board.js` pokazuje połączenia zgodne z serwerem, bez wewnętrznego przewijania pokoi. Nazwy i identyfikatory pomieszczeń są wspólne dla widoku i logiki gry. Na wąskim ekranie skróty prowadzą do panelu ruchu i z powrotem na planszę. Dekoracje są statyczne i nie przesłaniają klikalnych pionków.
+
+## Pokoje biura i Lobby
+
+Pomieszczenia: Lobby, Kuchnia, Sala Konferencyjna, Korytarz na piętrze, Serwerownia i Biuro prezesa. Serwerownia jest dodatkowym, szóstym pomieszczeniem. Trasę wybiera gracz zgodnie z połączeniami planszy. Świąteczne akcenty są dodatkiem do zwykłych wnętrz. Na ekranie FHD wszystkie pokoje mieszczą się bez wewnętrznego przewijania; miejsca i zajętość pozostają widoczne.
+
+Lobby pokazuje innych graczy stojących na pozycji 0, którzy zagrali w Wordle, węże lub Skok w ostatnich trzech dniach kalendarzowych (dzisiaj i dwa poprzednie dni, Europe/Warsaw). Osoba z wyższego pokoju nie jest powielana w Lobby. Właściciel otwartego widoku ma zawsze własny pionek. Wszystkie kwalifikujące się pionki Lobby są pokazywane, bez limitu czterech osób i „+N”. Liczba miejsc n+5 nadal opiera się na osobnej tygodniowej aktywności.
+
+## Plansza taktyczna v4
+
+Sześć pokoi jest ułożonych w siatce 2×3. Na dole: Lobby i Kuchnia. W środku: Sala Konferencyjna i Korytarz na piętrze. Na górze: Serwerownia i Biuro prezesa. Przejścia łączą sąsiadów w pionie i poziomie (7 korytarzy), bez przekątnych. Są dwie pętle; można zmienić trasę i obejść pełny lub chroniony pokój.
+
+`lib/heist-engine.js`: `TACTICAL_ROOMS` określa połączenia, łup i zagrożenie. `roomPlan` dodaje wspólny modyfikator dnia oraz +3 pp czujności za każde wykonane wejście. Lobby nie daje łupu, nie losuje wpadki; udany powrót do niego zabezpiecza torbę i kończy skok. Mróz lub cofnięcie mogą zużyć wejście przed dojściem. Ręczne bankowanie nadal pozostawia pionek w aktualnym pokoju.
+
+Kuchnia: bazowo 20–34 łupu / 8% zagrożenia. Sala: 36–60 / 16%. Korytarz: 14–26 / 12% i trzy wyjścia. Serwerownia: 65–100 / 30%. Biuro prezesa: 95–140 / 40%. To wartości przed modyfikatorem dnia, czujnością i wyborem ostrożnego lub odważnego wejścia. UI pokazuje gotowe wartości dla każdego celu. Serwer ponownie wylicza nagrodę i ryzyko z celu ruchu.
+
+Dym zabezpiecza 60% torby przy wpadce; zwykła wpadka 25%. Nowy domyślny cel sejfu to `max(1,n) × 400`; ustawienie administratora ma pierwszeństwo, wcześniej rozpoczęty tydzień zachowuje swój zapisany cel. Układ v3 jest aktualizowany do v4 bez zmiany identyfikatorów, pozycji, coins i koronacji. Wersja stanu rośnie, więc stara karta nie wykonuje ruchu według dawnych połączeń.
+
+Aktualne sprawdzenie strategii: `node scripts/balance/tactics.js` i `docs/balance/tactics.json` (milion przebiegów oraz dokładny solver, bez przeciwników). `node scripts/balance/verify.js` porównuje szybki model z silnikiem SQLite. Poprzedni raport opisuje wcześniejsze, liniowe reguły; nie jest oceną bieżącej planszy.
+
+Zbicie zawsze przenosi ofiarę do Lobby (pozycja 0), także gdy atakujący przyszedł z wyższego pokoju. Samo zbicie nie kończy aktywnego skoku ofiary ani nie zużywa jej wejścia; zachowuje pozostałą torbę po przelewie łupu i może kontynuować z Lobby. Zakończony wcześniej skok nie jest otwierany ponownie. Tarcza nadal zatrzymuje ofiarę na miejscu i odsyła atakującego do jego pokoju.

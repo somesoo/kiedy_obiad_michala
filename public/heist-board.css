@@ -1,0 +1,182 @@
+.operation-heading h1 { font-size:36px; line-height:1.08; letter-spacing:-1.3px; }
+.office-map { border:1px solid #344a58; background:#101c28; border-radius:12px; overflow:hidden; }
+.office-map-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:15px 17px 8px; }
+.office-map-heading strong { font-size:15px; font-weight:650; }
+.office-map-heading>span { font-size:12px; color:#9ab3c3; }
+.live-indicator { display:inline-block; width:7px; height:7px; background:#b4f08a; border-radius:50%; margin-right:9px; box-shadow:0 0 12px #b4f08a66; }
+.office-map-legend { display:flex; flex-wrap:wrap; gap:8px 18px; padding:0 17px 12px; color:#95aebe; font-size:11px; }
+.office-board { height:430px; position:relative; margin:0 12px 10px; border:1px solid #2c4252; background-color:#182733; background-image:repeating-linear-gradient(0deg,transparent,transparent 19px,#31445433 20px),repeating-linear-gradient(90deg,transparent,transparent 19px,#31445433 20px); border-radius:8px; isolation:isolate; }
+.office-corridors path { vector-effect:non-scaling-stroke; stroke-width:2; stroke-dasharray:4 5; }
+.office-corridors { position:absolute; inset:0; width:100%; height:100%; stroke:#435567; stroke-width:2.6; stroke-dasharray:1 1; opacity:.7; }
+.office-room { position:absolute; left:calc(2% + var(--col)*33%); top:calc(2% + var(--row)*33%); width:30%; height:30%; border:2px solid #3c5260; border-radius:7px; background:#152431; box-shadow:0 3px 0 #090f16, inset 0 0 35px #060e1633; transition:border-color .2s,background .2s; }
+.office-room:nth-of-type(3n) { background:#1d2c33; }
+.office-room.my-room { border-color:#b4f08a99; background:#1c332c; }
+.office-room.reachable { border-style:dashed; border-color:#708b9a; }
+.office-room.selected-room { border-style:solid; border-color:#f2c06d; background:#352f25; box-shadow:0 0 22px #f2c06d16; }
+.office-room.selected-room:after { content:''; position:absolute; width:10px; height:10px; background:#f2c06d; border:2px solid #101c28; border-radius:50%; top:-6px; right:-6px; }
+.office-door { display:block; position:relative; width:100%; border:0; color:#dae7ee; background:#07142055; padding:7px 8px; text-align:left; border-radius:4px 4px 0 0; z-index:1; }
+.office-door span { display:block; font-size:12px; font-weight:650; line-height:1.2; }
+.office-door small { display:block; font-size:10px; color:#8ba5b6; margin-top:3px; }
+.office-door:disabled { opacity:1!important; cursor:default!important; }
+.reachable .office-door { color:#f2c06d; background:#f2c06d08; }
+.my-room .office-door small { color:#b4f08a; }
+.safe-room .office-door small { color:#8fb4c9; }
+.room-furniture { position:absolute; bottom:7px; right:3px; width:75%; height:42px; color:#3a5565; fill:#203746; stroke:currentColor; stroke-width:1.4; opacity:.6; }
+.my-room .room-furniture { color:#5a7d66; fill:#2a4539; }
+.room-crew { position:relative; z-index:3; display:flex; flex-wrap:wrap; align-items:flex-start; gap:4px; padding:8px 8px 0; }
+.map-player { border:0; background:none; color:#edf5f5; display:flex; flex-direction:column; align-items:center; padding:0; min-width:36px; max-width:61px; position:relative; }
+.map-player:disabled { opacity:1!important; }
+.heist-page .map-player .sl-pawn-wrap { width:33px; height:33px; }
+.heist-page .map-player .sl-pawn-avatar-empty { font-size:15px; }
+.map-player-name { display:block; max-width:61px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:10px; line-height:1.2; margin-top:4px; text-shadow:0 1px 3px #000; }
+.map-player.is-me .map-player-name { color:#b4f08a; }
+.map-player.is-target .sl-pawn-avatar { border-color:#f6b26b; box-shadow:0 0 0 3px #f6b26b44; }
+.map-bag { color:#f2c06d; font-size:10px; line-height:1.2; background:#15232fdf; padding:2px 4px; border-radius:4px; margin-top:2px; white-space:nowrap; }
+.crew-overflow { margin:auto 0; padding:5px 7px; color:#bed1dd; background:#294454; border-radius:50%; font-size:11px; }
+.office-map-bottom { display:flex; justify-content:space-between; align-items:center; gap:20px; border-top:1px solid #2b4050; padding:12px 17px; min-height:65px; }
+#board-commentary { font-size:13px; color:#c0d2dc; line-height:1.5; }
+.office-bag { flex-shrink:0; font-size:11px; text-transform:uppercase; letter-spacing:1px; color:#9bb0bd; text-align:right; }
+.office-bag strong { display:block; font-size:30px; font-weight:700; line-height:1.2; letter-spacing:-1px; color:#f2c06d; }
+.office-fx { position:absolute; inset:0; pointer-events:none; z-index:8; }
+.office-impact { position:absolute; display:grid; place-items:center; transform:translate(-50%,-50%); width:80px; height:80px; border-radius:50%; font-size:42px; filter:drop-shadow(0 0 22px #f5c77388); animation:office-impact .6s ease-out both; }
+.effect-freeze_fired { background:#91e7ff44; filter:drop-shadow(0 0 25px #91e7ff); }
+.effect-curse_fired { background:#c287ff33; filter:drop-shadow(0 0 25px #c287ff); }
+.room-effect-freeze_fired { outline:3px solid #8ce4ff; box-shadow:inset 0 0 40px #8ce4ff44,0 0 25px #8ce4ff44; }
+.room-effect-curse_fired { outline:3px solid #d19dff; box-shadow:inset 0 0 40px #c287ff44; }
+.room-effect-bump { animation:office-shake .25s both; }
+.room-effect-shield_block { outline:3px solid #f2c06d; box-shadow:0 0 25px #f2c06d55; }
+.collision-preview { color:#f2c06d; background:#f2c06d0a; border:1px solid #f2c06d33; border-radius:6px; padding:10px; font-size:13px; margin-top:10px; }
+.combat-panel { margin-top:22px; padding:20px; border:1px solid #654c47; background:linear-gradient(120deg,#211f28,#14212c); border-radius:12px; }
+.combat-panel>p { color:#a3b8c7; font-size:13px; margin-top:8px; }
+.combat-panel>.section-line>span { color:#b4c6d3; font-size:11px; }
+.combat-shop { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-top:14px; }
+.combat-item { min-width:0; border:1px solid #3b4859; border-radius:8px; padding:13px; background:#111d29; }
+.combat-item-head { display:flex; align-items:center; gap:7px; }
+.combat-item-head>span { font-size:23px; }
+.combat-item-head>strong { font-size:15px; }
+.combat-item-head>small { margin-left:auto; color:#aec2cd; font-size:13px; }
+.combat-item>p { font-size:12px; line-height:1.6; color:#9aafc0; margin-top:8px; min-height:58px; }
+.combat-actions { display:flex; flex-direction:column; gap:7px; margin-top:12px; }
+.combat-actions .h-button { font-size:12px; padding:10px 7px; }
+.route-stop { min-height:62px; padding:8px 4px; }
+.route-stop span { font-size:17px; margin-bottom:3px; }
+@keyframes office-impact { 0%{opacity:0;scale:.3}25%{opacity:1;scale:1.25}65%{opacity:1;scale:1}100%{opacity:0;scale:1.35} }
+@keyframes office-shake { 20%,60%{translate:-4px 0}40%,80%{translate:4px 0}100%{translate:0 0} }
+.heist-action-flash { position:fixed; z-index:10010; left:50%; top:32%; transform:translate(-50%,-50%); width:min(430px,calc(100% - 32px)); padding:26px; border:1px solid #d4aa62; border-radius:16px; background:#17202bf5; box-shadow:0 0 0 100vmax #06101b44,0 20px 90px #0009; text-align:center; pointer-events:none; animation:flash-life 1s both; }
+.heist-action-flash>strong { display:block; font-size:26px; color:#f2c06d; margin:15px 0 8px; }
+.heist-action-flash>span { display:block; color:#d0e1ea; font-size:14px; line-height:1.6; }
+.flash-actors { display:flex; align-items:center; justify-content:center; gap:32px; min-height:75px; }
+.heist-page .flash-actors .sl-pawn-wrap { width:65px; height:65px; }
+.heist-page .flash-actors .sl-pawn-avatar-empty { font-size:28px; }
+.flash-icon { font-size:48px; animation:flash-projectile .25s cubic-bezier(.2,.8,.4,1) both; }
+.flash-target { animation:flash-recoil .3s .1s both; }
+.flash-ice { border-color:#9ceaff; background:radial-gradient(ellipse at 60% 30%,#254d66,#101e2c); }
+.flash-ice>strong { color:#b6f3ff; }
+.flash-ice .flash-target .sl-pawn-avatar { box-shadow:0 0 0 8px #9ceaff55,0 0 35px #9ceaff99; border-color:#b6f3ff; filter:grayscale(.5) saturate(.5); }
+.flash-curse { border-color:#cba0ff; background:radial-gradient(ellipse at 60% 30%,#442c5a,#181827); }
+.flash-curse>strong { color:#dfc0ff; }
+@keyframes flash-life { 0%{opacity:0;scale:.8}10%,85%{opacity:1;scale:1}100%{opacity:0;scale:1.04} }
+@keyframes flash-projectile { from{translate:-55px 0;rotate:-30deg;scale:.4}to{translate:0 0;rotate:0deg;scale:1} }
+@keyframes flash-recoil { 30%{translate:15px 0;rotate:12deg}60%{translate:-4px 0;rotate:-4deg}100%{translate:0 0;rotate:0deg} }
+@media(min-width:1500px) { .office-board { height:470px; } }
+@media(max-width:1150px) {
+  .office-board { height:440px; margin-left:8px; margin-right:8px; }
+  .office-door { padding:7px 5px; }
+  .office-door span { font-size:11px; }
+  .room-crew { padding:8px 4px 0; gap:3px; }
+  .heist-page .map-player .sl-pawn-wrap { width:29px; height:29px; }
+  .map-player { max-width:48px; }
+  .map-player-name { max-width:48px; font-size:9px; }
+  .combat-item { padding:10px; }
+  .combat-item-head>strong { font-size:13px; }
+}
+@media(max-width:850px) {
+  .office-board { height:470px; }
+  .office-door span { font-size:12px; }
+  .map-player-name { font-size:10px; }
+  .combat-item-head>strong { font-size:14px; }
+}
+@media(max-width:480px) {
+  .operation-heading h1 { font-size:30px; }
+  .office-map-heading { padding:12px 10px 8px; gap:8px; }
+  .office-map-heading strong { font-size:12px; }
+  .office-map-heading>span { font-size:10px; }
+  .office-map-legend { font-size:9px; padding:0 10px 9px; gap:5px 12px; }
+  .office-board { height:480px; margin:0 6px 6px; }
+  .office-room { width:31%; left:calc(1% + var(--col)*33%); border-width:1px; }
+  .office-door span { font-size:10px; }
+  .office-door small { font-size:8px; }
+  .heist-page .map-player .sl-pawn-wrap { width:27px; height:27px; }
+  .map-player { min-width:27px; max-width:36px; }
+  .map-player-name { max-width:36px; font-size:8px; }
+  .room-crew { gap:3px; padding:7px 3px 0; }
+  .map-bag { font-size:8px; padding:1px 2px; }
+  .room-furniture { width:90%; height:25px; opacity:.35; }
+  .office-map-bottom { padding:10px; gap:12px; }
+  #board-commentary { font-size:11px; }
+  .office-bag { font-size:9px; }
+  .office-bag strong { font-size:25px; }
+  .combat-panel { padding:14px; }
+  .combat-panel>.section-line { align-items:start; }
+  .combat-panel>.section-line>span { max-width:110px; text-align:right; font-size:10px; }
+  .combat-shop { grid-template-columns:1fr; gap:9px; }
+  .combat-item { display:grid; grid-template-columns:1fr 135px; gap:4px 14px; padding:13px; }
+  .combat-item-head { grid-column:1; }
+  .combat-item-head>small { margin-left:0; }
+  .combat-item>p { grid-column:1; min-height:0; margin-top:0; font-size:11px; }
+  .combat-actions { grid-column:2; grid-row:1/3; margin-top:0; }
+}
+@media(prefers-reduced-motion:reduce) { .office-room,.office-impact { animation:none!important; transition:none!important; } }
+
+/* Kolejne pasy zwężają się ku sejfowi. Na telefonie mapa przewija się w bok. */
+.office-map-viewport { overflow-x:auto; overscroll-behavior-x:contain; padding:0 8px 8px; }
+.office-board { margin:0; }
+.office-room { width:12.5%; height:86px; transform:translate(-50%,-50%); left:auto; top:auto; }
+.office-door { padding:6px; height:39px; }
+.office-door span { font-size:11px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.office-door small { min-height:12px; font-size:9px; margin-top:2px; }
+.room-furniture { height:28px; bottom:3px; opacity:.3; }
+.room-crew { padding:5px 4px; gap:3px; flex-wrap:nowrap; align-items:center; }
+.map-player { min-width:24px; max-width:25px; }
+.heist-page .map-player .sl-pawn-wrap { width:25px; height:25px; }
+.heist-page .map-player .sl-pawn-avatar-empty { font-size:12px; }
+.map-player-name { display:none; }
+.map-bag { position:absolute; top:19px; right:-3px; font-size:8px; padding:1px 3px; margin:0; z-index:2; }
+.crew-overflow { border:1px solid #7792a5; border-radius:5px; padding:3px 2px; min-width:21px; font-size:10px; cursor:pointer; }
+.map-layer-label { position:absolute; top:10px; transform:translateX(-50%); color:#bed0dc; font-size:10px; letter-spacing:1px; text-align:center; }
+.map-layer-label small { display:block; color:#7e9aa9; letter-spacing:0; margin-top:3px; }
+.attack-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:9px 15px; padding:3px 16px 14px; }
+.attack-controls { display:flex; flex-wrap:wrap; gap:6px; }
+.attack-slot,.cancel-attack { display:flex; align-items:center; gap:6px; border:1px solid #4a6070; border-radius:7px; background:#1c2d3b; color:#e0edf5; padding:8px 10px; cursor:pointer; }
+.attack-slot>span { font-size:20px; }
+.attack-slot strong { font-size:12px; }
+.attack-slot small { color:#b3c6d1; font-size:11px; }
+.attack-slot.armed,.gadget.armed { border-color:#f2c06d; background:#483727; box-shadow:0 0 0 2px #f2c06d33; }
+.cancel-attack { color:#edbe89; font-size:12px; }
+#attack-hint { color:#b8cbd7; font-size:12px; flex:1 1 230px; line-height:1.5; }
+#board-size-label { flex-basis:100%; color:#86a3b5; font-size:11px; }
+.attack-armed .office-room:not(.attack-room):not(.my-room) { opacity:.55; }
+.attack-room { border-color:#f2c06d; border-style:solid; background:#3d3224; }
+.map-player.attack-target .sl-pawn-wrap { outline:2px solid #ffd88b; outline-offset:2px; border-radius:50%; box-shadow:0 0 13px #ffc56b66; }
+.map-player.attack-target { cursor:crosshair; }
+.map-player.out-of-range { opacity:.4!important; cursor:default; }
+.combat-panel>summary { cursor:pointer; font-size:14px; color:#d4e3ec; }
+#my-shield-status { color:#b5d8eb; font-size:12px; }
+.room-person { display:flex; align-items:center; gap:12px; padding:12px; border:1px solid #3d5263; background:#172733; border-radius:8px; color:#dfebf4; width:100%; margin-top:8px; cursor:pointer; }
+.heist-page .room-person .sl-pawn-wrap { width:36px; height:36px; }
+.room-person strong { flex:1; text-align:left; }
+.room-person>span:last-child { color:#f2c06d; font-size:12px; }
+.room-person.attack-target { border-color:#f2c06d; cursor:crosshair; }
+@media(max-width:480px) { .attack-toolbar { padding:3px 10px 12px; } .attack-slot { padding:7px; gap:4px; } .attack-slot>span { font-size:17px; } .attack-slot strong { font-size:11px; } }
+@media(prefers-reduced-motion:reduce) { .heist-action-flash,.flash-icon,.flash-target { animation:none!important; } }
+
+/* Każdy pas jest jednym pokojem z widoczną liczbą miejsc. */
+.room-crew { flex-direction:column; align-items:stretch; gap:4px; padding:5px; }
+.map-player { flex-direction:row; gap:5px; min-width:0; max-width:none; width:100%; height:34px; text-align:left; }
+.map-player-name { display:block; max-width:62px; font-size:10px; margin:0; }
+.heist-page .map-player .sl-pawn-wrap { flex-shrink:0; }
+.map-bag { top:23px; left:10px; right:auto; }
+.room-vacancy { height:34px; border:1px dashed #536c7f; color:#86a1b3; border-radius:5px; background:#20333e33; font-size:9px; }
+.room-vacancy:disabled { opacity:.65; }
+.office-room .crew-overflow { min-height:28px; margin:0; border-radius:5px; }
+.office-door small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
