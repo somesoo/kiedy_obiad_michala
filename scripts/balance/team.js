@@ -14,7 +14,7 @@ class Table {
   player(id){const p=this.ps.find(p=>p.id===id);if(!p)throw Error('player');return p;}
   occupants(to,id){return this.ps.filter(p=>p.visible&&p.id!==id&&p.pos===to);}
   bumpable(id,v){return !this.bumps.some(b=>b.day===this.day&&b.source===id&&b.target===v.id)&&this.bumps.filter(b=>b.day===this.day&&b.target===v.id).length<3;}
-  canEnter(id,to){const p=this.player(id),room=this.board.nodes[to];if(!room||!this.board.nodes[p.pos].links.includes(to))return false;const occ=this.occupants(to,id);return room.safe||occ.length<room.capacity||occ.some(v=>this.bumpable(id,v));}
+  canEnter(id,to){const p=this.player(id),room=this.board.nodes[to];if(!room||!this.board.nodes[p.pos].links.includes(to))return false;if(!E.roomOpenAt(to,(p.run?p.run.room:0)+1))return false;const occ=this.occupants(to,id);return room.safe||occ.length<room.capacity||occ.some(v=>this.bumpable(id,v));}
   pending(id){return this.effects.filter(e=>e.target===id&&e.status==='pending');}
   newDay(day){this.day=day;for(const p of this.ps){if(p.run)this.finish(p,p.run.bag);p.gadget=false;}this.plan=E.dailyPlan(day);}
   finish(p,amount){if(!p.run)throw Error('no run');p.coins+=amount;p.points+=amount;p.banked+=amount;this.stats.banked+=amount;if(p.run.bumps)this.stats.runs_with_bump++;p.run=null;this.reward();}

@@ -74,7 +74,7 @@ const SNAKES_SCRIPTS = [
 ];
 // Warstwa językowa (public/i18n.js + słowniki) ładuje się na obu stronach graczy.
 const I18N_SCRIPTS = ['i18n.js', 'i18n/en-common.js', 'i18n/en-snakes.js', 'i18n/en-wordle.js', 'i18n/en-heist.js'];
-const VERSIONED_ASSETS = ['style.css', 'snakes.css', 'heist.css', 'heist-board.css', 'heist-winter.css', 'heist-winter.js', 'heist-board.js', 'heist.js', 'heist-admin.js', ...I18N_SCRIPTS, ...SNAKES_SCRIPTS, 'app.js', 'content-admin.js'];
+const VERSIONED_ASSETS = ['style.css', 'snakes.css', 'heist.css', 'heist-board.css', 'heist-winter.css', 'heist-office.css', 'heist-office.js', 'heist-board.js', 'heist.js', 'heist-admin.js', ...I18N_SCRIPTS, ...SNAKES_SCRIPTS, 'app.js', 'content-admin.js'];
 const ASSET_VERSION = (() => {
   const hash = crypto.createHash('sha1');
   for (const name of VERSIONED_ASSETS) {
@@ -1915,7 +1915,7 @@ require('./lib/content')({
   app, db, checkAdmin, heistMode: HEIST_ENABLED,
   heistVars: lang => {
     const h = slPlayHours();
-    return { godziny: `${h.start}:00–${h.end}:00`, dni: h.weekends ? (lang === 'en' ? 'every day' : 'codziennie') : (lang === 'en' ? 'Mon–Fri' : 'pon–pt'), ruchy: HEIST_ENGINE.DAILY_RUNS, max_ruchy: HEIST_ENGINE.MAX_RUNS, cena_skoku: HEIST_ENGINE.EXTRA_RUN_PRICE };
+    return { godziny: `${h.start}:00–${h.end}:00`, dni: h.weekends ? (lang === 'en' ? 'every day' : 'codziennie') : (lang === 'en' ? 'Mon–Fri' : 'pon–pt'), ruchy: HEIST_ENGINE.DAILY_RUNS, max_ruchy: HEIST_ENGINE.MAX_RUNS, cena_skoku: HEIST_ENGINE.EXTRA_RUN_PRICE, pkt_niespodzianki: HEIST_ENGINE.EGG_POINTS };
   },
   snakesVars: lang => {
     const en = lang === 'en';

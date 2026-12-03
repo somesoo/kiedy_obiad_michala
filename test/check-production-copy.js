@@ -157,7 +157,8 @@ async function main() {
     assert.equal(invalid.status, 403);
     assert.equal((await api('/api/heist/state', undefined, qa)).data.me.coins, beforeCast.me.coins);
     const adjacent = new DatabaseSync(path.join(workDir, 'snakes.db'));
-    try { adjacent.prepare('UPDATE heist_profiles SET position=4, revision=revision+1 WHERE player_id=?').run(beforeCast.me.player_id); }
+    // Sekretariat (3) to jedyny pokój z przejściem do Biura prezesa (5).
+    try { adjacent.prepare('UPDATE heist_profiles SET position=3, revision=revision+1 WHERE player_id=?').run(beforeCast.me.player_id); }
     finally { adjacent.close(); }
     const cast = await move(qa, 'attack', { item: 'freeze', target_id: rival.player_id });
     assert.equal(cast.state.me.coins, beforeCast.me.coins - 30);
@@ -172,10 +173,14 @@ async function main() {
     const staging = new DatabaseSync(path.join(workDir, 'snakes.db'));
     try {
       const qaId = (await api('/api/heist/state', undefined, qa)).data.me.player_id;
-      staging.prepare('UPDATE heist_profiles SET position=4, previous_position=3, revision=revision+1 WHERE player_id=?').run(qaId);
+      staging.prepare('UPDATE heist_profiles SET position=3, previous_position=4, revision=revision+1 WHERE player_id=?').run(qaId);
       staging.prepare('UPDATE heist_profiles SET position=5, previous_position=4, revision=revision+1 WHERE player_id=?').run(rival.player_id);
     } finally { staging.close(); }
     await move(qa, 'start');
+    // Do prezesa wchodzi się dopiero jako trzecie wejście skoku.
+    const third = new DatabaseSync(path.join(workDir, 'snakes.db'));
+    try { third.prepare("UPDATE heist_runs SET room=2 WHERE player_id=? AND status='active'").run((await api('/api/heist/state', undefined, qa)).data.me.player_id); }
+    finally { third.close(); }
     const collision = await move(qa, 'explore', { style: 'careful', to_node: 5, bump_target: rival.player_id });
     if (collision.result.kind !== 'caught') {
       assert.equal(collision.result.bump.kind, 'bump');

@@ -125,4 +125,11 @@ I18N.add({
   'Twoja szafa': 'Your closet',
   'Worek z łupem': 'Loot sack', 'Latarka': 'Flashlight', 'Czapka Mikołaja': 'Santa hat', 'Gogle noktowizyjne': 'Night-vision goggles',
   'Kominiarka': 'Balaclava', 'Siatka laserów': 'Laser grid', 'Peleryna włamywacza': 'Burglar’s cape', 'Lodowe skrzydła': 'Ice wings',
+
+  // Mapa v5 (rysunek biura), Biuro prezesa od 3. wejścia i niespodzianki.
+  'Trasa do pokoju, do którego możesz wejść': 'Route to a room you can enter',
+  'Biuro prezesa: dopiero 3., 4. albo 5. wejście': 'CEO’s office: only as entry 3, 4 or 5',
+  'Do Biura prezesa wchodzi się dopiero jako {n}., 4. albo 5. wejście skoku.': 'You can only enter the CEO’s office as entry {n}, 4 or 5 of a heist.',
+  'Nie ma takiej niespodzianki.': 'There is no such surprise.',
+  'Ten tydzień jest już zamknięty. Szukaj od poniedziałku.': 'This week is already closed. Keep looking from Monday.',
 });

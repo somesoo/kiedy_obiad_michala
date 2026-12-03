@@ -30,7 +30,7 @@ function verify({trials=200,seed=49312}={}){
       }
     }finally{cleanup();}
   }
-  if(E.buildOffice(9).version>=4)return {model:'tactical-v4',real_sqlite_traces:trials,real_sqlite_actions:actions};
+  if(E.buildOffice(9).version>=4)return {model:`tactical-v${E.buildOffice(9).version}`,real_sqlite_traces:trials,real_sqlite_actions:actions};
   // Dokładny solver i niezależne losowania muszą dawać zgodne średnie.
   const plan=E.dailyPlan('2026-11-23'),solution=solve(plan),random=rng(seed);let sum=0,sq=0;const runs=200000;
   for(let i=0;i<runs;i++){const r=play(plan,'optimal_none',random,solution);sum+=r.bag;sq+=r.bag*r.bag;}

@@ -197,17 +197,17 @@ test('a shared-vault reward is granted once, including to someone who joins afte
 test('one gadget and one prank per target per day; public activity never contains the target', t => {
   const f = fixture(t);
   f.act(1, 'start'); f.act(2, 'start'); f.act(3, 'start');
-  f.db.exec('UPDATE snakes.heist_profiles SET position = 1 WHERE player_id = 2');
+  f.db.exec('UPDATE snakes.heist_profiles SET position = 2 WHERE player_id = 2');
   f.act(1, 'gadget', { gadget: 'prank', target_id: 2 });
   const target = f.heist.state(2);
   assert.equal(target.run.prank, true);
-  const normal = E.options(E.roomPlan(target.server_date,3,0));
+  const normal = E.options(E.roomPlan(target.server_date,1,0));
   assert.equal(target.run.options[1].risk, normal[1].risk + 8);
   assert.throws(() => f.act(1, 'gadget', { gadget: 'scanner' }), /wykorzystany/);
   assert.throws(() => f.act(3, 'gadget', { gadget: 'prank', target_id: 2 }), /już dziś/);
-  f.act(2, 'explore', { style: 'careful', to_node: 3 });
+  f.act(2, 'explore', { style: 'careful', to_node: 1 });
   assert.equal(f.heist.state(2).run.prank, false);
-  f.db.exec('UPDATE snakes.heist_profiles SET position = 1 WHERE player_id = 2');
+  f.db.exec('UPDATE snakes.heist_profiles SET position = 2 WHERE player_id = 2');
   assert.throws(() => f.act(3, 'gadget', { gadget: 'prank', target_id: 2 }), /już dziś/);
   const event = f.heist.state(1).activity.find(a => a.kind === 'prank');
   assert.deepEqual(Object.keys(event).sort(), ['amount', 'created_at', 'day', 'id', 'kind', 'nickname', 'player_id'].sort());
@@ -250,7 +250,7 @@ test('8–20 weekdays gates heists and attacks and banks unfinished loot at clos
   f.clock('2026-11-23T08:00:00+01:00');
   assert.equal(f.heist.state(1).open, true);
   f.act(1, 'start');
-  f.act(1, 'explore', {style:'careful',to_node:1});
+  f.act(1, 'explore', {style:'careful',to_node:2});
   const loot = f.heist.state(1).run.loot;
   f.clock('2026-11-23T19:59:59+01:00');
   assert.ok(f.heist.state(1).run);
@@ -307,11 +307,11 @@ test('shared-vault and weekly Discord events are emitted once after settlement',
 
 test('a collision sends the opponent to Lobby, transfers carried loot and awards points exactly once', t => {
   const f = fixture(t);
-  f.act(1, 'start'); f.act(1, 'explore', { style: 'careful', to_node: 1 });
+  f.act(1, 'start'); f.act(1, 'explore', { style: 'careful', to_node: 2 });
   const victim = f.heist.state(1), initialLoot = victim.run.loot;
   f.act(2, 'start');
   const attacker = f.heist.state(2);
-  const request = { action: 'explore', style: 'careful', to_node: 1, bump_target: 1,
+  const request = { action: 'explore', style: 'careful', to_node: 2, bump_target: 1,
     revision: attacker.me.revision, run_id: attacker.run.id, request_id: 'collision_request_123' };
   const result = f.heist.action(2, request);
   assert.equal(result.bump.kind, 'bump');
@@ -334,7 +334,7 @@ test('freezing is hidden until activation and consumes a real room entry without
   f.act(1, 'start'); f.act(2, 'start');
   f.db.exec('UPDATE snakes.heist_profiles SET coins = 100 WHERE player_id = 1');
   f.act(1, 'buy', { item: 'freeze' });
-  f.db.exec('UPDATE snakes.heist_profiles SET position = 1, previous_position = 0 WHERE player_id = 2');
+  f.db.exec('UPDATE snakes.heist_profiles SET position = 2, previous_position = 0 WHERE player_id = 2');
   const revision = f.heist.state(2).me.revision;
   const cast = f.act(1, 'use', { item: 'freeze', target_id: 2 });
   assert.equal(cast.kind, 'attack_cast');
@@ -342,16 +342,16 @@ test('freezing is hidden until activation and consumes a real room entry without
   assert.equal(before.me.revision, revision);
   assert.equal(before.board.events.find(e => e.kind === 'cast_freeze').target, null);
   assert.equal(before.board.events.find(e => e.kind === 'cast_freeze').detail, null);
-  const frozen = f.act(2, 'explore', { style: 'careful', to_node: 3 });
+  const frozen = f.act(2, 'explore', { style: 'careful', to_node: 1 });
   assert.equal(frozen.kind, 'frozen');
   assert.equal(f.heist.state(2).run.room, 1);
   assert.equal(f.heist.state(2).run.loot, 0);
-  assert.equal(f.heist.state(2).me.position, 1);
+  assert.equal(f.heist.state(2).me.position, 2);
   assert.equal(f.heist.state(2).run.steps[0].kind, 'frozen');
   assert.equal(f.heist.state(2).board.events.find(e => e.kind === 'freeze_fired').target, 2);
-  f.act(2, 'explore', { style: 'careful', to_node: 3 });
+  f.act(2, 'explore', { style: 'careful', to_node: 1 });
   assert.equal(f.heist.state(2).run.room, 2);
-  f.db.exec('UPDATE snakes.heist_profiles SET position = 1 WHERE player_id = 2');
+  f.db.exec('UPDATE snakes.heist_profiles SET position = 2 WHERE player_id = 2');
   f.act(1, 'buy', { item: 'freeze' });
   assert.throws(() => f.act(1, 'use', { item: 'freeze', target_id: 2 }), /limit/);
 });
@@ -360,7 +360,7 @@ test('a private shield blocks one spell without a pending effect and also blocks
   const f = fixture(t);
   f.db.exec('UPDATE snakes.heist_profiles SET coins = 200');
   f.act(1, 'start'); f.act(2, 'start');
-  f.act(2, 'explore', { style: 'careful', to_node: 1 });
+  f.act(2, 'explore', { style: 'careful', to_node: 2 });
   f.act(2, 'buy', { item: 'shield' }); f.act(2, 'use', { item: 'shield' });
   assert.equal(f.heist.state(2).shop.shield, true);
   assert.equal(f.heist.state(1).board.players.find(p => p.player_id === 2).has_shield, undefined);
@@ -370,7 +370,7 @@ test('a private shield blocks one spell without a pending effect and also blocks
   assert.equal(f.db.prepare("SELECT COUNT(*) n FROM snakes.heist_effects WHERE status = 'pending'").get().n, 0);
   f.act(2, 'buy', { item: 'shield' }); f.act(2, 'use', { item: 'shield' });
   const loot = f.heist.state(2).run.loot;
-  const result = f.act(1, 'explore', { style: 'careful', to_node: 1, bump_target: 2 });
+  const result = f.act(1, 'explore', { style: 'careful', to_node: 2, bump_target: 2 });
   assert.equal(result.bump.blocked, true);
   assert.equal(f.heist.state(2).run.loot, loot);
   assert.equal(f.heist.state(1).me.points, 0);
@@ -381,13 +381,13 @@ for (const [index, variant] of ['alarm', 'half_loot', 'backtrack', 'pickpocket']
   test(`curse ${variant} has its actual effect and does not reveal its variant before firing`, t => {
     const f = fixture(t);
     f.db.exec('UPDATE snakes.heist_profiles SET coins = 100');
-    f.act(1, 'start'); f.act(2, 'start'); f.act(2, 'explore', { style: 'careful', to_node: 1 });
+    f.act(1, 'start'); f.act(2, 'start'); f.act(2, 'explore', { style: 'careful', to_node: 2 });
     f.act(1, 'buy', { item: 'curse' });
     f.random(index); f.act(1, 'use', { item: 'curse', target_id: 2 }); f.random(99);
     const before = f.heist.state(2);
     const hidden = before.board.events.find(e => e.kind === 'cast_curse');
     assert.equal(hidden.target, null); assert.equal(hidden.detail, null);
-    const result = f.act(2, 'explore', { style: 'careful', to_node: 3 });
+    const result = f.act(2, 'explore', { style: 'careful', to_node: 1 });
     assert.equal(result.curse, variant);
     assert.equal(f.heist.state(2).board.events.find(e => e.kind === 'curse_fired').detail, variant);
     if (variant === 'half_loot') assert.equal(result.amount, Math.floor(Math.min(99, before.run.options[0].max) / 2));
@@ -416,7 +416,7 @@ test('old inventory migrates once; invalid destinations do not consume entry or 
 
 test('Discord announces a cast without its target and never repeats it', t => {
   const f = fixture(t);
-  f.act(1, 'start'); f.act(2, 'start'); f.act(2, 'explore', { style: 'careful', to_node: 1 }); f.db.exec('UPDATE snakes.heist_profiles SET coins = 100 WHERE player_id = 1'); f.act(1, 'buy', { item: 'freeze' });
+  f.act(1, 'start'); f.act(2, 'start'); f.act(2, 'explore', { style: 'careful', to_node: 2 }); f.db.exec('UPDATE snakes.heist_profiles SET coins = 100 WHERE player_id = 1'); f.act(1, 'buy', { item: 'freeze' });
   f.act(1, 'use', { item: 'freeze', target_id: 2 });
   f.heist.notify(); f.heist.notify();
   const events = f.emitted.filter(e => e.type === 'heist_spell');
@@ -433,10 +433,13 @@ test('map has exactly n+5 connected places and narrows toward the vault', () => 
     assert.equal(b.nodes.reduce((sum, node) => sum + node.capacity, 0), n + 5);
     assert.equal(b.layer_sizes.at(-1), 1);
     b.layer_sizes.forEach((width, i) => { if (i) assert.ok(width <= b.layer_sizes[i - 1]); });
+    // Połączenia są obustronne poza Biurem prezesa: z niego wychodzi się wszędzie,
+    // a wchodzi tylko z Sekretariatu.
     for (const node of b.nodes) for (const next of node.links) {
-      assert.ok(b.nodes[next].links.includes(node.id));
-      assert.equal(Math.abs(node.col-b.nodes[next].col)+Math.abs(node.row-b.nodes[next].row),1);
+      if (node.id !== E.CEO_ROOM) assert.ok(b.nodes[next].links.includes(node.id));
     }
+    assert.deepEqual(b.nodes.filter(n => n.links.includes(E.CEO_ROOM)).map(n => n.id), [3]);
+    assert.deepEqual(b.nodes[E.CEO_ROOM].links, [0, 1, 2, 3, 4]);
     while (queue.length) for (const next of b.nodes[queue.shift()].links) if (!seen.has(next)) { seen.add(next); queue.push(next); }
     assert.equal(seen.size, b.nodes.length);
   }
@@ -476,15 +479,15 @@ test('armed attacks require a connected neighboring room and invalid casts spend
     assert.equal(f.heist.state(2).shop.shield, true);
   }
   assert.equal(f.db.prepare('SELECT COUNT(*) n FROM snakes.heist_effects').get().n, 0);
-  f.db.prepare('UPDATE snakes.heist_profiles SET position = ? WHERE player_id = 2').run(before.board.layers[1][0]);
+  f.db.prepare('UPDATE snakes.heist_profiles SET position = 2 WHERE player_id = 2').run();
   const request = { action: 'attack', item: 'freeze', target_id: 2, revision: before.me.revision, request_id: 'atomic_cast_12345' };
   const result = f.heist.action(1, request);
   assert.equal(result.kind, 'shield_block'); assert.equal(result.cost, 30);
   assert.deepEqual(f.heist.action(1, request), result);
   assert.equal(f.heist.state(1).me.coins, 170);
   assert.equal(f.heist.state(2).shop.shield, false);
-  // Two rooms on the same tier have no doorway between them.
-  f.db.prepare('UPDATE snakes.heist_profiles SET position = ? WHERE player_id = 1').run(before.board.layers[1][0]);
+  // Sekretariat nie ma przejścia do Sali konferencyjnej.
+  f.db.prepare('UPDATE snakes.heist_profiles SET position = 3 WHERE player_id = 1').run();
   assert.throws(() => f.act(1, 'attack', { item: 'curse', target_id: 2 }), /poza zasięgiem/);
 });
 
@@ -493,14 +496,14 @@ test('tier two with capacity three: two occupants leave room; only a full room c
   const f = fixture(t, { recentMoves: Array.from({length:9}, (_,i)=>[i+1,'2026-11-23']) });
   for (const id of [1,2,3,4]) f.act(id, 'start');
   f.db.exec('UPDATE snakes.heist_profiles SET position=2 WHERE player_id IN (2,3)');
-  f.db.exec('UPDATE snakes.heist_profiles SET position=3 WHERE player_id=1');
+  f.db.exec('UPDATE snakes.heist_profiles SET position=4 WHERE player_id=1');
   assert.equal(f.heist.state(1).board.nodes[2].capacity, 3);
   assert.equal(f.heist.state(1).board.nodes[2].full, false);
   const entry = f.act(1, 'explore', {style:'careful',to_node:2,bump_target:2});
   assert.equal(entry.bump, null);
   assert.equal(f.heist.state(2).me.position, 2);
   assert.equal(f.heist.state(3).me.position, 2);
-  f.db.exec('UPDATE snakes.heist_profiles SET position=3 WHERE player_id=1');
+  f.db.exec('UPDATE snakes.heist_profiles SET position=4 WHERE player_id=1');
   f.db.exec('UPDATE snakes.heist_profiles SET position=2 WHERE player_id=4');
   assert.equal(f.heist.state(1).board.nodes[2].full, true);
   const collision = f.act(1, 'explore', {style:'careful',to_node:2,bump_target:2});
@@ -512,18 +515,20 @@ test('tier two with capacity three: two occupants leave room; only a full room c
     assert.equal(f.heist.state(id).board.players.find(p=>p.player_id===2).position, 0);
   }
   assert.equal(f.heist.state(2).run.room, 0, 'being bumped does not spend an entry or end the victim’s heist');
-  f.act(2, 'explore', {style:'careful',to_node:1});
-  assert.equal(f.heist.state(2).me.position, 1, 'the victim can continue from Lobby with their remaining entries');
+  f.act(2, 'explore', {style:'careful',to_node:4});
+  assert.equal(f.heist.state(2).me.position, 4, 'the victim can continue from Lobby with their remaining entries');
   assert.equal(f.heist.state(1).board.players.filter(p=>p.position===2).length, 3);
 });
 
 test('bumping a banked opponent sends them to Lobby without reopening their heist or losing banked points', t => {
   const f = fixture(t);
   f.act(2, 'start');
-  f.act(2, 'explore', {style:'careful',to_node:1});
+  f.act(2, 'explore', {style:'careful',to_node:2});
   f.act(2, 'bank');
   f.act(1, 'start');
-  f.db.exec('UPDATE snakes.heist_profiles SET position=4 WHERE player_id=1');
+  // Do prezesa: z Sekretariatu i dopiero jako trzecie wejście.
+  f.db.exec('UPDATE snakes.heist_profiles SET position=3 WHERE player_id=1');
+  f.db.exec("UPDATE snakes.heist_runs SET room=2 WHERE player_id=1 AND status='active'");
   f.db.exec('UPDATE snakes.heist_profiles SET position=5 WHERE player_id=2');
   const before = f.heist.state(2);
   const result = f.act(1, 'explore', {style:'careful',to_node:5,bump_target:2});
@@ -540,15 +545,15 @@ test('bumping a banked opponent sends them to Lobby without reopening their heis
 test('a shield never overfills a room, and protected occupants cannot be bumped past daily limits', t => {
   const f = fixture(t);
   f.act(1,'start'); f.act(2,'start');
-  f.db.exec('UPDATE snakes.heist_profiles SET position=1 WHERE player_id=2');
+  f.db.exec('UPDATE snakes.heist_profiles SET position=2 WHERE player_id=2');
   f.db.exec('INSERT INTO snakes.heist_shields VALUES (2)');
-  const result=f.act(1,'explore',{style:'careful',to_node:1});
+  const result=f.act(1,'explore',{style:'careful',to_node:2});
   assert.equal(result.bump.blocked,true);
   assert.equal(f.heist.state(1).me.position,0);
-  assert.equal(f.heist.state(2).me.position,1);
+  assert.equal(f.heist.state(2).me.position,2);
   const before=f.heist.state(1);
-  assert.equal(before.board.nodes[1].can_enter,false);
-  assert.throws(()=>f.act(1,'explore',{style:'careful',to_node:1}),/Pokój jest pełny/);
+  assert.equal(before.board.nodes[2].can_enter,false);
+  assert.throws(()=>f.act(1,'explore',{style:'careful',to_node:2}),/Pokój jest pełny/);
   assert.equal(f.heist.state(1).run.room,before.run.room);
 });
 
@@ -575,62 +580,96 @@ test('lobby shows all players active in the last three calendar days, without du
 
 test('tactical rooms offer branching routes and destination-specific rewards and risks', t => {
   const f=fixture(t);f.act(1,'start');const state=f.heist.state(1);
-  assert.deepEqual(state.board.nodes[0].links,[1,2]);
+  assert.deepEqual(state.board.nodes[0].links,[2,4]);
   const kitchen=state.board.nodes[1].entry_options[0],meeting=state.board.nodes[2].entry_options[0];
   assert.ok(meeting.min>kitchen.min);assert.ok(meeting.risk>kitchen.risk);
   const first=f.act(1,'explore',{style:'careful',to_node:2});
   assert.ok(first.amount>=meeting.min&&first.amount<=meeting.max);
   assert.equal(f.heist.state(1).me.position,2);
-  assert.throws(()=>f.act(1,'explore',{style:'careful',to_node:1}),/połączony/);
-  const before=f.heist.state(1);assert.deepEqual(before.board.nodes[2].links,[0,3,4]);
+  assert.throws(()=>f.act(1,'explore',{style:'careful',to_node:3}),/połączony/);
+  const before=f.heist.state(1);assert.deepEqual(before.board.nodes[2].links,[0,1,4]);
   const retreat=f.act(1,'explore',{style:'careful',to_node:0});
   assert.equal(retreat.kind,'bank');assert.equal(retreat.amount,first.amount);
   assert.equal(f.heist.state(1).run,null);assert.equal(f.heist.state(1).me.position,0);
 });
 
-test('tactical upgrade preserves room IDs, coins, pending effects and crowns', t => {
- const f=fixture(t);const g=f.heist.state(1);const old={...g.board,version:3};
+for (const version of [3, 4]) test(`tactical upgrade from v${version} preserves room IDs, coins, pending effects and crowns`, t => {
+ const f=fixture(t);const g=f.heist.state(1);const old={...g.board,version,nodes:g.board.nodes.map(n=>({...n,links:[]}))};
  f.db.prepare('UPDATE snakes.heist_maps SET layout=?').run(JSON.stringify(old));
  f.db.exec('UPDATE snakes.heist_profiles SET position=4,coins=123 WHERE player_id=1');
- const next=f.heist.state(1);assert.equal(next.board.version,4);assert.equal(next.me.position,4);assert.equal(next.me.coins,123);
- assert.equal(next.crowning.key,g.crowning.key);assert.deepEqual(next.board.nodes[4].links,[2,5]);
+ const next=f.heist.state(1);assert.equal(next.board.version,5);assert.equal(next.me.position,4);assert.equal(next.me.coins,123);
+ assert.equal(next.crowning.key,g.crowning.key);assert.deepEqual(next.board.nodes[4].links,[0,1,2,3]);
+ assert.equal(next.board.nodes[3].name,'Sekretariat');
+});
+
+test('the CEO office opens only as the 3rd–5th entry, from the front desk, and leads anywhere in one step', t => {
+  const f = fixture(t);
+  f.act(1, 'start');
+  assert.equal(f.heist.state(1).board.nodes[5].locked, true);
+  f.db.exec('UPDATE snakes.heist_profiles SET position=3 WHERE player_id=1');
+  assert.throws(() => f.act(1, 'explore', { style: 'careful', to_node: 5 }), /dopiero jako 3/);
+  assert.equal(f.heist.state(1).run.room, 0, 'a refused entry does not spend anything');
+  f.db.exec("UPDATE snakes.heist_runs SET room=2 WHERE player_id=1 AND status='active'");
+  const g = f.heist.state(1);
+  assert.equal(g.board.nodes[5].locked, false);
+  assert.equal(f.act(1, 'explore', { style: 'careful', to_node: 5 }).kind, 'loot');
+  assert.equal(f.heist.state(1).me.position, 5);
+  assert.equal(f.act(1, 'explore', { style: 'careful', to_node: 1 }).kind, 'loot', 'from the CEO office to the basement kitchen in one step');
+});
+
+test('hidden office surprises give points once per week each, never coins, without revealing which one', t => {
+  const f = fixture(t);
+  const first = f.act(1, 'egg', { egg: 'rat' });
+  assert.deepEqual([first.points, first.found], [E.EGG_POINTS, 1]);
+  assert.equal(f.act(1, 'egg', { egg: 'rat' }).points, 0);
+  assert.throws(() => f.act(1, 'egg', { egg: 'unicorn' }), /Nie ma takiej/);
+  f.act(1, 'egg', { egg: 'snail' });
+  const g = f.heist.state(1);
+  assert.deepEqual(g.me.eggs.sort(), ['rat', 'snail']);
+  assert.equal(g.me.coins, 0);
+  assert.equal(f.db.prepare("SELECT SUM(points) n FROM snakes.heist_points WHERE kind = 'egg'").get().n, 2 * E.EGG_POINTS);
+  const event = g.board.events.find(e => e.kind === 'egg');
+  assert.equal(event.detail, null); assert.equal(event.to_node, null);
+  f.clock('2026-11-30T10:00:00+01:00');
+  assert.deepEqual(f.heist.state(1).me.eggs, [], 'a new ranking week starts a new hunt');
+  assert.equal(f.act(1, 'egg', { egg: 'rat' }).points, E.EGG_POINTS);
 });
 
 test('a daily gift stays hidden until it drops, then goes to the first successful entry only, as points without coins', t => {
   const f = fixture(t);
   let caught = false;
-  // 10:00 (minuta 600), pokój 1 (Kuchnia); rzut ryzyka sterowany flagą.
-  f.random((min, max) => min === 540 ? 600 : min === 1 && max === 6 ? 1 : min === 0 && max === 100 ? (caught ? 0 : 99) : Math.min(max - 1, Math.max(min, 99)));
+  // 10:00 (minuta 600), pokój 2 (Sala konferencyjna); rzut ryzyka sterowany flagą.
+  f.random((min, max) => min === 540 ? 600 : min === 1 && max === 6 ? 2 : min === 0 && max === 100 ? (caught ? 0 : 99) : Math.min(max - 1, Math.max(min, 99)));
   f.clock('2026-11-24T09:30:00+01:00');
   const early = f.heist.state(1).gift;
   assert.equal(early.status, 'pending');
   assert.equal(early.room, undefined);
   assert.equal(early.dropped_at, undefined);
   f.act(1, 'start');
-  assert.equal(f.act(1, 'explore', { style: 'careful', to_node: 2 }).gift, 0);
+  assert.equal(f.act(1, 'explore', { style: 'careful', to_node: 4 }).gift, 0);
 
   f.clock('2026-11-24T10:01:00+01:00');
   const dropped = f.heist.state(2).gift;
-  assert.deepEqual([dropped.status, dropped.room, dropped.points], ['dropped', 1, 25]);
+  assert.deepEqual([dropped.status, dropped.room, dropped.points], ['dropped', 2, 35]);
 
   caught = true;
   f.act(2, 'start');
-  assert.equal(f.act(2, 'explore', { style: 'careful', to_node: 1 }).kind, 'caught');
+  assert.equal(f.act(2, 'explore', { style: 'careful', to_node: 2 }).kind, 'caught');
   assert.equal(f.heist.state(2).gift.status, 'dropped');
 
   caught = false;
   f.act(3, 'start');
   const g = f.heist.state(3);
-  const request = { action: 'explore', style: 'careful', to_node: 1, revision: g.me.revision, run_id: g.run.id, request_id: 'gift_claim_request_1' };
+  const request = { action: 'explore', style: 'careful', to_node: 2, revision: g.me.revision, run_id: g.run.id, request_id: 'gift_claim_request_1' };
   const win = f.heist.action(3, request);
-  assert.equal(win.gift, 25);
+  assert.equal(win.gift, 35);
   assert.deepEqual(f.heist.action(3, request), win);
   const after = f.heist.state(3);
-  assert.equal(after.me.points, 25);
+  assert.equal(after.me.points, 35);
   assert.equal(after.me.coins, 0);
   assert.equal(after.gift.status, 'claimed');
   assert.equal(after.gift.claimed_by_name, 'Celina');
-  assert.ok(after.activity.some(a => a.kind === 'gift' && a.player_id === 3 && a.amount === 25));
+  assert.ok(after.activity.some(a => a.kind === 'gift' && a.player_id === 3 && a.amount === 35));
   assert.equal(f.db.prepare("SELECT COUNT(*) n FROM snakes.heist_points WHERE kind = 'gift'").get().n, 1);
 });
 

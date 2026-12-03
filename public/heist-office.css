@@ -1,0 +1,112 @@
+/* Mapa Skoku jako rysunek biura (public/heist-office.js) i karta wybranego pokoju.
+   Selektory z .office-3d przebijają dawną siatkę kart z heist-winter.css. */
+.winter-heist .office-board.office-3d { display:block; max-width:none; height:auto!important; padding:0 0 10px; margin:0; gap:0; }
+.o-map { position:relative; }
+.o-stage { position:relative; aspect-ratio:var(--o-aspect,17/10); max-height:72svh; width:100%; overflow:hidden; border-radius:12px; background:radial-gradient(ellipse 70% 60% at 55% 40%,#17404c 0%,#0d1f26 70%); touch-action:pan-y; cursor:grab; user-select:none; -webkit-user-select:none; }
+.o-stage.is-zoomed { touch-action:none; }
+.o-stage.dragging { cursor:grabbing; }
+.o-svg { display:block; width:100%; height:100%; }
+.o-svg text { font-family:inherit; }
+.o-svg .off { filter:grayscale(.85) brightness(.72); opacity:.8; }
+.o-svg .off.back { filter:grayscale(1) brightness(.45); }
+.o-svg[data-lod="0"] .d1,.o-svg[data-lod="0"] .d2,.o-svg[data-lod="1"] .d2 { display:none; }
+.o-svg .fix { transform-box:view-box; }
+.o-svg[data-lod="0"] .off-name { opacity:.55; }
+.o-flake { animation:o-fall 16s linear infinite; }
+@keyframes o-fall { from { transform:translateY(-40px); } to { transform:translateY(900px); } }
+/* Niespodzianki: widać je tylko z bliska (od przybliżenia, nie od mocy komputera). */
+.o-svg .egg { display:none; cursor:pointer; }
+.o-svg[data-zl="2"] .egg { display:inline; }
+.o-svg .egg.found { cursor:default; }
+.o-svg .egg:not(.found):hover { filter:drop-shadow(0 0 6px #fff6c2); }
+.o-hit { fill:transparent; cursor:pointer; stroke:transparent; stroke-width:3; vector-effect:non-scaling-stroke; transition:fill .15s; }
+.o-hit:hover { fill:#ffffff; fill-opacity:.07; }
+.o-hit.can { fill:#b4f08a; fill-opacity:.09; }
+.o-hit.can:hover { fill-opacity:.16; }
+.o-hit.locked { fill:#ff8a7a; fill-opacity:.07; }
+.o-hit.attack { fill:#8ce4ff; fill-opacity:.12; }
+.o-hit.mine { stroke:#b4f08a99; }
+.o-hit.selected { stroke:#f2c06d; fill:#f2c06d; fill-opacity:.1; }
+.o-hit.room-effect-freeze_fired { fill:#8ce4ff; fill-opacity:.35; }
+.o-hit.room-effect-curse_fired { fill:#c287ff; fill-opacity:.35; }
+.o-hit.room-effect-bump { fill:#ff8a7a; fill-opacity:.3; }
+.o-hit.room-effect-shield_block { fill:#f2c06d; fill-opacity:.35; }
+.o-svg .o-routes .is-selected { stroke-width:4.5; }
+.o-svg .o-gift { animation:gift-bounce 1.4s ease-in-out infinite; transform-box:fill-box; }
+.o-svg .o-labels,.o-svg .o-tags,.o-svg .o-slots,.o-svg .o-routes,.o-svg .o-flakes { pointer-events:none; }
+
+/* Pasek przybliżania, licznik niespodzianek i zachęta. */
+.o-bar { position:absolute; z-index:6; top:10px; right:10px; display:flex; gap:6px; align-items:center; flex-wrap:wrap; justify-content:flex-end; max-width:calc(100% - 20px); }
+.o-bar .o-btn,.o-bar select { font:inherit; font-size:15px; background:#0f252de6; color:#e9f0f2; border:1px solid #2b4954; border-radius:9px; height:34px; min-width:34px; padding:0 9px; cursor:pointer; }
+.o-bar select { font-size:12px; }
+.o-bar .o-btn:hover { background:#1c3a44; }
+.o-chip { font-size:12px; color:#9fb4bc; background:#0f252de6; border:1px solid #2b4954; border-radius:9px; padding:7px 9px; line-height:1.2; }
+.o-chip b { color:var(--accent,#b4f08a); font-weight:650; }
+.o-eggchip { color:#e9f0f2; }
+.o-eggchip b { color:#ffd53d; }
+@keyframes o-nudge { 0%,100% { box-shadow:0 0 0 0 #b4f08a88; } 50% { box-shadow:0 0 0 7px #b4f08a00; } }
+.o-bar .o-btn.nudge { animation:o-nudge 1.6s ease-out infinite; border-color:var(--accent,#b4f08a); }
+.o-callout { position:absolute; z-index:7; top:54px; right:10px; max-width:290px; background:#fff6c2; color:#10232a; border-radius:12px; padding:10px 13px; font-size:13px; line-height:1.45; box-shadow:0 6px 20px #0006; }
+.o-callout::before { content:""; position:absolute; top:-7px; right:92px; border:7px solid transparent; border-top:0; border-bottom-color:#fff6c2; }
+.o-callout button { font:inherit; font-size:12px; margin-top:6px; background:#10232a; color:#fff6c2; border:0; border-radius:7px; padding:4px 10px; cursor:pointer; }
+.o-hint { position:absolute; z-index:5; left:12px; bottom:8px; margin:0; font-size:11px; color:#9fb4bc; pointer-events:none; max-width:60%; }
+.o-hint.is-hidden { display:none; }
+
+/* Pionki: HTML nad rysunkiem, pozycja liczona z rzutu (left/top = punkt na podłodze). */
+.o-pawns { position:absolute; inset:0; z-index:4; pointer-events:none; }
+.winter-heist .o-pawns .map-player.o-pawn { position:absolute; width:var(--o-pawn); height:auto; min-width:0; max-width:none; padding:0; transform:translate(-50%,-88%); pointer-events:auto; display:flex; flex-direction:column; align-items:center; z-index:1; }
+.winter-heist .o-pawns .map-player.o-pawn.is-me { z-index:2; }
+.winter-heist .o-pawns .map-player .sl-pawn-wrap { width:var(--o-pawn); height:var(--o-pawn); filter:drop-shadow(0 3px 2px #0008); }
+.winter-heist .o-pawns .map-player-name { max-width:calc(var(--o-pawn) * 1.9); font-size:9px; margin-top:1px; }
+.o-pawns.is-small .map-player-name { display:none; }
+.o-pawns.is-small .pawn-you { font-size:7px; }
+.winter-heist .o-pawns .map-bag { position:absolute; top:38%; right:-15px; font-size:9px; padding:0 4px; border-radius:6px; background:var(--gold,#f5c842); color:#2a2208; font-weight:800; margin:0; }
+.winter-heist .o-pawns .map-player.out-of-range { opacity:.45; }
+.o-pawns .o-more { position:absolute; transform:translate(-50%,-80%); pointer-events:auto; margin:0; padding:4px 7px; font-size:11px; border:0; color:#10232a; background:#e9f0f2; border-radius:12px; font-weight:800; }
+.winter-heist .office-3d .office-fx { position:absolute; inset:0; z-index:8; pointer-events:none; }
+
+/* Karta wybranego pokoju pod mapą. */
+.o-card { margin-top:10px; }
+.o-tabs { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
+.o-tab { font:inherit; font-size:12px; padding:6px 10px; border-radius:16px; border:1px solid #3b5562; background:#132b36; color:#a9bec7; cursor:pointer; }
+.o-tab.is-reach { color:#e7f7da; border-color:#b4f08a88; }
+.o-tab.is-locked { color:#ffc2b8; border-color:#ff8a7a77; border-style:dashed; }
+.o-tab.is-mine { box-shadow:inset 0 -2px 0 var(--accent,#b4f08a); }
+.o-tab.is-on { background:#f2c06d; border-color:#f2c06d; color:#2a2208; font-weight:700; }
+.o-room { border:1px solid #3b5562; border-radius:12px; background:#132b36; padding:12px 14px; }
+.o-room.can-enter { border-color:var(--gold,#f5c842); box-shadow:0 0 0 2px #f5c84233; }
+.o-room.my-room { border-color:var(--accent,#b4f08a); }
+.o-room.is-locked { border-color:#ff8a7a88; border-style:dashed; }
+.o-room-head { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.o-room-head h3 { margin:0; font-size:17px; }
+.o-room-head small { color:#9fb4bc; font-size:12px; }
+.o-room-head .room-occupancy { position:static; margin-left:auto; font-size:15px; color:#e9f0f2; }
+.o-room-gift { background:#b3202f; border:2px solid #ffe08a; color:#fff; border-radius:16px; padding:2px 9px; font-size:12px; font-weight:800; }
+.o-room-state { margin:6px 0 0; font-size:13px; color:#d5e3e7; }
+.o-room-tactics { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; font-size:13px; color:#bccdd1; }
+.o-room-tactics .room-go { padding:8px 12px; }
+.o-room-tactics .room-odds { padding:5px 9px; border:1px solid #2b4954; border-radius:8px; }
+.o-room-tactics .room-odds b { color:#fff6d8; }
+.o-room-tactics .risk-low { color:#8ff0a0; } .o-room-tactics .risk-medium { color:#ffd166; } .o-room-tactics .risk-high { color:#ff8f80; }
+.o-crew { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+.o-person { display:inline-flex; align-items:center; gap:6px; font:inherit; font-size:12px; color:#e9f0f2; background:#0f252d; border:1px solid #2b4954; border-radius:18px; padding:3px 9px 3px 3px; cursor:pointer; }
+.o-person:disabled { cursor:default; opacity:1; }
+.o-person .sl-pawn-wrap { width:24px; height:24px; }
+.o-person b { color:var(--gold,#f5c842); }
+.o-person.is-me { border-color:var(--accent,#b4f08a); }
+.o-person.is-target { border-color:#f6b26b; }
+.o-person.attack-target { border-color:#8ce4ff; box-shadow:0 0 0 2px #8ce4ff44; }
+.legend-route { display:inline-block; width:22px; border-top:3px dashed var(--accent,#b4f08a); }
+.legend-locked { display:inline-block; width:22px; border-top:3px dotted #ff8a7a; }
+
+@media(max-width:600px) {
+  .o-stage { aspect-ratio:4/5; max-height:66svh; }
+  .o-chip.o-lodchip,.o-bar select { display:none; }
+  .o-bar .o-btn { height:32px; min-width:32px; }
+  .o-callout { max-width:calc(100% - 20px); }
+  .o-room-tactics .room-go { flex:1 1 100%; }
+}
+@media(prefers-reduced-motion:reduce) { .o-flake,.o-bar .o-btn.nudge,.o-svg .o-gift { animation:none; } }
+/* Trasy i sloty mają stałą grubość na ekranie, inaczej z bliska robią się z nich belki. */
+.o-svg .o-routes polyline,.o-svg .o-slots polygon { vector-effect:non-scaling-stroke; }
+.o-pawns:not(.is-roomy) .o-pawn.in-lobby:not(.is-me) .map-player-name { display:none; }

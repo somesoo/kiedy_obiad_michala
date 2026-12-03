@@ -8,7 +8,7 @@ const medal = { 1: '🥇', 2: '🥈', 3: '🥉' };
 let token = localStorage.getItem('wordle_token');
 let game = null, busy = false, requestSequence = 0, lastResult = null, crown = null, toastTimer;
 let selectedArchive = 'live', archiveRows = null, renderKey = '', archiveLoad = 0;
-let selectedNode = null, selectedTarget = null, armedPowerup = null;
+let selectedNode = null, selectedTarget = null, armedPowerup = null, selectedFrom = null;
 const clientVersion = new URL(document.currentScript.src).searchParams.get('v');
 document.addEventListener('error', event => {
   const img = event.target;
@@ -55,11 +55,6 @@ function titleText(id) {
 
 function accept(next) {
   if (game && game.server_date !== next.server_date) lastResult = null;
-  next.board.nodes = next.board.nodes.map(node => {
-    const winterTheme = node.id === next.board.nodes.at(-1).id ? 5 : node.level;
-    const room = HEIST_WINTER.rooms[winterTheme] || HEIST_WINTER.rooms.at(-1);
-    return { ...node, name: room.pl, name_en: room.en, winterTheme };
-  });
   game = next;
   $('game').hidden = false;
   $('logout').hidden = false;
@@ -94,8 +89,11 @@ function render() {
   const neighbors = g.board.nodes[g.me.position || 0].links;
   // Domyślny wybór nigdy nie jest Lobby: wejście tam kończy skok, a gracz łatwo
   // kliknąłby „wyjście" myśląc, że idzie dalej.
-  if (!neighbors.includes(selectedNode)) {
-    const open = neighbors.filter(id => id !== 0 && g.board.nodes[id].can_enter);
+  // Wybrać można każdy pokój (karta pokazuje wtedy, co w nim jest), ale po ruchu wybór
+  // wraca do najlepszego sąsiada — inaczej karta pokazywałaby pokój, w którym już stoisz.
+  if (selectedFrom !== (g.me.position || 0) || !g.board.nodes[selectedNode]) {
+    selectedFrom = g.me.position || 0;
+    const open = neighbors.filter(id => id !== 0 && g.board.nodes[id].can_enter && !g.board.nodes[id].locked);
     selectedNode = open.find(id => g.board.players.some(p => p.position === id && p.can_bump)) ?? open[0] ?? neighbors.find(id => id !== 0) ?? neighbors[0];
   }
   if (!g.targets.some(p => p.player_id === selectedTarget)) selectedTarget = null;
@@ -203,7 +201,7 @@ function tutorialActive() {
 function tutorialSteps(current) {
   const steps = [
     pick('Kliknij <strong>Rozpocznij skok</strong>.', 'Click <strong>Start a heist</strong>.'),
-    pick('Na mapie, w podświetlonym pokoju obok Ciebie, kliknij <strong>🤫 Po cichu</strong> (mniej łupu, mniejsze ryzyko) albo <strong>🔥 Na całość</strong>.', 'On the map, in a highlighted room next to you, click <strong>🤫 Quiet</strong> (less loot, less risk) or <strong>🔥 Go big</strong>.'),
+    pick('Kliknij na mapie pokój z zieloną trasą, a w jego karcie pod mapą <strong>🤫 Po cichu</strong> (mniej łupu, mniejsze ryzyko) albo <strong>🔥 Na całość</strong>.', 'Click a room with a green route on the map, then in its card below the map click <strong>🤫 Quiet</strong> (less loot, less risk) or <strong>🔥 Go big</strong>.'),
     pick('Gdy masz dość, kliknij <strong>Uciekaj z łupem</strong>. Łup zamienia się na tyle samo pkt i coins.', 'When you’ve had enough, click <strong>Escape with the loot</strong>. Loot turns into the same amount of pts and coins.'),
   ];
   return `<ol class="tutorial-steps">${steps.map((text, i) => `<li class="${i < current ? 'done' : i === current ? 'current' : ''}">${text}</li>`).join('')}</ol>`;
@@ -277,7 +275,7 @@ function renderDecision() {
     || g.board.players.filter(p => p.position === selectedNode && p.can_bump).sort((a, b) => b.loot - a.loot)[0]) : null;
   const rivals = room ? g.board.players.filter(p => p.position === selectedNode && p.can_bump).length : 0;
   const hint = tutorial ? tutorialSteps(r.room ? 2 : 1)
-    : `<p>${r.room ? pick('Idziesz dalej czy uciekasz? Kolejne wejście klikasz w podświetlonym pokoju na mapie.', 'Keep going or escape? Click the next entry in a highlighted room on the map.') : pick('Wybierz pierwszy pokój: kliknij <strong>Po cichu</strong> albo <strong>Na całość</strong> w podświetlonym pokoju na mapie.', 'Pick your first room: click <strong>Quiet</strong> or <strong>Go big</strong> in a highlighted room on the map.')}</p>`;
+    : `<p>${r.room ? pick('Idziesz dalej czy uciekasz? Kolejny pokój wybierasz na mapie, a wejście klikasz w jego karcie pod mapą.', 'Keep going or escape? Pick the next room on the map and click the entry in its card below the map.') : pick('Wybierz pierwszy pokój na mapie i kliknij <strong>Po cichu</strong> albo <strong>Na całość</strong> w jego karcie pod mapą.', 'Pick your first room on the map and click <strong>Quiet</strong> or <strong>Go big</strong> in its card below the map.')}</p>`;
   $('decision').innerHTML = `<div class="decision-top"><div><p class="eyebrow">${pick('SKOK W TOKU', 'HEIST IN PROGRESS')} · ${pick('wejście', 'entry')} ${Math.min(5, r.room + 1)}/5</p><h2 class="bag-headline">${pick('W torbie', 'In your bag')}: <strong>${fmt(r.loot)}</strong> <small>${pick('łupu', 'loot')}</small></h2></div>${count}</div>
     ${hint}
     ${r.prank || r.scan || r.insured ? `<div class="run-flags">${[r.prank ? pick('🃏 Fałszywy trop: +8% ryzyka przy następnym wejściu', '🃏 False trail: +8% risk on your next entry') : '', r.scan ? pick('📡 Skaner: −15% ryzyka przy następnym wejściu', '📡 Scanner: −15% risk on your next entry') : '', r.insured ? pick('💨 Dym: przy wpadce zostaje 60% torby', '💨 Smoke: keep 60% of your bag if caught') : ''].filter(Boolean).join('<br>')}</div>` : ''}
@@ -379,17 +377,18 @@ function renderActivity() {
     office: () => pick('odbiera 10 coins za biuro.', 'claims 10 coins for office attendance.'),
     extra_run: a => pick(`kupuje dodatkowy skok za ${fmt(a)} coins.`, `buys an extra heist for ${fmt(a)} coins.`),
     costume: () => pick('kupuje nowy kostium w garderobie.', 'buys a new costume in the wardrobe.'),
+    egg: a => pick(`znajduje niespodziankę w biurze: +${fmt(a)} pkt.`, `finds a surprise in the office: +${fmt(a)} pts.`),
     ticket_exchange: amount => pick(`wymienia stare bilety na ${amount} coins.`, `exchanges old tickets for ${amount} coins.`),
     vault: () => pick('Wspólny sejf otwarty! Po 50 coins dla ekipy.', 'Shared vault open! 50 coins for the crew.'),
     week_closed: () => pick('Tydzień zamknięty. Podium czeka na całą ekipę.', 'Week closed. The podium awaits the whole crew.'),
   };
   // Ikona stoi na początku wiersza, przed nickiem — „Ala 💰 ucieka" czytało się źle.
-  const icons = { gift: '🎁', start: '🎒', bank: '💰', auto_bank: '💰', caught: '🚨', smoke_escape: '💨', jackpot: '💎', prank: '🃏', wordle: '🟩', office: '☕', vault: '🔐', week_closed: '🏆', launch: '📣', ticket_exchange: '🎟️', extra_run: '🎟️', costume: '🪞' };
+  const icons = { gift: '🎁', start: '🎒', bank: '💰', auto_bank: '💰', caught: '🚨', smoke_escape: '💨', jackpot: '💎', prank: '🃏', wordle: '🟩', office: '☕', vault: '🔐', week_closed: '🏆', launch: '📣', ticket_exchange: '🎟️', extra_run: '🎟️', costume: '🪞', egg: '✨' };
   const me = game.me.player_id, people = activityPeople();
   const entries = [
     ...game.activity.map(a => ({ ...a, key: `a${a.id}`, actor: a.player_id, others: [], html: `${icons[a.kind] ? `${icons[a.kind]} ` : ''}${a.nickname ? `<strong>${esc(a.nickname)}</strong> ` : ''}${esc((texts[a.kind] || (() => ''))(a.amount))}` })),
     // Ruchy, starty i ucieczki z mapy dublują wpisy dziennika, więc zostają tylko interakcje.
-    ...game.board.events.filter(e => !['move', 'start', 'bank', 'caught', 'gift'].includes(e.kind)).map(e => ({
+    ...game.board.events.filter(e => !['move', 'start', 'bank', 'caught', 'gift', 'egg'].includes(e.kind)).map(e => ({
       ...e, key: `s${e.id}`, social: true, actor: e.kind.endsWith('_fired') ? e.target : e.source,
       others: [e.source, e.target].filter(id => id != null), html: esc(HEIST_BOARD.describe(e)) })),
   // Dziennik ma czas z dokładnością do sekundy, a zdarzenia mapy do milisekundy. W tej
@@ -449,6 +448,12 @@ function resultBase(result) {
   if (result.kind === 'gadget') return pick('Gadżet wykorzystany.', 'Gadget used.');
   if (result.kind === 'cosmetic') return pick('Nowy tytuł jest już założony!', 'Your new title is equipped!');
   if (result.kind === 'costume') return pick('Nowy kostium jest już założony!', 'Your new costume is equipped!');
+  if (result.kind === 'egg') {
+    const total = (game && game.eggs && game.eggs.total) || 3, name = HEIST_OFFICE.eggName(result.egg);
+    if (!result.points) return pick(`Tę niespodziankę (${name}) masz już w tym tygodniu.`, `You already found this surprise (${name}) this week.`);
+    return result.found >= total ? pick(`🎉 Wszystkie niespodzianki znalezione! Ostatnia: ${name}. +${result.points} pkt.`, `🎉 All surprises found! The last one: ${name}. +${result.points} pts.`)
+      : pick(`✨ Znalezione: ${name}! +${result.points} pkt (${result.found}/${total} w tym tygodniu).`, `✨ Found: ${name}! +${result.points} pts (${result.found}/${total} this week).`);
+  }
   if (result.kind === 'start' && result.bought) return pick(`Dodatkowy skok kupiony (−${result.bought} coins). Powodzenia!`, `Extra heist bought (−${result.bought} coins). Good luck!`);
   return '';
 }
@@ -536,7 +541,12 @@ document.addEventListener('click', async e => {
     if (activityOpen.has(key)) activityOpen.delete(key); else activityOpen.add(key);
     renderActivity(); return;
   }
-  // Wejście odpala się prosto z karty pokoju na mapie — wybór celu i ruch w jednym kliknięciu.
+  const egg = e.target.closest('[data-egg]');
+  if (egg && !busy && game) {
+    if (egg.classList.contains('found')) { toast(pick(`Tę niespodziankę (${HEIST_OFFICE.eggName(egg.dataset.egg)}) masz już w tym tygodniu.`, `You already found this surprise (${HEIST_OFFICE.eggName(egg.dataset.egg)}) this week.`)); return; }
+    await act('egg', { egg: egg.dataset.egg }); return;
+  }
+  // Wejście odpala się prosto z karty pokoju pod mapą — wybór celu i ruch w jednym kliknięciu.
   const enter = e.target.closest('[data-enter]');
   if (enter && !enter.disabled && !busy) {
     selectedNode = Number(enter.dataset.enter);
@@ -645,7 +655,7 @@ $('avatar-file').addEventListener('change', async e => {
 });
 
 function logout() {
-  selectedNode = null; selectedTarget = null; armedPowerup = null; HEIST_BOARD.reset();
+  selectedNode = null; selectedTarget = null; armedPowerup = null; selectedFrom = null; HEIST_BOARD.reset();
   token = null; game = null; lastResult = null; crown = null; renderKey = ''; selectedArchive = 'live'; archiveRows = null; archiveLoad++;
   ['wordle_player_id', 'wordle_token', 'wordle_nickname'].forEach(k => localStorage.removeItem(k));
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
@@ -677,7 +687,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) refr
 let mapResizeFrame;
 window.addEventListener('resize', () => {
   cancelAnimationFrame(mapResizeFrame);
-  mapResizeFrame = requestAnimationFrame(() => { if (game) HEIST_BOARD.render(game, selectedNode, selectedTarget, armedPowerup); });
+  mapResizeFrame = requestAnimationFrame(() => { HEIST_OFFICE.resize(); if (game) HEIST_BOARD.render(game, selectedNode, selectedTarget, armedPowerup); });
 });
 
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && armedPowerup) { armedPowerup = null; renderKey = ''; if (game) render(); } });
