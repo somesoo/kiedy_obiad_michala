@@ -86,7 +86,7 @@ function render() {
   $('agent-title').textContent = titleText(g.me.title);
   $('my-points').innerHTML = `${fmt(g.me.points)} <small>${pick('pkt', 'pts')}</small>`;
   $('my-coins').innerHTML = `${fmt(g.me.coins)} <small>coins</small>`;
-  $('my-runs').textContent = `${g.daily.used}/${g.daily.max_runs}`;
+  $('my-runs').textContent = `${g.daily.used}/${g.daily.allowed}`;
   $('operation-date').textContent = `${pick('OPERACJA', 'OPERATION')} ${dateText(`${g.server_date}T12:00:00Z`).toUpperCase()} / ${pick('BIURO', 'OFFICE')}`;
   $('office-hours').textContent = g.open ? pick('GRA OTWARTA', 'OPEN FOR HEISTS') : `${pick('GRA ZAMKNIĘTA', 'HEISTS CLOSED')} · ${hours.start}:00–${hours.end}:00`;
   $('office-hours').classList.toggle('closed', !g.open);
@@ -179,9 +179,11 @@ function renderGift() {
 // na dole (dawniej pływający „Twój ruch ↓" zasłaniał miejsca w pokojach).
 function renderMobileBar() {
   const g = game, r = g.run, bar = $('mobile-actionbar');
-  const canStart = !r && g.open && g.daily.used < g.daily.max_runs;
+  const canStart = !r && g.open && g.daily.used < g.daily.allowed;
+  const canBuy = !r && g.open && g.daily.can_buy_extra && g.me.coins >= g.daily.extra_price;
   const button = r ? `<button class="h-button primary" data-action="bank" ${r.room && !busy ? '' : 'disabled'}>${r.room ? pick('Uciekaj z łupem', 'Escape with the loot') : pick('Wybierz pokój na mapie', 'Pick a room on the map')}</button>`
-    : canStart ? `<button class="h-button primary" data-action="start" ${busy ? 'disabled' : ''}>${pick('Rozpocznij skok', 'Start a heist')}</button>` : '';
+    : canStart ? `<button class="h-button primary" data-action="start" ${busy ? 'disabled' : ''}>${pick('Rozpocznij skok', 'Start a heist')}</button>`
+    : canBuy ? `<button class="h-button primary" data-buy-run ${busy ? 'disabled' : ''}>${pick(`Kup skok · ${g.daily.extra_price} coins`, `Buy a heist · ${g.daily.extra_price} coins`)}</button>` : '';
   bar.hidden = !button;
   bar.innerHTML = button ? `<div class="mobile-bag"><small>${pick('W torbie', 'In bag')}</small><strong>${fmt(r ? r.loot : 0)}</strong></div>${button}` : '';
 }
@@ -207,6 +209,17 @@ function tutorialSteps(current) {
   return `<ol class="tutorial-steps">${steps.map((text, i) => `<li class="${i < current ? 'done' : i === current ? 'current' : ''}">${text}</li>`).join('')}</ol>`;
 }
 
+// Czwarty skok za coins: przycisk pokazuje się dopiero po trzech darmowych. Zakup
+// i start idą jednym żądaniem, więc brak coins albo limit nic nie pobierają.
+function extraRunOffer() {
+  const g = game, d = g.daily;
+  if (!g.open || !d.can_buy_extra) return '';
+  const short = g.me.coins < d.extra_price;
+  return `<div class="extra-run"><p>${pick(`Darmowe skoki na dziś wykorzystane. Jeszcze jeden możesz kupić za <strong>${d.extra_price} coins</strong>.`, `Free heists used up for today. You can buy one more for <strong>${d.extra_price} coins</strong>.`)}</p>
+    <button class="h-button primary" data-buy-run ${busy || short ? 'disabled' : ''}>${pick(`Kup ${d.max_runs}. skok i zaczynaj`, `Buy heist #${d.max_runs} and go`)}</button>
+    ${short ? `<small class="extra-run-short">${pick(`Masz ${fmt(g.me.coins)} coins — brakuje ${fmt(d.extra_price - g.me.coins)}.`, `You have ${fmt(g.me.coins)} coins — ${fmt(d.extra_price - g.me.coins)} short.`)}</small>` : ''}</div>`;
+}
+
 function nextHeistText() {
   const g = game, hours = g.hours, weekday = new Date(`${g.server_date}T12:00:00Z`).getUTCDay();
   const monday = !hours.weekends && (weekday === 5 || weekday === 6);
@@ -229,26 +242,32 @@ function afterHeistIdeas() {
 
 function renderDecision() {
   const g = game, r = g.run, used = g.daily.used, tutorial = tutorialActive();
-  const count = `<span class="runs-count">${pick('Skok dziś', 'Heist today')}: ${used}/${g.daily.max_runs}</span>`;
+  const count = `<span class="runs-count">${pick('Skoki dziś', 'Heists today')}: ${used}/${g.daily.allowed}</span>`;
   if (!r) {
-    const canStart = g.open && used < g.daily.max_runs;
+    const canStart = g.open && used < g.daily.allowed;
     const latest = lastResult && ['bank', 'caught', 'smoke_escape', 'jackpot'].includes(lastResult.kind) ? lastResult : null;
     const lastRun = g.daily.runs[g.daily.runs.length - 1];
     const amount = latest ? latest.amount : lastRun && lastRun.banked;
     const caught = latest ? latest.kind === 'caught' : lastRun && lastRun.status === 'caught';
-    if (!canStart && used >= g.daily.max_runs) {
-      $('decision').innerHTML = `<div class="decision-top"><h2>${caught ? pick('Alarm! Skok skończony.', 'Alarm! Heist over.') : pick('Dzisiejszy skok zaliczony.', 'Today’s heist is done.')}</h2>${count}</div>
-        ${amount > 0 ? `<p class="prompt"><strong class="result-amount">+${fmt(amount)}</strong> ${pick('pkt i tyle samo coins zabezpieczone.', 'pts and the same amount of coins secured.')}</p>` : ''}
-        ${caught ? `<p>${pick('Zostaje Ci część torby. Następnym razem możesz uciec wcześniej.', 'You keep part of your bag. Next time you can escape earlier.')}</p>` : ''}
+    const summary = `${amount > 0 ? `<p class="prompt"><strong class="result-amount">+${fmt(amount)}</strong> ${pick('pkt i tyle samo coins zabezpieczone.', 'pts and the same amount of coins secured.')}</p>` : ''}
+        ${caught ? `<p>${pick('Zostaje Ci część torby. Następnym razem możesz uciec wcześniej.', 'You keep part of your bag. Next time you can escape earlier.')}</p>` : ''}`;
+    if (!canStart && used >= g.daily.allowed) {
+      const offer = extraRunOffer();
+      $('decision').innerHTML = `<div class="decision-top"><h2>${caught ? pick('Alarm! Skok skończony.', 'Alarm! Heist over.') : offer ? pick('Darmowe skoki zaliczone.', 'Free heists done.') : pick('Dzisiejsze skoki zaliczone.', 'Today’s heists are done.')}</h2>${count}</div>
+        ${summary}
+        ${offer}
         ${afterHeistIdeas()}
-        <p class="security-note">${nextHeistText()}</p>`;
+        ${offer ? '' : `<p class="security-note">${nextHeistText()}</p>`}`;
       return;
     }
     const headline = !g.open ? pick('Biuro jest zamknięte.', 'The office is closed.')
       : g.week.closed_at ? pick('Tydzień zamknięty.', 'Week closed.')
       : tutorial ? pick('Pierwszy skok? To proste.', 'First heist? It’s easy.')
+      : caught && used ? pick('Alarm! Spróbujesz jeszcze raz?', 'Alarm! Try again?')
+      : used ? pick('Idziesz na kolejny skok?', 'Up for another heist?')
       : pick('Gotowy na mały skok?', 'Ready for a little heist?');
     $('decision').innerHTML = `<div class="decision-top"><h2>${headline}</h2>${count}</div>
+      ${used && g.open ? summary : ''}
       ${tutorial && g.open ? tutorialSteps(0) : `<p class="prompt">${!g.open ? pick(`Gramy ${g.hours.weekends ? 'codziennie' : 'pon–pt'}, ${g.hours.start}:00–${g.hours.end}:00 (czas Warszawy).`, `Play ${g.hours.weekends ? 'every day' : 'Mon–Fri'}, ${g.hours.start}:00–${g.hours.end}:00 (Warsaw time).`) : pick('Do 5 wejść. Im dalej od Lobby, tym większy łup i większe ryzyko.', 'Up to 5 entries. The further from Lobby, the bigger the loot and the risk.')}</p>`}
       <div class="start-row"><button class="h-button primary" data-action="start" ${canStart && !busy ? '' : 'disabled'}>${!g.open ? pick('Wracamy w godzinach gry', 'Back during playing hours') : pick('Rozpocznij skok', 'Start a heist')}</button><span class="security-note">${pick('Warunki dnia:', 'Today’s security:')} ${conditionText(g.plan.condition)}</span></div>`;
     return;
@@ -358,12 +377,14 @@ function renderActivity() {
     prank: () => pick('zostawia komuś fałszywy trop.', 'leaves someone a false trail.'),
     wordle: () => pick('rozwiązuje Wordle i dostaje 10 coins.', 'solves Wordle and earns 10 coins.'),
     office: () => pick('odbiera 10 coins za biuro.', 'claims 10 coins for office attendance.'),
+    extra_run: a => pick(`kupuje dodatkowy skok za ${fmt(a)} coins.`, `buys an extra heist for ${fmt(a)} coins.`),
+    costume: () => pick('kupuje nowy kostium w garderobie.', 'buys a new costume in the wardrobe.'),
     ticket_exchange: amount => pick(`wymienia stare bilety na ${amount} coins.`, `exchanges old tickets for ${amount} coins.`),
     vault: () => pick('Wspólny sejf otwarty! Po 50 coins dla ekipy.', 'Shared vault open! 50 coins for the crew.'),
     week_closed: () => pick('Tydzień zamknięty. Podium czeka na całą ekipę.', 'Week closed. The podium awaits the whole crew.'),
   };
   // Ikona stoi na początku wiersza, przed nickiem — „Ala 💰 ucieka" czytało się źle.
-  const icons = { gift: '🎁', start: '🎒', bank: '💰', auto_bank: '💰', caught: '🚨', smoke_escape: '💨', jackpot: '💎', prank: '🃏', wordle: '🟩', office: '☕', vault: '🔐', week_closed: '🏆', launch: '📣', ticket_exchange: '🎟️' };
+  const icons = { gift: '🎁', start: '🎒', bank: '💰', auto_bank: '💰', caught: '🚨', smoke_escape: '💨', jackpot: '💎', prank: '🃏', wordle: '🟩', office: '☕', vault: '🔐', week_closed: '🏆', launch: '📣', ticket_exchange: '🎟️', extra_run: '🎟️', costume: '🪞' };
   const me = game.me.player_id, people = activityPeople();
   const entries = [
     ...game.activity.map(a => ({ ...a, key: `a${a.id}`, actor: a.player_id, others: [], html: `${icons[a.kind] ? `${icons[a.kind]} ` : ''}${a.nickname ? `<strong>${esc(a.nickname)}</strong> ` : ''}${esc((texts[a.kind] || (() => ''))(a.amount))}` })),
@@ -427,6 +448,8 @@ function resultBase(result) {
   if (result.kind === 'smoke_escape') return pick(`Zasłona zadziałała! Ratujesz 60% torby: ${result.amount}.`, `Smoke worked! Saved 60% of your bag: ${result.amount}.`);
   if (result.kind === 'gadget') return pick('Gadżet wykorzystany.', 'Gadget used.');
   if (result.kind === 'cosmetic') return pick('Nowy tytuł jest już założony!', 'Your new title is equipped!');
+  if (result.kind === 'costume') return pick('Nowy kostium jest już założony!', 'Your new costume is equipped!');
+  if (result.kind === 'start' && result.bought) return pick(`Dodatkowy skok kupiony (−${result.bought} coins). Powodzenia!`, `Extra heist bought (−${result.bought} coins). Good luck!`);
   return '';
 }
 
@@ -487,6 +510,18 @@ $('crown-continue').addEventListener('click', async () => {
 
 function renderWardrobe() {
   const g = game;
+  // Sklep: kostiumy aktywnego sezonu Skoku (serwer filtruje katalog), bez skinów wsparcia
+  // i nagród. Podgląd to MÓJ pionek z tym kostiumem w swoim slocie — reszta stroju zostaje.
+  const forSale = g.wardrobe.items.filter(item => item.season_active && !item.supporter && !item.award && item.price);
+  const slotName = id => I18N.t((g.wardrobe.slots.find(s => s.id === id) || {}).label || '');
+  $('wardrobe-shop').innerHTML = forSale.map(item => {
+    const preview = slPawnHtml({ ...g.me, is_me: false, costume: { ...g.me.costume, [item.slot]: item.id } }, { noTip: true });
+    const short = !item.owned && g.me.coins < item.price;
+    const button = item.owned
+      ? `<button class="h-button secondary" data-wear="${esc(item.id)}" data-slot="${item.slot}" data-worn="${item.worn}" ${busy ? 'disabled' : ''}>${item.worn ? pick('Zdejmij', 'Unequip') : pick('Załóż', 'Equip')}</button>`
+      : `<button class="h-button primary" data-buy-costume="${esc(item.id)}" ${busy || short ? 'disabled' : ''}>${item.price} coins</button>`;
+    return `<div class="heist-costume-card${item.owned ? ' is-owned' : ''}"><div class="heist-costume-preview">${preview}</div><span class="slot-name">${esc(slotName(item.slot))}</span><strong>${item.icon} ${esc(I18N.t(item.name))}</strong>${button}${short ? `<small class="short">${pick(`brakuje ${fmt(item.price - g.me.coins)}`, `${fmt(item.price - g.me.coins)} short`)}</small>` : ''}</div>`;
+  }).join('') || `<p>${pick('Kolekcja wkrótce.', 'Collection coming soon.')}</p>`;
   $('wardrobe-items').innerHTML = g.wardrobe.slots.map(slot => {
     const items = g.wardrobe.items.filter(item => item.owned && item.slot === slot.id);
     return !items.length ? '' : `<h3 class="wardrobe-slot">${esc(I18N.t(slot.label))}</h3>${items.map(item => `<div class="wardrobe-row"><span>${item.icon} ${esc(I18N.t(item.name))}</span><button class="h-button secondary" data-wear="${esc(item.id)}" data-slot="${slot.id}" data-worn="${item.worn}" ${busy ? 'disabled' : ''}>${item.worn ? pick('Zdejmij', 'Unequip') : pick('Załóż', 'Equip')}</button></div>`).join('')}`;
@@ -536,6 +571,10 @@ document.addEventListener('click', async e => {
     renderKey = ''; render();
     return;
   }
+  const buyRun = e.target.closest('[data-buy-run]');
+  if (buyRun && !buyRun.disabled) { await act('start', { buy_extra: true }); return; }
+  const buyCostume = e.target.closest('[data-buy-costume]');
+  if (buyCostume && !buyCostume.disabled) { await act('costume', { item: buyCostume.dataset.buyCostume }); return; }
   const buy = e.target.closest('[data-buy]');
   if (buy && !buy.disabled) { await act('buy', { item: buy.dataset.buy }); return; }
   const close = e.target.closest('[data-close]');

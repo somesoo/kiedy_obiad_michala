@@ -1910,11 +1910,12 @@ if (heist) {
 // po polsku i po angielsku. Liczby w tekstach to zmienne liczone przy KAŻDYM żądaniu — okno
 // gry zmienia się w panelu bez restartu, a regulamin ma mówić prawdę (dawniej godziny były
 // zaszyte w snakes.html w trzech miejscach i kłamały po każdej zmianie).
+const HEIST_ENGINE = require('./lib/heist-engine');
 require('./lib/content')({
   app, db, checkAdmin, heistMode: HEIST_ENABLED,
   heistVars: lang => {
     const h = slPlayHours();
-    return { godziny: `${h.start}:00–${h.end}:00`, dni: h.weekends ? (lang === 'en' ? 'every day' : 'codziennie') : (lang === 'en' ? 'Mon–Fri' : 'pon–pt'), ruchy: 1, max_ruchy: 1 };
+    return { godziny: `${h.start}:00–${h.end}:00`, dni: h.weekends ? (lang === 'en' ? 'every day' : 'codziennie') : (lang === 'en' ? 'Mon–Fri' : 'pon–pt'), ruchy: HEIST_ENGINE.DAILY_RUNS, max_ruchy: HEIST_ENGINE.MAX_RUNS, cena_skoku: HEIST_ENGINE.EXTRA_RUN_PRICE };
   },
   snakesVars: lang => {
     const en = lang === 'en';
@@ -1962,6 +1963,6 @@ require('./lib/content')({
 
 app.listen(PORT, process.env.HOST || '0.0.0.0', () => {
   console.log(`${HEIST_ENABLED ? 'Biurowy Skok' : 'Snakes Game'} — serwer na http://localhost:${PORT}`);
-  console.log(HEIST_ENABLED ? 'Biurowy Skok: jeden skok dziennie, do pięciu wejść; Wordle i biuro po 10 coins; tygodniowe podium.' : `Snakes: ${SL_DAILY_ROLLS} ruchy dziennie, domyślnie ${SL_PLAY_START_HOUR}:00–${SL_PLAY_END_HOUR}:00 (pon–pt, Europe/Warsaw; okno zmienia się w panelu admina), bez odstępu między ruchami`);
+  console.log(HEIST_ENABLED ? `Biurowy Skok: ${HEIST_ENGINE.DAILY_RUNS} skoki dziennie (+1 za coins), do pięciu wejść; Wordle i biuro po 10 coins; tygodniowe podium.` : `Snakes: ${SL_DAILY_ROLLS} ruchy dziennie, domyślnie ${SL_PLAY_START_HOUR}:00–${SL_PLAY_END_HOUR}:00 (pon–pt, Europe/Warsaw; okno zmienia się w panelu admina), bez odstępu między ruchami`);
   wordle.start();
 });

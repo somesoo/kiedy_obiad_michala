@@ -115,7 +115,19 @@ async function main() {
     assert.equal(office.data.state.me.coins, beforeOffice + 10);
     assert.equal((await api('/api/heist/office-bonus/claim', {}, qa)).status, 403);
     passed++; console.log('OK +10 coins za biuro, bez biletu: kontrola adresu i tylko jeden odbiór');
-    assert.equal((await api('/api/heist/action', {action:'start',revision:office.data.state.me.revision,request_id:'one_heist_limit_12345'},qa)).status,400);
+    // Trzy darmowe skoki dziennie: wyczerpujemy resztę, a kolejny start bez zakupu ma odmówić.
+    let limitState = office.data.state, limitStep = 0;
+    while (limitState.daily.used < limitState.daily.allowed) {
+      const step = async body => {
+        const res = await api('/api/heist/action', { ...body, revision: limitState.me.revision, request_id: `daily_limit_${Date.now()}_${++limitStep}` }, qa);
+        assert.equal(res.status, 200); limitState = res.data.state;
+      };
+      await step({ action: 'start' });
+      await step({ action: 'explore', style: 'careful', run_id: limitState.run.id });
+      if (limitState.run) await step({ action: 'bank', run_id: limitState.run.id });
+    }
+    assert.equal((await api('/api/heist/action', {action:'start',revision:limitState.me.revision,request_id:'daily_heist_limit_12345'},qa)).status,400);
+    assert.equal(limitState.daily.can_buy_extra, true);
     const fighter = await api('/api/register', {nickname:'QA Walka Skok'});
     assert.equal(fighter.status,200); qa=fighter.data.token;
     let interactionId = 0;

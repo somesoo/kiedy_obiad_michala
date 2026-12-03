@@ -758,9 +758,49 @@
 .c-ice { fill: url(#slg-ice); stroke: #7DBDE8; stroke-width: .3; stroke-linejoin: round; }
 .c-ice-shine { fill: none; stroke: #fff; stroke-opacity: .85; stroke-width: .35; stroke-linecap: round; }
 .c-flake { fill: none; stroke: #F4FCFF; stroke-width: .55; stroke-linecap: round; filter: drop-shadow(0 0 .6px rgba(90, 170, 240, .9)); }
+/* ── Biurowy Skok (zima 2026) ── */
+.c-santa { fill: url(#slg-santa); stroke: #5A0710; stroke-width: .5; }
+.c-fur { fill: url(#slg-cream); stroke: #B8AA88; stroke-width: .4; }
+.c-fur-fluff { fill: none; stroke: #B8AA88; stroke-width: .45; stroke-linecap: round; }
+.c-strap { fill: #22272C; stroke: #0C0E10; stroke-width: .4; }
+.c-gog-body { fill: url(#slg-gunmetal); stroke: #0F1316; stroke-width: .5; }
+.c-gog-ring { fill: #12171B; }
+.c-nv-lens { fill: url(#slg-nv-lens); stroke: #0B1A0A; stroke-width: .6; filter: drop-shadow(0 0 1.6px rgba(124, 255, 79, .9)); animation: sl-nv 3.4s ease-in-out infinite; }
+.c-nv-glint { fill: #fff; fill-opacity: .75; }
+.c-nv-led { fill: #FF3B30; animation: sl-rec 1.4s steps(1) infinite; }
+@keyframes sl-nv { 0%, 100% { opacity: 1; } 50% { opacity: .72; } }
+.c-cape { fill: url(#slg-cape); stroke: #000; stroke-width: .4; stroke-linejoin: round; }
+.c-cape-lining { fill: url(#slg-cape-lining); stroke: #3A030A; stroke-width: .35; stroke-linejoin: round; }
+.c-cape-fold { fill: none; stroke: #5C6370; stroke-opacity: .45; stroke-width: .5; stroke-linecap: round; }
+.c-burlap { fill: url(#slg-burlap); stroke: #5A3C18; stroke-width: .5; }
+.c-rope { fill: none; stroke: #6B4218; stroke-width: 1.3; stroke-linecap: round; }
+.c-coin { fill: url(#slg-gold); stroke: #7A4E06; stroke-width: .45; }
+.c-coin-ring { fill: none; stroke: #A8700A; stroke-width: .45; }
+.c-coin-mark { fill: none; stroke: #7A4E06; stroke-width: .9; stroke-linecap: round; }
+.c-beam { fill: url(#slg-beam); }
+/* Snop latarki wychodzi daleko ponad pudełko gadżetu 30×40. */
+.sl-costume-gadget.g-flashlight { overflow: visible; }
+.c-ice-wing { fill: url(#slg-ice-wing); stroke: #1F5E9E; stroke-width: .4; stroke-linejoin: round; filter: drop-shadow(0 0 .8px rgba(120, 200, 255, .9)); }
+.c-grip { stroke: #0F1316; stroke-width: .6; }
+.c-lens-bright { fill: #FFFBE0; filter: drop-shadow(0 0 1.4px #FFE36E); }
+.c-balaclava { fill: url(#slg-balaclava); stroke: #050607; stroke-width: .5; }
+.c-mouth-hole { fill: #0A0506; stroke: #2E333A; stroke-width: .6; }
+.c-lasers path { fill: none; stroke: #FF2A2A; stroke-opacity: .45; stroke-width: 2.6; stroke-linecap: round; }
+.c-laser-core path { fill: none; stroke: #FFD5D5; stroke-width: .55; stroke-linecap: round; }
+.c-lasers, .c-laser-core { animation: sl-laser 1.8s ease-in-out infinite; }
+@keyframes sl-laser { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+.c-emitter { fill: #2A2F35; stroke: #8C99A3; stroke-width: .4; }
+.c-rec { fill: #FF3B30; stroke: #fff; stroke-width: .5; animation: sl-rec 1.4s steps(1) infinite; }
+@keyframes sl-rec { 0%, 100% { opacity: 1; } 50% { opacity: .15; } }
+/* Kominiarka: oczy w szparze lekko przyciemnione, siatka laserów — kamera nocna. */
+.ov-balaclava .sl-pawn-avatar { filter: contrast(1.15) brightness(.95); }
+.ov-laser_grid .sl-pawn-avatar { filter: grayscale(.5) sepia(.35) hue-rotate(-28deg) brightness(.82) contrast(1.2); }
+.ov-balaclava { color: #C9D2DA; }
+.ov-laser_grid { color: #FF2A2A; }
 @media (prefers-reduced-motion: reduce) {
   .sl-pawn-wing, .sl-costume-gadget.g-spider, .c-steam { animation: none; }
   .c-sparkle { animation: none; opacity: 1; }
+  .c-nv-lens, .c-nv-led, .c-lasers, .c-laser-core, .c-rec { animation: none; }
 }
 
 /* ── GARDEROBA (okno) ── */

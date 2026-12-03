@@ -26,6 +26,10 @@ function fixture(t, { legacyPowerups = [], legacyTickets = 0, recentMoves = [], 
   const slMetaSet = (key, value) => db.prepare('INSERT INTO sl_meta VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, String(value));
   const crowning = require('../../lib/crowning')({ db, ensureColumn, slAvatarUrl: () => null });
   crowning.initSchema();
+  // Prawdziwy katalog kostiumów: garderoba Skoku płaci coins Skoku przez costumes.slBuyWith.
+  const costumes = require('../../lib/costumes')({ db, transaction: fn => fn(), slLogActivity: () => {}, slEnsureState: id => slEnsureState(id),
+    slMetaGet: key => slMetaGet(key), slMetaSet: (key, value) => slMetaSet(key, value), activeSeasonId: () => 'heist', seasonLabel: id => id });
+  costumes.initSchema();
   let ms = Date.parse('2026-11-23T10:00:00+01:00'), randomValue = 99, snapshots = 0;
   const emitted = [];
   let hours = { ...require('../../lib/time').DEFAULT_PLAY_HOURS };
@@ -33,7 +37,7 @@ function fixture(t, { legacyPowerups = [], legacyTickets = 0, recentMoves = [], 
     db, transaction, crowning, slEnsureState, slMetaGet, slMetaSet,
     slCurrentBoard: () => ({ id: 'klasyka' }), slSeasonLabel: () => 'Klasyka', slSeasonMoveFloor: () => 0, slTileOf: abs => abs % 49,
     seasonal: { candyMap: () => null, candyPrizeWinners: () => ({ prize: null }) },
-    costumes: { slWornMap: () => new Map(), slCostumeShop: () => ({ slots: [], items: [] }), slGrantAward: () => [] },
+    costumes,
     slAvatarUrl: () => null, slPlayHours: () => ({
       start: Number(slMetaGet('play_start_hour') ?? hours.start),
       end: Number(slMetaGet('play_end_hour') ?? hours.end),
@@ -50,7 +54,7 @@ function fixture(t, { legacyPowerups = [], legacyTickets = 0, recentMoves = [], 
     const g = heist.state(id);
     return heist.action(id, { request_id: `test_action_${++seq}`, revision: g.me.revision, run_id: g.run && g.run.id, action, ...data });
   };
-  return { db, heist, crowning, transaction, act, slMetaSet, emitted, get snapshots() { return snapshots; },
+  return { db, heist, crowning, costumes, transaction, act, slMetaSet, emitted, get snapshots() { return snapshots; },
     clock: iso => { ms = Date.parse(iso); }, random: n => { randomValue = n; }, hours: h => {
       hours = h;
       slMetaSet('play_start_hour', h.start); slMetaSet('play_end_hour', h.end); slMetaSet('play_weekends', h.weekends ? '1' : '0');

@@ -74,6 +74,16 @@ const SL_COSTUME_DEFS = [
   `<pattern id="slp-cap" width="1.3" height="1.3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0 H1.3 M0 0 V1.3" stroke="#2A1505" stroke-opacity=".6" stroke-width=".35"/></pattern>`,
   `<pattern id="slp-cane" width="4.4" height="4.4" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="4.4" height="4.4" fill="#FFF7F9"/><rect width="2.1" height="4.4" fill="#E0284B"/></pattern>`,
   `<pattern id="slp-grain" width=".23" height=".23" patternUnits="userSpaceOnUse">${slGrainDots}</pattern>`,
+  // Biurowy Skok (zima 2026)
+  slRadial('slg-santa', [['#FF8A80', 0], ['#D81E2C', 0.45], ['#7A0A14', 1]], 0.3, 0.3, 0.85),
+  slRadial('slg-burlap', [['#F2D9A6', 0], ['#C99A5B', 0.5], ['#7A5426', 1]], 0.35, 0.3, 0.85),
+  slLinear('slg-gunmetal', [['#8C99A3', 0], ['#4A5560', 0.45], ['#1E252B', 1]], 0, 0, 1, 1),
+  slRadial('slg-nv-lens', [['#EFFFD8', 0], ['#7CFF4F', 0.35], ['#1F7A1A', 0.8], ['#0B2A0A', 1]], 0.4, 0.38, 0.7),
+  slLinear('slg-beam', [['#FFF6B0', 0, 0.95], ['#FFD84A', 0.45, 0.55], ['#FFD84A', 1, 0]], 0, 1, 0, 0),
+  slLinear('slg-cape', [['#3B3F4A', 0], ['#191B22', 0.55], ['#07080B', 1]], 1, 0, 0, 1),
+  slLinear('slg-cape-lining', [['#E2334A', 0], ['#9A0F23', 0.6], ['#55050F', 1]], 1, 0, 0, 1),
+  slLinear('slg-ice-wing', [['#FFFFFF', 0], ['#A8DDFF', 0.35], ['#4A9BE0', 0.75], ['#1F5E9E', 1]], 0, 0, 1, 1),
+  slRadial('slg-balaclava', [['#4A515A', 0], ['#23272D', 0.55], ['#0C0E11', 1]], 0.38, 0.3, 0.8),
 ].join('');
 
 // ── Drobne kształty, z których składają się kostiumy ──
@@ -160,6 +170,8 @@ const slOnShape = (d, cls) => `<path class="${cls}" ${SL_SHAPE_TF} d="${d}"/>`;
 const SL_SHAPE_FILM = 'M0.1 0.04 Q0.5 -0.01 0.9 0.04 Q0.99 0.5 0.9 0.96 Q0.5 1.01 0.1 0.96 Q0.01 0.5 0.1 0.04 Z';
 const SL_SHAPE_LEAF = 'M0.96 0.04 C1.04 0.6 0.7 1 0.06 0.94 C0 0.4 0.3 -0.02 0.96 0.04 Z';
 const SL_SHAPE_HEX = 'M0.25 0.03 L0.75 0.03 L1 0.5 L0.75 0.97 L0.25 0.97 L0 0.5 Z';
+// Szpara kominiarki: zdjęcie widać tylko na wysokości oczu.
+const SL_SHAPE_SLIT = 'M0.1 0.3 Q0.5 0.22 0.9 0.3 Q0.97 0.43 0.9 0.57 Q0.5 0.64 0.1 0.57 Q0.03 0.43 0.1 0.3 Z';
 function slIcicle(x, len, w) {
   const y = 3.6;
   return `<path class="c-ice" d="M${slN(x - w)} ${y} L${slN(x + w)} ${y} C${slN(x + w * 0.6)} ${slN(y + len * 0.45)} ${slN(x + 0.35)} ${slN(y + len * 0.8)} ${slN(x)} ${slN(y + len)} C${slN(x - 0.35)} ${slN(y + len * 0.8)} ${slN(x - w * 0.6)} ${slN(y + len * 0.45)} ${slN(x - w)} ${y} Z"/>`
@@ -167,6 +179,15 @@ function slIcicle(x, len, w) {
 }
 function slDrop(x, y, s) {
   return `<g ${slT(x, y, 0, s)}><path class="c-drop" d="M0 -2.6 C.9 -.9 1.6 .2 1.6 1 A1.6 1.6 0 0 1 -1.6 1 C-1.6 .2 -.9 -.9 0 -2.6 Z"/><ellipse class="c-shine" cx="-.55" cy=".7" rx=".35" ry=".6"/></g>`;
+}
+// Lodowy kryształ (skrzydła): ciemniejszy błękit niż sople szronu — blady lód ginął na
+// jasnej mapie przy pionku 28 px. Wąska podstawa w (x, y), najszerszy w 60% długości, ostry czubek.
+// Kąt jak w SVG: 180° = w lewo, większy kąt = wyżej (oś y rośnie w dół).
+function slShard(x, y, angle, len, w) {
+  const a = angle * Math.PI / 180, dx = Math.cos(a), dy = Math.sin(a), px = -dy, py = dx;
+  const pt = (t, k) => `${slN(x + dx * len * t + px * w * k)} ${slN(y + dy * len * t + py * w * k)}`;
+  return `<path class="c-ice-wing" d="M${pt(0, 0.45)} L${pt(0.6, 1)} L${pt(1, 0)} L${pt(0.6, -1)} L${pt(0, -0.45)} Z"/>`
+    + `<path class="c-ice-shine" d="M${pt(0.08, 0.15)} L${pt(0.78, 0.1)}"/>`;
 }
 function slPompom(cx, cy, r) {
   let s = '';
@@ -183,6 +204,21 @@ function slPompom(cx, cy, r) {
 // c-*, żeby motyw sezonu mógł je podmienić. Nieznane id jest po prostu pomijane.
 const SL_COSTUME_ART = {
   hat: {
+    // ── Biurowy Skok (zima 2026) ──
+    // Czapka Mikołaja: czerwony szpic opada na prawo, futrzany brzeg i pompon na końcu.
+    santa_hat: '<path class="c-santa" d="M5.6 23.4 C6 14 11.2 6.4 19.6 4.6 C26.2 3.2 31.8 5.8 34.6 10.8 C35.8 13 36.2 15 35.8 16.6 C34 14 31.6 12.6 28.6 12.8 C31.2 15.8 33.2 19.4 34.6 23.4 Z"/>'
+      + '<path class="c-sheen" d="M10 17 C11.4 11.6 15 7.6 19.8 6.4"/><path class="c-crease" d="M27.2 12.6 C25.4 15.6 25.6 19.6 27 22.6"/>'
+      + '<rect class="c-fur" x="3.4" y="20.6" width="33.2" height="9" rx="4.5"/>'
+      + '<path class="c-fur-fluff" d="M6 23 q1 -1.4 2 0 q1 -1.4 2 0 M14 22.4 q1 -1.4 2 0 q1 -1.4 2 0 M22 22.6 q1 -1.4 2 0 M28.4 23 q1 -1.4 2 0 q1 -1.4 2 0 M8.6 27.4 q1 1.2 2 0 M17.4 27.8 q1 1.2 2 0 q1 1.2 2 0 M27.4 27.4 q1 1.2 2 0"/>'
+      + slPompom(35.4, 17.6, 4.2),
+    // Gogle noktowizyjne: pasek na czole i dwie tuby z zielonym światłem, które mruga.
+    night_goggles: '<path class="c-strap" d="M2.6 26.6 C11 24.4 29 24.4 37.4 26.6 L37.2 30 C29 28 11 28 2.8 30 Z"/>'
+      + '<path class="c-gog-body" d="M14.6 22 L25.4 22 L26.6 27.6 L13.4 27.6 Z"/>'
+      + '<rect class="c-gog-body" x="6.4" y="10.6" width="11.2" height="13.4" rx="3"/><rect class="c-gog-body" x="22.4" y="10.6" width="11.2" height="13.4" rx="3"/>'
+      + '<rect class="c-gog-ring" x="6.4" y="12.6" width="11.2" height="1.4"/><rect class="c-gog-ring" x="22.4" y="12.6" width="11.2" height="1.4"/>'
+      + '<circle class="c-nv-lens" cx="12" cy="18.6" r="4.2"/><circle class="c-nv-lens" cx="28" cy="18.6" r="4.2"/>'
+      + '<circle class="c-nv-glint" cx="10.6" cy="17.2" r="1.1"/><circle class="c-nv-glint" cx="26.6" cy="17.2" r="1.1"/>'
+      + '<rect class="c-gog-ring" x="18.6" y="15.4" width="2.8" height="6.4" rx="1"/><circle class="c-nv-led" cx="20" cy="25" r="1"/>',
     // ── Klasyka (sezon 3) — malowane, patrz „PĘDZEL" wyżej ──
     // Beret: filc w kolorze wina, przekrzywiony na prawo, z ogonkiem i skórzaną lamówką.
     beret: (() => {
@@ -266,6 +302,17 @@ const SL_COSTUME_ART = {
   // a nie w CSS — dzięki temu animacja machania nie musi odbijać elementu i oba skrzydła
   // zginają się przy zdjęciu, a nie przeskakują na drugą stronę.
   wings: {
+    // ── Biurowy Skok (zima 2026) — malowane, jak Klasyka ──
+    // Peleryna włamywacza: czarny płaszcz z karmazynową podszewką i złotą zapinką.
+    thief_cape: '<path class="c-cape-lining" d="M40 1.4 C31 2.4 20.4 5 10 11.6 C6.4 14 3.4 17.4 1.2 21.6 C5 20.6 8 23 11.2 21.4 C14.4 23.8 17.6 22.2 20.4 22.8 C23.4 23.8 26.4 21.8 29.4 22.2 C32.6 23 36.2 21.4 40 20.4 Z"/>'
+      + '<path class="c-cape" d="M40 0.8 C31.2 1.4 21.4 3.8 12 9.6 C8.2 12 5.2 15.2 3.2 19 C6.6 18.2 9.2 20 12.2 18.8 C15.2 20.6 18.2 19.2 20.8 19.8 C23.8 20.8 26.6 19 29.6 19.4 C32.8 20 36.6 18.6 40 17.6 Z"/>'
+      + '<path class="c-cape-fold" d="M36 2 C30 7 26.4 12.6 25.4 19.2 M30.4 2.8 C23.6 7.4 19.4 12.4 17.8 19.6 M24.4 4.6 C18 8.6 13.8 13 12 18.6"/>'
+      + '<path class="c-sheen" d="M38 2.6 C31 4 24.6 6.4 18.6 10"/>'
+      + '<circle class="c-gold-dot" cx="38.6" cy="2.6" r="1.9"/>',
+    // Lodowe skrzydła: wachlarz kryształów od ramienia, z iskierkami.
+    ice_wings: [[198, 30, 2.6], [186, 27, 2.4], [174, 22, 2.2], [210, 22, 2], [163, 16, 1.8], [222, 15, 1.6]]
+      .map(([a, len, w]) => slShard(39, 7, a, len, w)).join('')
+      + slSparkle(10, 4, 0.55) + slSparkle(18, 18, 0.45, true),
     // ── Klasyka — skrzydła MALOWANE: rysunek (zaczyna się od „<"), a nie sam kontur.
     // slPawnHtml odbija go w całości grupą i pozwala wystawać poza pudełko 40×24.
     // Anioł: trzy rzędy piór (lotki, pokrywy, puch przy ramieniu), białe z błękitnym cieniem.
@@ -311,6 +358,22 @@ const SL_COSTUME_ART = {
     demon_wings: 'M40 5 C33 1 22 0 12 3 L0 0 L4 8 L1 14 L8 12.5 L6 21 L14 16 L16 23 L22 15.5 L26 21 L30 14 L40 12 Z',
   },
   gadget: {
+    // ── Biurowy Skok (zima 2026) ──
+    // Worek z łupem: jutowy, przewiązany sznurkiem, ze złotą monetą z dolarem.
+    loot_bag: '<path class="c-burlap" d="M15 12 C7 13 2.5 21 2.5 29 C2.5 35.5 7.5 39 15 39 C22.5 39 27.5 35.5 27.5 29 C27.5 21 23 13 15 12 Z"/>'
+      + '<path class="c-burlap" d="M11 12.6 C10 9 9 6 10.6 3.6 C12.6 5.2 13.6 4 15 3 C16.4 4 17.4 5.2 19.4 3.6 C21 6 20 9 19 12.6 Z"/>'
+      + '<path class="c-sheen" d="M6 22 C6.8 18.6 9 16 12 14.6"/><path class="c-crease" d="M8.6 34.6 C11 36.4 15 36.8 18.4 36"/>'
+      + '<path class="c-rope" d="M9.6 12.4 C13 13.8 17 13.8 20.4 12.4 M20 12.6 C22.4 13.8 23.4 16 22.6 18.4 M20 12.6 C21.8 15 21.6 17.4 20.4 19"/>'
+      + '<circle class="c-coin" cx="15" cy="27" r="5.6"/><circle class="c-coin-ring" cx="15" cy="27" r="4.2"/>'
+      + '<path class="c-coin-mark" d="M16.8 24.6 C16 23.8 13.2 23.8 13.2 25.4 C13.2 27.2 16.8 26.8 16.8 28.6 C16.8 30.2 14 30.2 13 29.4 M15 23 L15 31"/>',
+    // Latarka: przechylona w prawo, ze snopem światła rozjaśniającym się ku górze.
+    flashlight: '<g transform="rotate(30 12 28)">'
+      + '<path class="c-beam" d="M6.6 12 L17.4 12 L30 -16 L-6 -16 Z"/>'
+      + '<rect class="c-gog-body" x="8.6" y="18" width="6.8" height="19" rx="1.6"/>'
+      + '<path class="c-gog-body" d="M6.6 12 L17.4 12 L15.6 18.6 L8.4 18.6 Z"/>'
+      + '<path class="c-grip" d="M9 24 L15 24 M9 26.4 L15 26.4 M9 28.8 L15 28.8 M9 31.2 L15 31.2"/>'
+      + '<rect class="c-coin" x="10.8" y="20" width="2.4" height="2.4" rx=".6"/>'
+      + '<ellipse class="c-lens-bright" cx="12" cy="12" rx="5.4" ry="1.3"/></g>',
     // ── Klasyka ──
     // Parasol: cztery klinowe panele w butelkowej zieleni, złoty szpic, drewniana rączka,
     // krople deszczu.
@@ -355,6 +418,21 @@ const SL_COSTUME_ART = {
   // wychodzą poza zdjęcie (kołnierz, piszczele, śluz): nakładka ma być widoczna z daleka,
   // na małym polu planszy, a nie tylko w podglądzie w garderobie.
   overlay: {
+    // ── Biurowy Skok (zima 2026) ──
+    // Kominiarka: zdjęcie widać tylko w szparze na oczy (kształt SL_COSTUME_SHAPES), reszta
+    // to czarna dzianina z otworem na usta. Dziura w głowie to drugi podkształt (evenodd).
+    // Liczby to SL_SHAPE_SLIT przeliczone na viewBox nakładki (2,759 + 34,483 × u) — bez
+    // transformu, bo wzór dzianiny (userSpaceOnUse) urósłby razem ze skalą 34×.
+    balaclava: '<path class="c-balaclava" fill-rule="evenodd" d="M20 1.38 C31.72 1.38 38.62 9.66 38.62 20 C38.62 31.04 30.35 38.62 20 38.62 C9.66 38.62 1.38 31.04 1.38 20 C1.38 9.66 8.28 1.38 20 1.38 Z M6.21 13.1 Q20 10.35 33.79 13.1 Q36.21 17.59 33.79 22.41 Q20 24.83 6.21 22.41 Q3.79 17.59 6.21 13.1 Z"/>'
+      + '<path class="c-knit" fill-rule="evenodd" d="M20 1.38 C31.72 1.38 38.62 9.66 38.62 20 C38.62 31.04 30.35 38.62 20 38.62 C9.66 38.62 1.38 31.04 1.38 20 C1.38 9.66 8.28 1.38 20 1.38 Z M6.21 13.1 Q20 10.35 33.79 13.1 Q36.21 17.59 33.79 22.41 Q20 24.83 6.21 22.41 Q3.79 17.59 6.21 13.1 Z"/>'
+      + '<ellipse class="c-mouth-hole" cx="20" cy="30.4" rx="4.6" ry="2.6"/>'
+      + '<path class="c-sheen" d="M8.4 10.4 C11 6.8 15 4.8 19.4 4.4"/><path class="c-crease" d="M20 2.6 L20 11.4"/>',
+    // Siatka laserów: czerwone wiązki przecinają zdjęcie, emitery na brzegach, mrugające REC.
+    laser_grid: '<g class="c-lasers"><path d="M-3 9 L43 27 M-3 31 L43 13 M-3 20 L43 34"/></g>'
+      + '<g class="c-laser-core"><path d="M-3 9 L43 27 M-3 31 L43 13 M-3 20 L43 34"/></g>'
+      + '<rect class="c-emitter" x="-5" y="6.6" width="3.4" height="4.8" rx=".8"/><rect class="c-emitter" x="-5" y="28.6" width="3.4" height="4.8" rx=".8"/><rect class="c-emitter" x="-5" y="17.6" width="3.4" height="4.8" rx=".8"/>'
+      + '<rect class="c-emitter" x="41.6" y="24.6" width="3.4" height="4.8" rx=".8"/><rect class="c-emitter" x="41.6" y="10.6" width="3.4" height="4.8" rx=".8"/><rect class="c-emitter" x="41.6" y="31.6" width="3.4" height="4.8" rx=".8"/>'
+      + '<circle class="c-rec" cx="34.6" cy="4.6" r="2.2"/>',
     // ── Klasyka ──
     // Kino nieme: czarno-białe zdjęcie z ziarnem i winietą, między paskami taśmy filmowej.
     film_noir: (() => {
@@ -403,6 +481,7 @@ const SL_COSTUME_ART = {
 // (clipPath z clipPathUnits="objectBoundingBox" wstrzykiwany raz niżej) i dla obrysu
 // w slPawnHtml, więc obrys nie może się rozjechać z krawędzią zdjęcia.
 const SL_COSTUME_SHAPES = {
+  balaclava: SL_SHAPE_SLIT,      // tylko pasek z oczami — reszta zdjęcia schowana pod dzianiną
   film_noir: SL_SHAPE_FILM,      // stary ekran: prostokąt z lekko wypukłymi bokami
   autumn_frame: SL_SHAPE_LEAF,   // liść zaostrzony w prawym górnym i lewym dolnym rogu
   frost: SL_SHAPE_HEX,           // sześciokąt jak kryształek lodu, płaska góra pod sople

@@ -47,7 +47,10 @@ przestój przez weekend nie gubi wyniku. Łup należy do tygodnia rozpoczęcia s
 
 - Mapa ma n+5 miejsc łącznie ze startem, rozdzielonych między pokoje. Recepcja jest bezpieczną poczekalnią dla wszystkich; nie blokuje dołączania. n to różni gracze, którzy wykonali ruch w wężach, wpisali próbę Wordle lub zagrali w Skok przez siedem dni kończących się dniem utworzenia mapy (włącznie). Zaczęte puste skoki i skoki z `is_demo=1` nie zawyżają n. Układ zapisuje się w `heist_maps` na cały tydzień. Pokoje mają coraz mniej miejsc ku sejfowi; dla n=9 pojemności wynoszą 4→3→3→2→1 oraz start. Po zmianie tygodnia pozycje są przenoszone do odpowiednich pasów nowej mapy.
 - Atak: wybierz mróz/klątwę nad planszą, następnie kliknij podświetlonego rywala w bezpośrednio połączonym pokoju. Własny pokój i dalsze pokoje są poza zasięgiem. Serwer ponownie sprawdza zasięg; zakup i rzut są atomowe, błędny cel nie kosztuje coins ani przedmiotu. Taki sam zasięg obowiązuje psikus.
-- Jeden skok dziennie, do pięciu wejść. Bonus nie daje kolejnego skoku.
+- Trzy darmowe skoki dziennie, w każdym do pięciu wejść. Po ich wykorzystaniu czwarty można
+  kupić za 100 coins (raz dziennie); zakup i start są jedną atomową akcją, więc brak coins
+  nic nie pobiera. Bonusy (Wordle, biuro) nie dają kolejnego skoku. Darmowy gadżet zostaje
+  jeden na dzień, wspólny dla wszystkich skoków.
 - Do 5 wejść w skoku; ostrożne lub odważne wejście do sąsiedniego pokoju wspólnej mapy. Serwer pokazuje bazowe ryzyko i zakres
   nagrody przed decyzją. Warunki dnia są wspólne, losowania i łup niezależne.
 - Można wyjść z całą torbą po każdym udanym wejściu. Wpadka zachowuje 25% dotychczasowej
@@ -69,6 +72,10 @@ przestój przez weekend nie gubi wyniku. Łup należy do tygodnia rozpoczęcia s
   publiczne do odpalenia; tarcza jest widoczna tylko właścicielowi do blokady.
   Dzienny limit na ofiarę: jeden mróz i dwie klątwy; kolejka najwyżej dwóch efektów.
   Od danego rzucającego jeden atak każdego typu na osobę dziennie.
+- Garderoba: zimowa kolekcja Skoku (8 kostiumów, 120–220 coins) kupowana coins Skoku;
+  kupiony kostium od razu jest założony. Kostiumy z sezonów węży można nosić, ale nie kupić.
+- Cel sejfu domyślnie n×750 (wcześniej n×400 przy jednym skoku dziennie; dane z 1–3.12 w
+  komentarzu `VAULT_PER_PLAYER`); tydzień już utworzony zachowuje swój cel.
 - Zabezpieczony łup daje równocześnie pkt i coins. Coins służą atakom, obronie i kosmetyce;
   zakup nie zmienia punktów. Dotychczasowa garderoba i ekwipunek nadal działają.
 - Wordle daje 10 coins w tej samej transakcji co wygrana. Bonus za obecność w biurze to również 10 coins, raz dziennie; używa istniejącej

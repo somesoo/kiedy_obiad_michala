@@ -13,8 +13,9 @@ Opis migracji, reguł, testowania i wycofania: `docs/biurowy-skok.md`.
 `public/heist.{html,js,css}` to gra, `public/heist-admin.*` to panel `/skok/admin`.
 Nowe tabele `snakes.heist_*` żyją w dotychczasowym `snakes.db`.
 Wspólna mapa i walka między graczami: `lib/heist-social.js`,
-`public/heist-board.js` i `public/heist-board.css`. Obowiązuje jeden skok dziennie do
-5 wejść. Mróz i cofnięcie zużywają wejście, a nie tylko dodatkowy klik.
+`public/heist-board.js` i `public/heist-board.css`. Obowiązują trzy darmowe skoki dziennie,
+każdy do 5 wejść, i czwarty za coins (`EXTRA_RUN_PRICE`, kolumna `heist_daily.extra_runs`;
+zakup i start to jedna akcja `start` z `buy_extra`). Mróz i cofnięcie zużywają wejście, a nie tylko dodatkowy klik.
 Pozycje zostają między skokami. Zbicie przesuwa rywala i PRZELEWA łup albo coins;
 osobne 10 pkt zapisuje się w `heist_points`. Efekty czekające są prywatne.
 Nie dodawaj celu lub wariantu do publicznych zdarzeń przed odpaleniem.
@@ -773,10 +774,17 @@ rm -rf db   # na koniec
 
 Plansza Skoku: `lib/heist-map.js` zapisuje tygodniowy układ w `heist_maps`: n różnych aktywnych w ostatnich 7 dniach + 5 miejsc, zwężających się ku sejfowi. Demo-skoki (`is_demo=1`) nie liczą się do n. Mróz/klątwa/psikus wymagają korytarza do pokoju celu; kliknięcie kupuje i rzuca atomowo, bez kosztu przy błędnym zasięgu.
 
-Aktualne reguły: jeden skok dziennie; Wordle i biuro po 10 coins. `heist_coin_bonus_v1` wymienia stare bilety raz. Węże zachowują pełny wynik/saldo, Skok ma bazowe 0 coins. Pokoje mają pojemności (dla n=9: 4,3,3,2,1); n+5 to suma miejsc, a nie liczba pokoi. Zbicie tylko przy pełnym pokoju; tarcza odsyła wchodzącego bez przekroczenia pojemności. Recepcja to bezpieczna poczekalnia. Analiza i reprodukcja: `docs/balance/report.md`, `scripts/balance/`.
+Aktualne reguły: trzy skoki dziennie + jeden kupiony; Wordle i biuro po 10 coins. `heist_coin_bonus_v1` wymienia stare bilety raz. Węże zachowują pełny wynik/saldo, Skok ma bazowe 0 coins. Pokoje mają pojemności (dla n=9: 4,3,3,2,1); n+5 to suma miejsc, a nie liczba pokoi. Zbicie tylko przy pełnym pokoju; tarcza odsyła wchodzącego bez przekroczenia pojemności. Recepcja to bezpieczna poczekalnia. Analiza i reprodukcja: `docs/balance/report.md`, `scripts/balance/`.
 
 Taktyka v4: `TACTICAL_ROOMS` i `roomPlan` w heist-engine.js są źródłem połączeń i stawek pokoju. UI to siatka 2×3: [Serwerownia, Biuro prezesa] / [Sala Konferencyjna, Korytarz na piętrze] / [Lobby, Kuchnia]. Wartości wejścia są per cel, z +3 pp czujności za wejście i modyfikatorem dnia. `entry_options` w każdym pokoju są wiążącym podglądem zwykłego ryzyka (ukryte klątwy pozostają ukryte). Dym chroni 60%, domyślny sejf n×400. Powrót do Lobby bankuje i kończy skok, bankowanie przyciskiem zostawia pozycję. Nie przywracaj liniowych stawek przy refaktorze. Stare analizy w docs/balance/report.* są archiwalne; aktualne strategie sprawdza tactics.js, a transakcje weryfikuje verify.js.
 
 Zbicie w Skoku wysyła ofiarę zawsze do Lobby (0), nie na poprzednią pozycję atakującego. Zdarzenie bump ma to_node=0. Samo zbicie nie kończy aktywnego skoku ofiary i nie zużywa jej wejścia; nie przyznaje dodatkowego skoku.
 
 Prezent od Mikołaja (`lib/heist-gift.js`): raz dziennie między 9 a 15 w losowym pokoju; pierwsze udane wejście dostaje 25–60 pkt (tylko `heist_points`, nigdy coins). Pokój i godzina nie trafiają do payloadu przed zrzutem.
+
+Garderoba Skoku: kostiumy z `season: 'heist'` w katalogu `lib/costumes.js` (w trybie Skoku
+`activeSeasonId()` zwraca `'heist'`). Płaci się je coins SKOKU akcją `costume`, która woła
+`costumes.slBuyWith(…, pay)` wewnątrz transakcji Skoku; saldo węży (`sl_state.balance`) nic
+tu nie kupi, a stara trasa `/api/snakes/costumes/buy` jest zablokowana (410). Kostiumy
+z sezonów węży nie wracają do sprzedaży. Karty sklepu mają klasy `heist-costume-*`, bo
+`.costume-card`/`.costume-preview` należą do sklepu węży w `snakes.css`.

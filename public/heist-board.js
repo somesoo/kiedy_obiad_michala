@@ -72,7 +72,7 @@ const HEIST_BOARD = (() => {
           : victim ? pick(`Pełny · zbijesz: ${victim.nickname}`, `Full · you bump: ${victim.nickname}`)
           : n.safe ? pick('Bezpieczna poczekalnia', 'Safe waiting room')
           : full ? pick('Pełny pokój', 'Full room')
-          : reachable && !g.run && g.open && g.daily.used < g.daily.max_runs ? pick('Rozpocznij skok, żeby tu wejść', 'Start a heist to enter')
+          : reachable && !g.run && g.open && g.daily.used < g.daily.allowed ? pick('Rozpocznij skok, żeby tu wejść', 'Start a heist to enter')
           : '';
         const mobile = matchMedia('(max-width:600px)').matches;
         const columns = Math.min(n.safe ? (mobile ? 3 : lobbyColumns) : (mobile ? 2 : 4), slotCount);

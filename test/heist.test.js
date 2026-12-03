@@ -72,23 +72,93 @@ test('getting caught saves a quarter; smoke saves sixty percent of the carried b
   assert.equal(f.heist.state(3).run, null);
 });
 
-test('one heist a day; Wordle gives coins without points or an extra heist', t => {
+const playRun = (f, id) => { f.act(id, 'start'); f.act(id, 'explore', { style: 'careful' }); f.act(id, 'bank'); };
+
+test('three free heists a day; Wordle gives coins without points or an extra heist', t => {
   const f = fixture(t);
   f.transaction(() => f.heist.grantWordle(1));
   assert.equal(f.heist.state(1).me.coins, 10);
   assert.equal(f.heist.state(1).me.points, 0);
   assert.equal(f.heist.state(1).me.tickets, 0);
-  f.act(1, 'start'); f.act(1, 'explore', { style: 'careful' }); f.act(1, 'bank');
-  const coins = f.heist.state(1).me.coins;
-  assert.throws(() => f.act(1, 'start'), /wykorzystany/);
+  for (let i = 0; i < E.DAILY_RUNS; i++) playRun(f, 1);
+  const g = f.heist.state(1);
+  assert.equal(g.daily.used, 3);
+  assert.equal(g.daily.remaining, 0);
+  assert.equal(g.daily.can_buy_extra, true);
+  const coins = g.me.coins;
+  assert.throws(() => f.act(1, 'start'), /Darmowe skoki wykorzystane/);
   f.transaction(() => f.heist.grantWordle(1));
-  assert.throws(() => f.act(1, 'start'), /wykorzystany/);
+  assert.throws(() => f.act(1, 'start'), /Darmowe skoki wykorzystane/);
   f.clock('2026-11-24T10:00:00+01:00');
-  assert.equal(f.heist.state(1).daily.remaining, 1);
+  assert.equal(f.heist.state(1).daily.remaining, E.DAILY_RUNS);
+  assert.equal(f.heist.state(1).daily.can_buy_extra, false);
   f.act(1, 'start');
   f.clock('2026-11-30T10:00:00+01:00');
   assert.equal(f.heist.state(1).me.coins, coins + 10);
   assert.equal(f.heist.state(1).me.points, 0);
+});
+
+test('a fourth heist costs coins, starts at once, only once a day and never on credit', t => {
+  const f = fixture(t);
+  assert.throws(() => f.act(1, 'start', { buy_extra: true }), /darmowy skok/);
+  for (let i = 0; i < E.DAILY_RUNS; i++) playRun(f, 1);
+  // Brak coins: nic nie pobrane, wejście nie kupione.
+  f.db.prepare('UPDATE heist_profiles SET coins = ? WHERE player_id = 1').run(E.EXTRA_RUN_PRICE - 1);
+  assert.throws(() => f.act(1, 'start', { buy_extra: true }), /Za mało coins/);
+  assert.equal(f.heist.state(1).me.coins, E.EXTRA_RUN_PRICE - 1);
+  assert.equal(f.heist.state(1).daily.allowed, E.DAILY_RUNS);
+  f.db.prepare('UPDATE heist_profiles SET coins = ? WHERE player_id = 1').run(E.EXTRA_RUN_PRICE + 5);
+  const bought = f.act(1, 'start', { buy_extra: true });
+  assert.equal(bought.bought, E.EXTRA_RUN_PRICE);
+  const g = f.heist.state(1);
+  assert.equal(g.me.coins, 5);
+  assert.ok(g.run, 'the bought heist starts immediately');
+  assert.equal(g.daily.allowed, E.MAX_RUNS);
+  assert.equal(g.daily.can_buy_extra, false);
+  // Zakup nie daje punktów — punkty przychodzą tylko z łupu.
+  const points = g.me.points;
+  f.act(1, 'explore', { style: 'careful' }); f.act(1, 'bank');
+  assert.ok(f.heist.state(1).me.points > points);
+  f.db.prepare('UPDATE heist_profiles SET coins = 500 WHERE player_id = 1').run();
+  assert.throws(() => f.act(1, 'start', { buy_extra: true }), /Wróć jutro/);
+  assert.throws(() => f.act(1, 'start'), /Wróć jutro/);
+  assert.equal(f.heist.state(1).me.coins, 500);
+  assert.equal(f.db.prepare("SELECT COUNT(*) n FROM heist_activity WHERE kind = 'extra_run'").get().n, 1);
+  // Nowy dzień: znów trzy darmowe, dokupienie od zera.
+  f.clock('2026-11-24T10:00:00+01:00');
+  const next = f.heist.state(1).daily;
+  assert.equal(next.allowed, E.DAILY_RUNS);
+  assert.equal(next.extra_bought, 0);
+});
+
+test('the Heist wardrobe sells only Heist costumes for Heist coins and wears them at once', t => {
+  const f = fixture(t);
+  const shop = f.heist.state(1).wardrobe.items;
+  const forSale = shop.filter(i => i.season === 'heist');
+  assert.ok(forSale.length >= 8);
+  assert.ok(!shop.some(i => i.season === 'klasyka' && !i.owned), 'old season costumes are not for sale');
+  const hat = forSale.find(i => i.id === 'santa_hat');
+  // Saldo węży (sl_state.balance = 150 u gracza 1) nie płaci za garderobę Skoku.
+  assert.throws(() => f.act(1, 'costume', { item: 'santa_hat' }), /Za mało coins/);
+  assert.equal(f.db.prepare('SELECT balance FROM sl_state WHERE player_id = 1').get().balance, 150);
+  f.db.prepare('UPDATE heist_profiles SET coins = ? WHERE player_id = 1').run(hat.price + 7);
+  const points = f.heist.state(1).me.points;
+  assert.equal(f.act(1, 'costume', { item: 'santa_hat' }).kind, 'costume');
+  const g = f.heist.state(1);
+  assert.equal(g.me.coins, 7);
+  assert.equal(g.me.points, points);
+  assert.equal(g.me.costume.hat, 'santa_hat');
+  assert.equal(f.db.prepare('SELECT balance FROM sl_state WHERE player_id = 1').get().balance, 150);
+  assert.throws(() => f.act(1, 'costume', { item: 'santa_hat' }), /już masz/);
+  for (const item of ['golden_laurel', 'candy_hunter_prize', 'beret', 'nope']) {
+    f.db.prepare('UPDATE heist_profiles SET coins = 1000 WHERE player_id = 1').run();
+    assert.throws(() => f.act(1, 'costume', { item }));
+    assert.equal(f.heist.state(1).me.coins, 1000, `${item} must not cost anything`);
+  }
+  // Garderoba działa też poza godzinami gry, jak tytuły.
+  f.clock('2026-11-23T21:00:00+01:00');
+  f.act(1, 'costume', { item: 'loot_bag' });
+  assert.equal(f.heist.state(1).me.costume.gadget, 'loot_bag');
 });
 
 test('after downtime, auto-banking belongs to the original week and every participant keeps an unseen finale', t => {
@@ -219,7 +289,7 @@ test('hours migration replaces old overrides once and preserves settled weeks', 
 
 test('inactive historical accounts do not inflate the shared goal', t => {
   const f = fixture(t,{recentMoves:[[1,'2026-11-20'],[2,'2026-11-21'],[3,'2026-08-01']]});
-  assert.equal(f.heist.state(1).week.goal, 800);
+  assert.equal(f.heist.state(1).week.goal, 2 * E.VAULT_PER_PLAYER);
 });
 
 test('shared-vault and weekly Discord events are emitted once after settlement', t => {
@@ -568,4 +638,19 @@ test('no gift on a weekend without weekend play', t => {
   const f = fixture(t);
   f.clock('2026-11-28T10:00:00+01:00');
   assert.equal(f.heist.state(1).gift.status, 'none');
+});
+
+test('a caught step records the room that was entered, with its style and shown risk', t => {
+  const f = fixture(t);
+  f.act(1, 'start');
+  const g = f.heist.state(1);
+  const room = g.board.nodes[0].links.find(id => id !== 0);
+  const shown = g.board.nodes[room].entry_options.find(o => o.style === 'bold').risk;
+  f.random(0);
+  assert.equal(f.act(1, 'explore', { style: 'bold', to_node: room }).kind, 'caught');
+  const step = f.db.prepare('SELECT * FROM heist_steps ORDER BY rowid DESC LIMIT 1').get();
+  assert.equal(step.node, room);
+  assert.equal(step.style, 'bold');
+  assert.equal(step.risk, shown);
+  assert.equal(f.heist.state(1).me.position, 0);
 });
