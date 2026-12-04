@@ -219,7 +219,10 @@ const HEIST_OFFICE = (() => {
 
   // Którędy idzie się między dwoma pokojami: korytarzem (null), środkowymi schodami
   // ('mid') albo kręconymi ('right'). Krawędzie pochodzą z `links` w TACTICAL_ROOMS.
-  const VIA = { '0-2': 'right', '1-4': 'mid', '2-4': 'mid', '3-4': 'mid', '1-5': 'mid', '4-5': 'mid', '0-5': 'right', '2-5': 'right' };
+  // Brak pary = ten sam poziom, idzie się korytarzem. Pary z różnych poziomów muszą tu być,
+  // inaczej trasa domyślnie pójdzie kręconymi schodami.
+  const VIA = { '0-1': 'mid', '0-2': 'right', '0-3': 'mid', '1-3': 'mid', '1-4': 'mid', '2-3': 'mid', '2-4': 'mid', '3-4': 'mid',
+    '1-5': 'mid', '4-5': 'mid', '0-5': 'right', '2-5': 'right' };
   const viaOf = (a, b) => VIA[`${Math.min(a, b)}-${Math.max(a, b)}`] || null;
   const climb = (via, z) => {
     if (via === 'mid') return [[7.5, BK + .25, z], [7.5, D - .55, z + FH]];
@@ -582,9 +585,11 @@ const HEIST_OFFICE = (() => {
     }).join('');
     for (const hit of svg.querySelectorAll('.o-hit')) {
       const id = +hit.dataset.officeNode, n = s.nodes[id], reach = hereNode.links.includes(id);
+      // Atak sięga tylko sąsiednich pokoi (`near`), choć wejść można wszędzie.
+      const near = (hereNode.near || hereNode.links).includes(id);
       hit.classList.toggle('can', reach && !n.locked && !s.armed && !!s.routes);
       hit.classList.toggle('locked', reach && !!n.locked && !s.armed);
-      hit.classList.toggle('attack', !!s.armed && reach);
+      hit.classList.toggle('attack', !!s.armed && near);
       hit.classList.toggle('mine', id === here);
       hit.classList.toggle('selected', id === s.selected);
     }

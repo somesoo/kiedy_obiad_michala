@@ -433,13 +433,10 @@ test('map has exactly n+5 connected places and narrows toward the vault', () => 
     assert.equal(b.nodes.reduce((sum, node) => sum + node.capacity, 0), n + 5);
     assert.equal(b.layer_sizes.at(-1), 1);
     b.layer_sizes.forEach((width, i) => { if (i) assert.ok(width <= b.layer_sizes[i - 1]); });
-    // Połączenia są obustronne poza Biurem prezesa: z niego wychodzi się wszędzie,
-    // a wchodzi tylko z Sekretariatu.
-    for (const node of b.nodes) for (const next of node.links) {
-      if (node.id !== E.CEO_ROOM) assert.ok(b.nodes[next].links.includes(node.id));
+    // Z każdego pokoju jednym krokiem do każdego innego (bez pętli w miejscu).
+    for (const node of b.nodes) {
+      assert.deepEqual(node.links, b.nodes.map(m => m.id).filter(id => id !== node.id));
     }
-    assert.deepEqual(b.nodes.filter(n => n.links.includes(E.CEO_ROOM)).map(n => n.id), [3]);
-    assert.deepEqual(b.nodes[E.CEO_ROOM].links, [0, 1, 2, 3, 4]);
     while (queue.length) for (const next of b.nodes[queue.shift()].links) if (!seen.has(next)) { seen.add(next); queue.push(next); }
     assert.equal(seen.size, b.nodes.length);
   }
@@ -465,7 +462,7 @@ test('weekly map counts distinct real players over seven days, includes Wordle, 
   assert.equal(f.heist.state(1).me.coins, 0);
 });
 
-test('armed attacks require a connected neighboring room and invalid casts spend nothing', t => {
+test('armed attacks reach only neighboring rooms even though you can walk anywhere, and invalid casts spend nothing', t => {
   const f = fixture(t, { recentMoves: [[1, '2026-11-23'], [2, '2026-11-23'], [3, '2026-11-23'], [4, '2026-11-23']] });
   f.db.exec('UPDATE snakes.heist_profiles SET coins = 200');
   f.db.exec('INSERT INTO snakes.heist_shields VALUES (2)');
@@ -486,8 +483,10 @@ test('armed attacks require a connected neighboring room and invalid casts spend
   assert.deepEqual(f.heist.action(1, request), result);
   assert.equal(f.heist.state(1).me.coins, 170);
   assert.equal(f.heist.state(2).shop.shield, false);
-  // Sekretariat nie ma przejścia do Sali konferencyjnej.
+  // Z Sekretariatu wejdziesz do Sali, ale zaatakować jej nie sięgniesz.
   f.db.prepare('UPDATE snakes.heist_profiles SET position = 3 WHERE player_id = 1').run();
+  assert.ok(f.heist.state(1).board.nodes[3].links.includes(2));
+  assert.equal(f.heist.state(1).board.players.find(p => p.player_id === 2).can_attack, false);
   assert.throws(() => f.act(1, 'attack', { item: 'curse', target_id: 2 }), /poza zasięgiem/);
 });
 
@@ -580,29 +579,29 @@ test('lobby shows all players active in the last three calendar days, without du
 
 test('tactical rooms offer branching routes and destination-specific rewards and risks', t => {
   const f=fixture(t);f.act(1,'start');const state=f.heist.state(1);
-  assert.deepEqual(state.board.nodes[0].links,[2,4]);
+  assert.deepEqual(state.board.nodes[0].links,[1,2,3,4,5]);
   const kitchen=state.board.nodes[1].entry_options[0],meeting=state.board.nodes[2].entry_options[0];
   assert.ok(meeting.min>kitchen.min);assert.ok(meeting.risk>kitchen.risk);
   const first=f.act(1,'explore',{style:'careful',to_node:2});
   assert.ok(first.amount>=meeting.min&&first.amount<=meeting.max);
   assert.equal(f.heist.state(1).me.position,2);
-  assert.throws(()=>f.act(1,'explore',{style:'careful',to_node:3}),/połączony/);
-  const before=f.heist.state(1);assert.deepEqual(before.board.nodes[2].links,[0,1,4]);
+  assert.throws(()=>f.act(1,'explore',{style:'careful',to_node:2}),/połączony/);
+  const before=f.heist.state(1);assert.deepEqual(before.board.nodes[2].links,[0,1,3,4,5]);
   const retreat=f.act(1,'explore',{style:'careful',to_node:0});
   assert.equal(retreat.kind,'bank');assert.equal(retreat.amount,first.amount);
   assert.equal(f.heist.state(1).run,null);assert.equal(f.heist.state(1).me.position,0);
 });
 
-for (const version of [3, 4]) test(`tactical upgrade from v${version} preserves room IDs, coins, pending effects and crowns`, t => {
+for (const version of [3, 4, 5]) test(`tactical upgrade from v${version} preserves room IDs, coins, pending effects and crowns`, t => {
  const f=fixture(t);const g=f.heist.state(1);const old={...g.board,version,nodes:g.board.nodes.map(n=>({...n,links:[]}))};
  f.db.prepare('UPDATE snakes.heist_maps SET layout=?').run(JSON.stringify(old));
  f.db.exec('UPDATE snakes.heist_profiles SET position=4,coins=123 WHERE player_id=1');
- const next=f.heist.state(1);assert.equal(next.board.version,5);assert.equal(next.me.position,4);assert.equal(next.me.coins,123);
- assert.equal(next.crowning.key,g.crowning.key);assert.deepEqual(next.board.nodes[4].links,[0,1,2,3]);
+ const next=f.heist.state(1);assert.equal(next.board.version,6);assert.equal(next.me.position,4);assert.equal(next.me.coins,123);
+ assert.equal(next.crowning.key,g.crowning.key);assert.deepEqual(next.board.nodes[4].links,[0,1,2,3,5]);
  assert.equal(next.board.nodes[3].name,'Sekretariat');
 });
 
-test('the CEO office opens only as the 3rd–5th entry, from the front desk, and leads anywhere in one step', t => {
+test('the CEO office opens only as the 3rd–5th entry and leads anywhere in one step', t => {
   const f = fixture(t);
   f.act(1, 'start');
   assert.equal(f.heist.state(1).board.nodes[5].locked, true);
