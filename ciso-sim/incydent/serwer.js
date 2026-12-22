@@ -42,7 +42,10 @@ function zapisz(g) {
 const teraz = m => (Date.now() - m.t0) / 60000;
 for (const f of fs.readdirSync(DIR).filter(f => f.endsWith('.json'))) {
   const meta = JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8'));
-  gry.set(meta.gracz, { meta, S: X.odtworz({ poziom: meta.poziom, seed: meta.seed }, scenDla(meta.poziom), meta.ops, teraz(meta)) });
+  // Po zmianie scenariusza stara gra może się nie odtworzyć. Jeden taki plik nie może zatrzymać serwera
+  // wszystkim: odkładamy go obok (nie kasujemy), a gracz zaczyna od nowa.
+  try { gry.set(meta.gracz, { meta, S: X.odtworz({ poziom: meta.poziom, seed: meta.seed, czas_wskazowki: meta.czas_wskazowki ?? 0 }, scenDla(meta.poziom), meta.ops, teraz(meta)) }); }
+  catch (e) { console.error(`Gra „${meta.gracz}" nie pasuje do obecnego scenariusza, odkładam: ${e.message}`); fs.renameSync(path.join(DIR, f), path.join(DIR, `${f}.odlozona-${meta.id}`)); }
 }
 
 async function nowaGra(gracz, poziom) {
@@ -56,12 +59,13 @@ async function nowaGra(gracz, poziom) {
     if (stara.S.koniec || stara.S.t >= 2 || stara.S.ops.length) rejestr.zanotuj(stara.meta, stara.S);
     gry.delete(gracz);
   }
-  await SIEM.przygotuj(es, gracz);
+  const indeksy = !!scenDla(poziom).poziomy[poziom].indeksy;
+  await SIEM.przygotuj(es, gracz, indeksy);
   await SOAR.archiwizuj(soar(G.org));
   const wzor = { samouczek: PB.szablonSamouczka, podstawowy: PB.szablonPodstawowy }[poziom];
   if (wzor) await soar(G.org)('POST', '/api/v1/caseTemplate', wzor(gracz), { wolno: [400] });
-  const meta = { id: crypto.randomBytes(5).toString('hex'), gracz, login: G.login, org: G.org, poziom, seed: crypto.randomBytes(6).toString('hex'), t0: Date.now(), ops: [], wyslane: { logi: 0, alerty: 0, zadania: 0, cele: 0, wyniki: 0 }, sprawa: null };
-  const g = { meta, S: X.nowy({ poziom, seed: meta.seed }, scenDla(poziom)) };
+  const meta = { id: crypto.randomBytes(5).toString('hex'), gracz, login: G.login, org: G.org, poziom, seed: crypto.randomBytes(6).toString('hex'), czas_wskazowki: scenDla(poziom).poziomy[poziom].czas_wskazowki ?? 0, indeksy, t0: Date.now(), ops: [], wyslane: { logi: 0, alerty: 0, zadania: 0, cele: 0, uruchom: 0, wyniki: 0 }, sprawa: null };
+  const g = { meta, S: X.nowy({ poziom, seed: meta.seed, czas_wskazowki: meta.czas_wskazowki }, scenDla(poziom)) };
   gry.set(gracz, g); zapisz(g);
   await wyslij(g);
 }
@@ -79,12 +83,15 @@ function wyslij(g) {
       while (meta.sprawa && w.zadania < S.zadaniaSoar.length) { await SOAR.zadanie(api, meta.sprawa, PB.zadanie(meta.gracz, S.zadaniaSoar[w.zadania].id)); w.zadania++; }
       // `?? 0`: sesje sprzed tej zmiany nie mają tego kursora.
       while (meta.sprawa && (w.cele ?? 0) < S.celeSoar.length) { await SOAR.oznacz(api, meta.sprawa, S.celeSoar[w.cele ?? 0]); w.cele = (w.cele ?? 0) + 1; }
+      while (meta.sprawa && (w.uruchom ?? 0) < S.uruchomSoar.length) { await SOAR.uruchom(api, meta.sprawa, S.scen.playbooki[S.uruchomSoar[w.uruchom ?? 0].pb].nazwa); w.uruchom = (w.uruchom ?? 0) + 1; }
       while (w.wyniki < S.wyniki.length) { const r = S.wyniki[w.wyniki]; if (r.zrodlo) await SOAR.wpis(api, r.zrodlo, `${r.ok ? '✅' : '⚠️'} **T+${Math.floor(r.t)} min** ${r.tekst}`); w.wyniki++; }
     }),
   ]).then(() => { g.wysylka = null; if (gry.get(meta.gracz) === g) zapisz(g); });
   return g.wysylka;
 }
-const zaległe = g => { const w = g.meta.wyslane; return w.logi < g.S.logi.length || w.alerty < g.S.alerty.length || w.zadania < g.S.zadaniaSoar.length || (w.cele ?? 0) < g.S.celeSoar.length || w.wyniki < g.S.wyniki.length; };
+const zaległe = g => { const w = g.meta.wyslane; return w.logi < g.S.logi.length || w.alerty < g.S.alerty.length || w.zadania < g.S.zadaniaSoar.length || (w.cele ?? 0) < g.S.celeSoar.length || (w.uruchom ?? 0) < g.S.uruchomSoar.length || w.wyniki < g.S.wyniki.length; };
+// Gracza usuniętego z konsoli (lo-gra usun) nie trzymamy dalej: jego gra straszyłaby na ekranie w sali.
+setInterval(() => { const G = gracze(); for (const n of gry.keys()) if (!Object.hasOwn(G, n)) { gry.delete(n); fs.rmSync(plikSesji(n), { force: true }); } }, 30000);
 setInterval(() => { for (const g of gry.values()) { if (!g.S.koniec) X.przesun(g.S, teraz(g.meta)); if (g.S.koniec && !g.zanotowana) { rejestr.zanotuj(g.meta, g.S); g.zanotowana = true; } if (zaległe(g)) wyslij(g); } }, 3000);
 
 function operacja(gracz, op) {
@@ -125,15 +132,17 @@ const cialo = req => new Promise((ok, zle) => {
   req.on('end', () => { try { ok(d ? JSON.parse(d) : {}); } catch { zle(X.odmowa('to nie jest JSON', 400)); } });
   req.on('error', zle);
 });
-const PLIKI = { '/lo/': ['index.html', 'text/html'], '/lo/ranking': ['ranking.html', 'text/html'], '/lo/ranking.js': ['ranking.js', 'text/javascript'], '/lo/ranking.css': ['ranking.css', 'text/css'], '/lo/admin': ['admin.html', 'text/html'], '/lo/admin.js': ['admin.js', 'text/javascript'], '/lo/gra.js': ['gra.js', 'text/javascript'], '/lo/samouczek.js': ['samouczek.js', 'text/javascript'], '/lo/gra.css': ['gra.css', 'text/css'], '/lo/scena.svg': ['scena.svg', 'image/svg+xml'], ...Object.fromEntries(['szyld-300', 'szyld-700', 'tekst-400', 'tekst-600'].map(k => [`/lo/kroje/${k}.woff`, [`kroje/${k}.woff`, 'font/woff']])) };
+const PLIKI = { '/lo/': ['index.html', 'text/html'], '/lo/ranking': ['ranking.html', 'text/html'], '/lo/ranking.js': ['ranking.js', 'text/javascript'], '/lo/ranking.css': ['ranking.css', 'text/css'], '/lo/admin': ['admin.html', 'text/html'], '/lo/admin.js': ['admin.js', 'text/javascript'], '/lo/gra.js': ['gra.js', 'text/javascript'], '/lo/samouczek.js': ['samouczek.js', 'text/javascript'], '/lo/gra.css': ['gra.css', 'text/css'], '/lo/siem': ['siem.html', 'text/html'], '/lo/siem.js': ['siem.js', 'text/javascript'], '/lo/siem.css': ['siem.css', 'text/css'], '/lo/sciagi.js': ['sciagi.js', 'text/javascript'], '/lo/okna.js': ['okna.js', 'text/javascript'], '/lo/scena.svg': ['scena.svg', 'image/svg+xml'], ...Object.fromEntries(['szyld-300', 'szyld-700', 'tekst-400', 'tekst-600'].map(k => [`/lo/kroje/${k}.woff`, [`kroje/${k}.woff`, 'font/woff']])) };
 
+// Taśma z logami na ekranie gry: to samo, co właśnie poszło do SIEM-a, bez pytania SIEM-a co 3 sekundy za każdego gracza.
+const naZywo = S => ({ ile: S.logi.length, minuta: S.logi.slice(-200).filter(l => l.t > S.t - 1).length, ostatnie: S.logi.slice(-40).map(l => ({ n: l.n, t: l.t, skad: l.event.dataset, tekst: l.message })) });
 // `t` z silnika skacze co KROK (15 s), `zegar` to prawdziwy czas: bez niego odliczanie na ekranie cofałoby się.
 function stan(gracz) {
   const g = gry.get(gracz), G = gracze()[gracz];
-  const baza = { gracz, soar: { login: G.login, org: G.org, adres: process.env.LO_SOAR_PUBLICZNY || '/base/' }, siem: { konto: G.org, indeks: `${G.org}-*`, adres: process.env.LO_SIEM_PUBLICZNY || null, gui: process.env.LO_SIEM_GUI || null }, scenariusz: { tytul: scen.tytul, firma: scen.firma, wstep: scen.wstep, sciaga: scen.sciaga, poziomy: Object.entries(scen.poziomy).map(([id, p]) => ({ id, nazwa: p.nazwa, opis: p.opis })) } };
+  const baza = { gracz, soar: { login: G.login, org: G.org, adres: process.env.LO_SOAR_PUBLICZNY || '/base/' }, siem: { konto: G.org, indeks: `${G.org}-*`, adres: process.env.LO_SIEM_PUBLICZNY || null, gui: process.env.LO_SIEM_GUI || null, wzorce: g?.meta.indeksy ? [...SIEM.INDEKSY, 'alerty'] : null }, scenariusz: { tytul: scen.tytul, firma: scen.firma, wstep: scen.wstep, sciaga: scen.sciaga, poziomy: Object.entries(scen.poziomy).map(([id, p]) => ({ id, nazwa: p.nazwa, opis: p.opis })) } };
   if (!g) return { ...baza, gra: null };
   if (!g.S.koniec) X.przesun(g.S, teraz(g.meta));
-  return { ...baza, gra: { ...X.widok(g.S), zegar: Math.min(teraz(g.meta), X.LIMIT), start: g.meta.t0, sprawa: g.meta.sprawa, opoznienie: Object.entries(g.blad || {}).filter(([, b]) => b).map(([k]) => k) } };
+  return { ...baza, gra: { ...X.widok(g.S), zegar: Math.min(teraz(g.meta), X.LIMIT), start: g.meta.t0, sprawa: g.meta.sprawa, naZywo: naZywo(g.S), opoznienie: Object.entries(g.blad || {}).filter(([, b]) => b).map(([k]) => k) } };
 }
 
 const TRASY = {
@@ -163,6 +172,16 @@ const TRASY = {
   'GET /lo/api/admin': async req => { ktoTo(req, true); return panel(); },
   'POST /lo/api/admin/zatwierdz': async req => { ktoTo(req, true); for (const n of lista((await cialo(req)).nicki)) rejestr.zatwierdz(n); return panel(); },
   'POST /lo/api/admin/odrzuc': async req => { ktoTo(req, true); for (const n of lista((await cialo(req)).nicki)) rejestr.odrzuc(n); return panel(); },
+  'POST /lo/api/siem': async req => {
+    const gracz = ktoTo(req), { q, minuty, zrodlo = null } = await cialo(req);
+    if (typeof q !== 'string' || q.length > 1000 || ![0, 60, 1440].includes(minuty)) throw X.odmowa('złe zapytanie', 400);
+    const indeksy = !!gry.get(gracz)?.meta.indeksy;
+    if (indeksy && zrodlo === null) throw X.odmowa('Wybierz wzorzec indeksu.');
+    if (zrodlo !== null && ![...(indeksy ? SIEM.INDEKSY : SIEM.ZRODLA), 'alerty'].includes(zrodlo)) throw X.odmowa('nie ma takiego źródła', 400);
+    const r = await SIEM.szukaj(es, gracz, q.trim(), minuty, zrodlo, indeksy);
+    if (!r) throw X.odmowa('SIEM nie rozumie tego zapytania. Sprawdź cudzysłowy i nawiasy.', 400);
+    return { ...r, indeksy };
+  },
   'GET /lo/api/stan': async req => stan(ktoTo(req)),
   'POST /lo/api/start': async req => {
     const gracz = ktoTo(req), { poziom } = await cialo(req);
@@ -174,7 +193,7 @@ const TRASY = {
   'POST /lo/api/ruch': async req => {
     const gracz = ktoTo(req), { op, id, odpowiedz } = await cialo(req);
     // Playbooków stąd nie ma: akcje techniczne robi się w SOAR-ze.
-    if (!['decyzja', 'ustalenie', 'podpowiedz', 'wskazowka', 'przygotuj', 'pomin', 'koniec'].includes(op)) throw X.odmowa('nieznany ruch', 400);
+    if (!['decyzja', 'ustalenie', 'podpowiedz', 'wskazowka', 'przygotuj', 'uruchom', 'pomin', 'koniec'].includes(op)) throw X.odmowa('nieznany ruch', 400);
     const r = operacja(gracz, { op, ...(id !== undefined ? { id: String(id) } : {}), ...(odpowiedz !== undefined ? { odpowiedz } : {}) });
     return { ...r, stan: stan(gracz) };
   },

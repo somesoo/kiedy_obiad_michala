@@ -72,17 +72,18 @@
         <details id="starsze"><summary></summary><ol></ol></details></section>
       <div class="ruchy">
         <section id="s-ustalenia"><h2>Szukaj w SIEM-ie</h2><p class="opis">Znajdź odpowiedź w logach i wpisz ją tutaj.</p>
+          <button id="do-siem" class="przycisk">Otwórz SIEM</button>
           <ul id="t-trop" class="trwa"></ul><div id="ustalenia"></div><dl id="ustalone"></dl>
-          <details id="siem-pomoc"><summary>Jak zapytać SIEM</summary><div></div></details>
-          <details id="sciaga"><summary>Ściąga: serwery i kody</summary><div></div></details></section>
+          <p><button type="button" class="link" id="pomoc-siem">Ściąga: gotowe zapytania</button></p></section>
         <section id="s-decyzje"><h2>Zadzwoń i zdecyduj</h2><p class="opis">Telefon jest jeden, więc jedna rzecz naraz.</p>
           <ul id="t-telefon" class="trwa"></ul><ul id="decyzje"></ul>
           <details id="ksiazka"><summary></summary><ul></ul></details>
           <details id="zalatwione"><summary></summary><ul></ul></details></section>
         <section id="s-dzialaj"><h2>Działaj w SOAR-ze</h2><p class="opis">Zaznacz cel jako IOC i uruchom zadanie. Wynik wróci tutaj.</p>
-          <ul id="t-playbook" class="trwa"></ul><a id="do-soara" class="przycisk" target="_blank" rel="noopener"></a><p id="soar-login"></p>
-          <ul id="zadania"></ul></section>
+          <ul id="t-playbook" class="trwa"></ul><button id="do-soara" class="przycisk"></button><p id="soar-login"></p>
+          <ul id="zadania"></ul><p><button type="button" class="link" id="pomoc-soar">Ściąga: jak uruchomić zadanie</button></p></section>
       </div>
+      <section id="tasma" aria-label="Logi na żywo"><header><h2>Logi na żywo</h2><p id="tasma-ile"></p><button type="button" class="link" id="tasma-siem">Szukaj w nich</button></header><ol></ol></section>
     </div>
   </div>
 </div>
@@ -90,6 +91,9 @@
 <main id="wynik" hidden></main>
 <div id="dymek" role="status" aria-live="polite"></div>
 <dialog id="pytanie"><p></p><div><button value="nie">Wróć</button><button value="tak" class="glowny">Tak</button></div></dialog>
+<dialog id="haslo-soar"><form><p>Podaj hasło do gry, a SOAR otworzy się już zalogowany.</p><input name="haslo" type="password" autocomplete="current-password" aria-label="Hasło" required><p class="blad" role="alert"></p><div><button type="button" id="soar-nie">Wróć</button><button class="glowny">Otwórz SOAR</button></div></form></dialog>
+<script src="okna.js"></script>
+<script src="sciagi.js"></script>
 <script src="samouczek.js"></script>
 <script src="gra.js"></script>
 </body>

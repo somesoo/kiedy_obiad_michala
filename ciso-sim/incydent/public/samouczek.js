@@ -7,30 +7,33 @@ const KROKI = [
   { tytul: 'Szpital', cel: '#szpital', tresc: () => ['Każde okno to jeden system. Gdy świeci, działa. Gdy zgaśnie, jest odcięty, także przez Ciebie. Czerwony jest zaszyfrowany.'] },
   { tytul: 'Co się dzieje', cel: '#s-rozmowy', tresc: () => ['Tu odzywają się ludzie, SIEM i SOAR. Najnowsze jest zawsze największe. Właśnie przyszedł próbny alarm z sali szkoleń.'] },
   { tytul: 'Zadzwoń', cel: '#s-decyzje', gotowe: g => g.decyzje.some(d => d.t !== null), tresc: g => ['Zanim coś odetniesz, zapytaj, komu to zaszkodzi. Kliknij „Zadzwoń do informatyka".', 'Telefon jest jeden: dopóki trwa rozmowa, nie zadzwonisz nigdzie indziej.', g.linia && czekam('Rozmowa trwa pół minuty…')] },
-  { tytul: 'Znajdź ślad w SIEM-ie', cel: '#s-ustalenia', gotowe: g => g.ustalenia.every(u => u.ustalone), tresc: () => ['Sprawdź, kto zalogował się na komputer w sali szkoleń. Wpisz to zapytanie w SIEM-ie:', ...polecenia('host.name:"ZAL-SZK-01" AND event.code:"4624"'),
-    'Nazwa konta stoi w treści zdarzenia. Wpisz ją pod pytaniem i kliknij „Sprawdź".'] },
+  { tytul: 'Znajdź ślad w SIEM-ie', cel: '#s-ustalenia', gotowe: g => g.ustalenia.every(u => u.ustalone), tresc: () => ['Sprawdź, kto zalogował się na komputer w sali szkoleń. To zapytanie do SIEM-u:', ...polecenia('host.name:"ZAL-SZK-01" AND event.code:"4624"'),
+    'Nazwa stoi w kolumnie „Konto". Wpisz ją pod pytaniem i kliknij „Sprawdź".'] },
   { tytul: 'Zaznacz cel w SOAR-ze', cel: '#s-dzialaj', gotowe: g => g.playbooki.length > 0, tresc: g => [
-    lista(['Otwórz ', g.sprawa ? odnosnik(`${stan.soar.adres}#/case-observables/${g.sprawa}`, 'sprawę z ćwiczenia, zakładkę Observables') : 'sprawę z ćwiczenia w SOAR-ze, zakładkę Observables', '. SOAR poprosi o logowanie: nazwa stoi w polu „Działaj w SOAR-ze", hasło jest to samo.'],
+    el('button', { type: 'button', onclick: () => otworzSoar('observables') }, 'Otwórz sprawę w SOAR-ze'),
+    lista(['Sprawa otworzy się w nowej karcie, na zakładce ', el('b', {}, 'Observables'), '. Przewiń do listy.'],
       ['Kliknij ', el('b', {}, 'ZAL-SZK-01'), ' i zaznacz gwiazdkę przy „Jest IOC" (Is IOC). To znaczy: na tym mają działać playbooki.'],
-      ['Przejdź do zakładki ', el('b', {}, 'Zadania'), ' (Tasks). W wierszu „Izolacja hosta" kliknij zębatkę „Uruchom responder" (Run responder).'],
-      ['Wybierz ', el('b', {}, 'RunWorkflow_1_1'), ' i potwierdź.']),
+      ['Przejdź do zakładki ', el('b', {}, 'Zadania'), ' (Tasks) i kliknij tak:']), rysunekSoar('Izolacja hosta'),
     czekam('Czekam na wynik z SOAR-a. Po uruchomieniu trwa to zwykle kilkanaście sekund, czasem do minuty.')] },
   { tytul: 'Zobacz skutek', cel: '#szpital', gotowe: g => g.playbooki.some(p => p.ok) ? null : false, tresc: g => (g.playbooki.some(p => p.ok)
     ? ['Sala szkoleń zgasła, a wynik jest też w dzienniku zadania w SOAR-ze. SIEM również to widzi:', ...polecenia('event.dataset:"edr.response"')]
     : [el('p', { className: 'zle-poszlo' }, g.playbooki.at(-1).tekst), 'Popraw to w sprawie i uruchom zadanie jeszcze raz.', czekam('Czekam na kolejną próbę…')]) },
-  { tytul: 'Umiesz już wszystko', tresc: () => ['W grze zegar płynie i nie da się go zatrzymać, a po drugiej stronie jest ktoś, kto zauważy, że go odcinasz.', 'Komputer zaznaczasz tak jak tutaj. Konto dodajesz jako obserwablę typu „other" z tagiem „konto", a adres jako „ip". Każdą zaznaczasz jako IOC.'], przycisk: 'Przejdź do gry' },
+  { tytul: 'Umiesz już wszystko', tresc: () => ['W grze zegar płynie i nie da się go zatrzymać, a po drugiej stronie jest ktoś, kto zauważy, że go odcinasz.', 'Komputer zaznaczasz tak jak tutaj. Konto dodajesz jako obserwablę typu „other" z tagiem „konto", a adres jako „ip". Każdą zaznaczasz jako IOC.', 'Przy prawej krawędzi masz dwie wysuwane ściągi: zapytania do SIEM-u i klikanie w SOAR-ze.'], przycisk: 'Przejdź do gry' },
 ];
 const czekam = tekst => el('p', { className: 'czekam' }, tekst);
-const odnosnik = (href, tekst) => el('a', { href, target: '_blank', rel: 'noopener' }, tekst);
 const lista = (...punkty) => el('ol', {}, ...punkty.map(p => el('li', {}, ...p)));
 
 // Zapytanie do GUI i to samo przez API. Cudzysłowy w wersji curl znikają, bo inaczej każda powłoka
 // chciałaby innego ich zapisu; dla tych pól wynik jest ten sam. Ukośnik (np. 10.20.0.0/16) bez cudzysłowu
 // zaczyna w SIEM-ie wyrażenie regularne, więc dostaje przed siebie znak „\”.
 function polecenia(q) {
-  const konto = stan.siem.konto, adres = `${stan.siem.adres || `http://${location.hostname}:9200`}/${konto}-siem/_search?size=10&pretty&sort=@timestamp:desc&filter_path=hits.hits._source.message,hits.hits._source.user`;
+  const pole = tekst => { const c = el('code', {}, tekst); return el('div', { className: 'polecenie' }, c, el('div', {}, el('button', { type: 'button', className: 'glowny', onclick: () => otworzSiem(q) }, stan.siem.gui ? 'Otwórz SIEM' : 'Szukaj w SIEM-ie'), el('button', { type: 'button', onclick: () => kopiuj(tekst, c) }, 'Kopiuj'))); };
+  return [pole(q)];
+}
+function zTerminala(q) {
+  const konto = stan.siem.konto, adres = `${stan.siem.adres || `http://${location.hostname}:9200`}/${konto}-${stan.siem.wzorce ? 'windows' : 'siem'}/_search?size=10&pretty&sort=@timestamp:desc&filter_path=hits.hits._source.message,hits.hits._source.user`;
   const pole = tekst => { const c = el('code', {}, tekst); return el('div', { className: 'polecenie' }, c, el('button', { type: 'button', onclick: () => kopiuj(tekst, c) }, 'Kopiuj')); };
-  return [pole(q), el('details', {}, el('summary', {}, 'Nie masz okna SIEM-u? Zapytaj z terminala'), pole(`curl -u ${konto} -G "${adres}" --data-urlencode "q=${q.replaceAll('"', '').replaceAll('/', '\\/')}"`), el('p', {}, 'Zapyta o hasło, to samo co do gry. W PowerShellu wpisz curl.exe zamiast curl.'))];
+  return el('details', {}, el('summary', {}, 'Zapytania z terminala'), el('p', {}, `Konto ${konto}, indeks ${stan.siem.indeks}.`), pole(`curl -u ${konto} -G "${adres}" --data-urlencode "q=${q.replaceAll('"', '').replaceAll('/', '\\/')}"`), el('p', {}, 'Zapyta o hasło, to samo co do gry. W PowerShellu wpisz curl.exe zamiast curl.'));
 }
 async function kopiuj(tekst, wezel) {
   try { await navigator.clipboard.writeText(tekst); dymek('Skopiowane.'); }
@@ -68,6 +71,14 @@ function wskaz(cel, przewin = true) {
 const POLA = { siem: '#s-ustalenia', telefon: '#s-decyzje', soar: '#s-dzialaj' };
 const kiedyLog = t => { const d = new Date(stan.gra.start + t * 60000), dzis = d.toDateString() === new Date().toDateString(); return d.toLocaleString('pl-PL', { ...(dzis ? {} : { day: '2-digit', month: '2-digit' }), hour: '2-digit', minute: '2-digit' }); };
 let ostatniKrok = '';
+function tikWskazowki() {
+  const l = stan?.gra?.krok?.laduje, e = $('#przewodnik .laduje');
+  if (!l || !e) return;
+  const t = (performance.now() - zegarOd) / 60000, z = l.do - t;
+  e.querySelector('progress').value = Math.min(1, Math.max(0, (t - l.od) / (l.do - l.od)));
+  e.querySelector('span').textContent = z > 0 ? `jeszcze ${minSek(z)}` : 'już jest…';
+  if (z <= 0 && !l.pytano) { l.pytano = true; odswiez(); }
+}
 function prowadzenie(p, g) {
   const k = g.krok, odcisk = JSON.stringify([g.start, k, !!g.linia, g.sprawa]);
   if (odcisk === narysowany) return;
@@ -77,22 +88,23 @@ function prowadzenie(p, g) {
   const akcja = a => {
     if (!a) return null;
     const { nazwa, zrobione, ...op } = a, zajety = op.op === 'decyzja' && !!g.linia;
-    if (op.op === 'przygotuj') op.id = k.id;
-    return el('button', { className: 'glowny', disabled: zrobione || zajety, onclick: () => ruch(op) }, zrobione ? 'Cele są zaznaczone' : zajety ? 'Telefon zajęty, zaraz się zwolni' : nazwa);
+    if (['przygotuj', 'uruchom'].includes(op.op)) op.id = k.id;
+    return el('button', { className: 'glowny', disabled: zrobione || zajety, onclick: () => ruch(op) }, zrobione ? (op.op === 'uruchom' ? 'Uruchamiam w SOAR-ze…' : 'Cele są zaznaczone') : zajety ? 'Telefon zajęty, zaraz się zwolni' : nazwa);
   };
-  const wsk = w => el('li', {}, el('p', {}, w.tekst), ...(w.zapytanie ? polecenia(w.zapytanie) : []),
-    w.logi.length > 0 && el('ul', { className: 'wiersze' }, ...w.logi.map(l => el('li', {}, el('b', {}, kiedyLog(l.t)), ' ', l.tekst))), akcja(w.akcja));
+  const wsk = w => el('li', {}, el('p', {}, w.tekst), ...(w.zapytanie ? polecenia(w.zapytanie) : []), w.soar && w.akcja && akcja(w.akcja), w.soar && el('button', { type: 'button', onclick: () => otworzSoar('tasks') }, 'Otwórz zadania w SOAR-ze'), w.soar && rysunekSoar(w.soar.zadanie),
+    w.logi.length > 0 && el('ul', { className: 'wiersze' }, ...w.logi.map(l => el('li', {}, el('b', {}, kiedyLog(l.t)), ' ', l.tekst))), !w.soar && akcja(w.akcja));
   const zostalo = k.id ? k.ile - k.wskazowki.length : 0;
   const procent = x => `${Math.round(x * 100)}%`;
-  const przycisk = !k.id || !zostalo ? null : el('button', { className: k.wskazowki.length ? '' : 'glowny', onclick: () => ruch({ op: 'wskazowka', id: k.id }) }, zostalo === 1 ? 'Pokaż gotowe rozwiązanie' : k.wskazowki.length ? 'Pokaż dokładniej' : 'Jak to zrobić?');
-  p.replaceChildren(...[el('p', { className: 'ktory' }, k.zrobione.length ? `Za Tobą: ${k.zrobione.length}` : 'Pierwszy krok'),
+  // Pasek zamiast przycisku: wskazówka już jedzie, a gracz widzi, ile ma czasu na własne szukanie.
+  const przycisk = !k.id || !zostalo ? null : k.laduje ? el('div', { className: 'laduje' }, el('div', {}, el('b', {}, 'Wskazówka się ładuje'), el('span', {})), el('progress', { max: 1, value: 0, 'aria-label': 'Wskazówka się ładuje' }), el('p', {}, 'Szukaj dalej. Jeśli znajdziesz wcześniej, nic nie kosztuje.')) : el('button', { className: k.wskazowki.length ? '' : 'glowny', onclick: () => ruch({ op: 'wskazowka', id: k.id }) }, zostalo === 1 ? 'Pokaż gotowe rozwiązanie' : k.wskazowki.length ? 'Pokaż dokładniej' : 'Jak to zrobić?');
+  p.replaceChildren(...[el('p', { className: 'ktory' }, `Krok ${k.zrobione.length + (k.id ? 1 : 0)}`),
     el('h2', {}, k.id ? k.tytul : k.wszystko ? 'Zrobione wszystko, co trzeba' : 'Chwila oddechu'),
     el('p', { className: 'po-co' }, k.id ? k.po_co : k.wszystko ? 'Popatrz jeszcze chwilę, czy nikt nie próbuje wrócić. Jeśli jest spokój, kliknij „Zakończ fazę ostrą" i zobacz, co naprawdę się stało.' : 'Na teraz nie ma nic pilnego. Kolejny krok pojawi się tu sam.'),
     k.id && el('ol', { className: 'wskazowki', 'aria-live': 'polite' }, ...k.wskazowki.map(wsk)),
-    k.id && k.pole === 'soar' && k.wskazowki.length > 0 && el('p', {}, odnosnik(`${stan.soar.adres}${g.sprawa ? `#/case-tasks/${g.sprawa}` : ''}`, 'Otwórz zadania w SOAR-ze'), ' (nowa karta)'),
-    k.id && el('p', { className: 'cena' }, k.po_nastepnej === null ? `Punkty za ten krok: ${procent(k.zostaje)}.` : `Punkty za ten krok: ${procent(k.zostaje)}. Po następnej wskazówce: ${procent(k.po_nastepnej)}.`),
+    k.id && el('p', { className: 'cena' }, k.po_nastepnej === null ? `Punkty za ten krok: ${procent(k.zostaje)}.` : `Punkty za ten krok: ${procent(k.zostaje)}. Po następnej wskazówce: ${procent(k.po_nastepnej)}. Ładuje się minutę.`),
     przycisk, k.mozna_pominac && el('button', { className: 'link', onclick: () => ruch({ op: 'pomin', id: k.id }) }, 'Zostaw to na później'),
     k.zrobione.length > 0 && el('details', { className: 'zrobione-kroki', open: zrobioneOtwarte }, el('summary', {}, 'Co już zrobione'), el('ul', {}, ...k.zrobione.map(t => el('li', {}, t))))].filter(Boolean));
+  tikWskazowki();
   wskaz(k.id ? POLA[k.pole] : null, nowy);
   if (nowy) p.scrollTop = 0; else p.querySelector('.wskazowki > li:last-child')?.scrollIntoView({ block: 'nearest' });
   if (nowy && k.pole === 'siem') otworzPytanie(k.id);

@@ -138,7 +138,7 @@ async function usun(gracz, zostawZgloszenie) {
   await krok('konto w SOAR-ze', () => adm('DELETE', `/api/v1/user/${gracz}@lo.local/force?organisation=${org}`, undefined, { wolno: [404] }));
   await krok('organizacja w SOAR-ze', () => adm('DELETE', `/api/v1/organisation/${org}?force=true`, undefined, { wolno: [404] }));
   await krok('organizacja w Cortexie', () => json(`${URL_CORTEX}/organization/${org}`, kluczCortexa(), 'DELETE', undefined, [404]));
-  await krok('indeksy w SIEM-ie', async () => { for (const co of ['siem', 'alerty']) await es('DELETE', `/${SIEM.indeks(gracz, co)}`, undefined, { wolno: [404] }); });
+  await krok('indeksy w SIEM-ie', async () => { for (const co of SIEM.WSZYSTKIE) await es('DELETE', `/${SIEM.indeks(gracz, co)}`, undefined, { wolno: [404] }); });
   await krok('konto w SIEM-ie', () => es('DELETE', '/_logserver/accounts', { username: org }, { wolno: [404] }).catch(e => { if (!e.message.includes('user does not exist')) throw e; }));
   await krok('rola w SIEM-ie', () => es('DELETE', '/_logserver/constraints', { roles: org }, { wolno: [404] }));
   console.log([`Usunięto gracza ${gracz}:`, ...raport].join('\n'));

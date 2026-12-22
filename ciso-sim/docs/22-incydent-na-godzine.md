@@ -13,7 +13,7 @@ Przed pierwszą grą jest samouczek: [`S02-samouczek.godzina.js`](../scenariusze
 
 | Element | Jak działa |
 |---|---|
-| Logi | prawdziwe dokumenty w Logserverze, w indeksach tylko tego gracza (`lo-<gracz>-siem`, `lo-<gracz>-alerty`). Na starcie jest historia, reszta **dochodzi w chwili, gdy się wydarza** |
+| Logi | prawdziwe dokumenty w Logserverze, w indeksach tylko tego gracza (`lo-<gracz>-…`). Na starcie jest historia, reszta **dochodzi w chwili, gdy się wydarza** |
 | Alerty, sprawy, zadania, obserwable | prawdziwe, w osobnej organizacji gracza w SOAR-ze |
 | Szablony spraw | `LO-dyzur-podstawowy` (trzy pierwsze zadania, kolejne dochodzą w trakcie) i `LO-ransomware-zaawansowany` (same narzędzia) |
 | Playbooki | 7 prawdziwych workflow w n8n, uruchamianych z zadania responderem RunWorkflow |
@@ -32,9 +32,9 @@ Ten sam incydent, ta sama prawda. Różni się to, ile podaje się na tacy.
 | Alerty | same trafiają do jednej sprawy, z obserwablami i gotowym wyszukiwaniem | surowe, osobno, w tym trzy fałszywe |
 | Sprawa | założona | zakłada ją gracz z alertu i sam wybiera szablon |
 | Zadania | na start trzy, kolejne dochodzą, gdy stają się potrzebne; także „cofnij się po śladach" czy „powiadom ludzi" | same narzędzia, wszystkie od razu |
-| Logi na start | ok. 1800 | ok. 5200 |
+| Logi na start | ok. 1800, w jednym indeksie | ok. 5200, w pięciu osobnych indeksach |
 | Wejście dostawcy | ma własny alert | trzeba je znaleźć |
-| Tempo napastnika | wolniejsze (×1,25 czasu) | szybsze (×0,9), mocniej przyspiesza po spłoszeniu |
+| Tempo napastnika | dwa razy wolniejsze (×2 czasu) | szybsze (×0,9), mocniej przyspiesza po spłoszeniu |
 | Podpowiedź | 0,5 / 1 / 1,5 min | 2 / 3 / 5 min |
 
 Liczby żyją w `poziomy` w pliku scenariusza. Podpowiedź kosztuje czas: starszy
@@ -44,13 +44,18 @@ punkty jak wskazówka przewodnika, bo mówi to samo i inaczej byłby darmowym ob
 ### Prowadzenie za rękę (tylko poziom podstawowy)
 
 Z boku ekranu, tam gdzie w samouczku, jest zawsze **jeden bieżący krok**: co się stało, dlaczego to ważne i co zrobić.
-Każde kliknięcie odsłania dokładniejszą wskazówkę:
+Każde kliknięcie zamawia dokładniejszą wskazówkę. **Ładuje się minutę** (`czas_wskazowki`), a w tym czasie warto szukać samemu:
+kto znajdzie odpowiedź wcześniej, nic nie płaci. Bez tego klikanie do gotowca było najszybszą drogą przez cały incydent
+(pierwsza próba na żywo: wszystko zrobione w 23 minuty). Kolejne wskazówki:
 
 1. **kierunek**: czego i gdzie szukać;
 2. **zapytanie** do wklejenia w SIEM-ie;
 3. **prawdziwe wiersze logów** gracza, które powinny wyjść;
-4. **gotowa akcja**: przycisk, który wpisuje odpowiedź albo dzwoni. Przy SOAR-ze gra wpisuje cele do sprawy i zaznacza je
-   jako IOC, a gracz uruchamia zadanie sam, bo akcje techniczne nadal idą tylko przez SOAR.
+4. **gotowa akcja**: przycisk, który wpisuje odpowiedź albo dzwoni.
+
+Przy SOAR-ze trzecia wskazówka to **rysunek, gdzie kliknąć** (na ekranie sprawy są trzy zębatki, działa tylko ta na końcu
+wiersza zadania), z przyciskiem „Zaznacz cele za mnie", a ostatnia to „Uruchom to za mnie". Gra zaznacza wtedy cele
+i uruchamia prawdziwy responder na prawdziwym zadaniu, więc skutek nadal przychodzi wyłącznie z SOAR-a.
 
 Kolejność kroków to praktyka reagowania: najpierw rozpoznanie i uprzedzenie ludzi, potem odcięcie wszystkiego naraz.
 Krok zalicza skutek, więc można działać po swojemu, a krok odłożyć na później. Wskazówki nie zajmują telefonu, ale zegar płynie.
@@ -66,10 +71,16 @@ wskazówka kosztuje dwa razy tyle co poprzednia, a wszystkie razem całą pulę:
 | 4 | 0% | – | – |
 
 Samodzielność to średnia z kroków, które gracz zrobił albo podejrzał. Kto tylko klika wskazówki do końca, ma więc 0, także
-gdy skończy przed czasem, choć szpital uratuje (obrona 100 przy 1,5 minuty na krok, 93 przy 4 minutach; `incydent/proba.js`).
+gdy skończy przed czasem, choć szpital zwykle uratuje (obrona 83–95, gdy na każdą wskazówkę czeka do końca; `incydent/proba.js`).
 Ekran pokazuje cenę przed kliknięciem, a ekran końcowy obie liczby osobno. Na zaawansowanym wynik = obrona. Treść: `scenariusze/S02-prowadzenie.godzina.js`.
 
-„Ściąga" w polu SIEM (serwery, kody zdarzeń, źródła logów) jest na obu poziomach.
+**Ściągi** wysuwają się z prawej krawędzi na obu poziomach i nic nie kosztują. SIEM: gotowe zapytania do przerobienia, składnia,
+spis serwerów, kodów, źródeł i pól; jest też na stronie SIEM-u, gdzie kliknięcie od razu szuka. SOAR: jak zaznaczyć cel, jak
+uruchomić zadanie (z rysunkiem), co na czym działa i co zrobić, gdy nie działa. Wzory nie dotyczą komputerów ani kont z ataku (test).
+W samym SOAR-ze ściągi nie ma, bo to cudzy ekran: zostaje w karcie gry.
+
+Przewodnik obwodzi na żółto pole bieżącego kroku (SIEM, telefon albo SOAR), ale **niczego nie chowa**. Wersja, która
+pokazywała tylko jedno pole naraz, odpadła po próbie: bez całej sytuacji na ekranie gra traciła sens.
 
 ### Co i kiedy się pojawia
 
@@ -87,6 +98,17 @@ Na poziomie podstawowym zadania-playbooki także czekają na swoją chwilę. War
 Wszystko, co trwa, ma na ekranie pasek postępu z odliczaniem: rozmowa nad listą telefonów, playbook nad
 wiadomościami, blokada po złej odpowiedzi nad pytaniami. Skutek pojawia się w chwili, gdy pasek dobiegnie końca.
 
+### Logi na żywo
+
+W trakcie gry dochodzi kilkanaście zwykłych zdarzeń na minutę (`NA_ZYWO` w scenariuszu), a między nimi ślady napastnika.
+Widać to w dwóch miejscach: na taśmie u dołu ekranu gry (ostatnie cztery wpisy) i na stronie SIEM-u, która przy włączonym
+„Na żywo" co 3 sekundy dokłada na górę nowe wiersze pasujące do zapytania. Odcięty komputer przestaje się odzywać.
+
+**Indeksy.** Na podstawowym wszystkie logi są w jednym (`lo-<gracz>-siem`), a źródła to filtry z licznikami. Na zaawansowanym
+każde źródło ma osobny indeks: `lo-<gracz>-windows`, `-edr`, `-vpn`, `-zapora`, `-poczta`. Widoku „wszystko naraz" nie ma, więc
+gracz musi wiedzieć, gdzie szukać, i sam złożyć ślad: adres z logowania w `windows`, program w `edr`, połączenie w `zapora`.
+Alerty są osobno (`lo-<gracz>-alerty`) na obu poziomach. Ustawia to `indeksy` w poziomach scenariusza.
+
 ## 22.3. Dla gracza
 
 **Pierwszy raz? Zacznij od samouczka** (żółta karta na ekranie startowym). To próbny alarm na prawdziwych
@@ -97,7 +119,7 @@ zdradza o właściwym ataku. Ćwiczenie samo zamyka się po godzinie.
 1. W `/lo/` kliknij „Zarejestruj się", wybierz nazwę i hasło **tylko do tej gry**. Po zatwierdzeniu przez prowadzącego
    konto zakłada się 1–2 minuty i gra otwiera się sama. To samo hasło działa w SOAR-ze (`/base/`) i w SIEM-ie.
 2. Wybierz poziom. Zegar rusza od razu i nie da się go zatrzymać.
-3. Alert w SOAR-ze mówi, od czego zacząć. Szukaj dalej w swoim indeksie `lo-<gracz>-*`.
+3. Alert w SOAR-ze mówi, od czego zacząć. Szukaj dalej w swoich indeksach `lo-<gracz>-*`.
 4. Żeby coś odciąć: dodaj do sprawy obserwablę, **zaznacz ją jako IOC**, a potem w zadaniu
    (np. „Izolacja hosta") uruchom responder `RunWorkflow`. Playbook bierze na cel wszystkie obserwable
    IOC pasującego typu. Konto to typ `other` z tagiem `konto`, bo SOAR nie ma typu „konto".
@@ -106,6 +128,17 @@ zdradza o właściwym ataku. Ćwiczenie samo zamyka się po godzinie.
 7. Koniec jest po godzinie albo gdy klikniesz „Zakończ fazę ostrą". Potem widać całą prawdę.
 
 **Czas:** w fabule jest 23:47, w logach prawdziwa godzina. Chwila startu to 23:47.
+
+### Karty SOAR i SIEM
+
+Przyciski otwierają oba narzędzia w nowych kartach, już zalogowane. Każde ma jedną kartę: kolejne kliknięcie przenosi ją
+na właściwe miejsce, zamiast otwierać następną.
+
+- **SOAR** to prawdziwy interfejs. Gra loguje gracza hasłem wpisanym przy logowaniu do niej i nigdzie tego hasła nie zapisuje,
+  więc gdy sesja SOAR-a wygaśnie, zapyta o nie jeszcze raz. Działa, dopóki gra i SOAR są pod tym samym adresem;
+  przy SOAR-ze na innej maszynie trzeba go wystawić przez nginx gry.
+- **SIEM** (`/lo/siem`) to wyszukiwarka z gry nad prawdziwymi logami gracza, o tej samej składni zapytań co w Logserverze.
+  Gdy ustawisz `LO_SIEM_GUI`, przycisk otworzy zamiast niego prawdziwe GUI, w którym gracz loguje się sam.
 
 ### SIEM bez GUI
 
@@ -150,7 +183,7 @@ lo-gra usun ala       # kasuje wszystko, co dotyczy tego gracza
 
 <details><summary><b>Zdradza rozwiązanie:</b> oś incydentu</summary>
 
-Minuty dla tempa 1,0; na poziomie podstawowym ×1,25, na zaawansowanym ×0,9.
+Minuty dla tempa 1,0; na poziomie podstawowym ×2, na zaawansowanym ×0,9.
 
 | Minuta | Napastnik |
 |---|---|
@@ -193,9 +226,9 @@ nie jest to quiz (`docs/18-…`). Wyniki automatów (`node incydent/proba.js 5`,
 | Styl | Podstawowy | Zaawansowany |
 |---|---|---|
 | wzorcowo | 100 | 100 |
-| dobrze, ale późno | 85 | 67 |
+| dobrze, ale późno | 86 | 67 |
 | wyłącza wszystko | 34 | 34 |
-| odcina tylko serwer z alertu | 14 | 14 |
+| odcina tylko serwer z alertu | 34 | 14 |
 | nic nie robi | 0 | 0 |
 
 To automaty, które znają rozwiązanie. **Trudności dla ludzi jeszcze nikt nie zmierzył**: pierwsze
@@ -222,6 +255,10 @@ SOAR, zadanie → RunWorkflow → n8n (router gracza → playbook)
 - **Rozdzielenie graczy**: osobna organizacja w SOAR-ze, osobna rola w SIEM-ie, osobny klucz
   playbooków. Reżyser nie ma praw administratora; te ma tylko `lo-gra` uruchamiane przez roota.
 - **Wszystko nosi przedrostek `lo-`**. Istniejących danych gra nie rusza.
+
+**Wdrożenie w trakcie gier.** Restart usługi nie przerywa gry, ale zmiana scenariusza albo prowadzenia może sprawić, że
+zapis się nie odtworzy. Taka gra trafia obok jako `sesje/<gracz>.json.odlozona-<id>`, gracz zaczyna od nowa, a reszta gra dalej.
+Zapisane wyniki zostają.
 
 ### Pułapki środowiska, na które kod już uważa
 

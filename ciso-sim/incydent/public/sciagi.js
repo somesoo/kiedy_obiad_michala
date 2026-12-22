@@ -1,0 +1,70 @@
+// ── ŚCIĄGI: wysuwane panele z prawej strony ──
+// Ten sam plik działa na ekranie gry i na stronie SIEM-u, bo ściąga ma być tam, gdzie się pisze zapytanie.
+// Treść przychodzi ze scenariusza (`sciaga`): to wzory do przerobienia, a nie odpowiedzi.
+// Panel nie przysłania reszty tłem i nie łapie klawiatury: można czytać i klikać w grę jednocześnie.
+
+// Gdzie kliknąć w SOAR-ze. Rysunek, a nie sam opis, bo na ekranie sprawy są trzy zębatki i tylko
+// ta na końcu wiersza uruchamia playbook.
+const rysunekSoar = zadanie => el('ol', { className: 'klik' },
+  el('li', {}, el('p', {}, 'Przewiń do listy zadań. W tym wierszu kliknij ', el('b', {}, 'ostatnią ikonę, zębatkę'), ':'),
+    el('div', { className: 'mak wiersz' }, el('b', {}, zadanie), el('span', { className: 'ik' }, '✕'), el('span', { className: 'ik' }, '▶'), el('span', { className: 'ik tu' }, '⚙'))),
+  el('li', {}, el('p', {}, 'Z prawej wysunie się panel. Kliknij nazwę:'), el('div', { className: 'mak' }, el('span', { className: 'tu' }, 'RunWorkflow_1_1'))),
+  el('li', {}, el('p', {}, 'Potwierdź:'), el('div', { className: 'mak' }, el('span', {}, 'Anuluj'), el('span', { className: 'tu' }, 'Tak, uruchom'))));
+
+const TYPY = { hostname: 'komputer', konto: 'konto', ip: 'adres' };
+// `szukaj(q)` rusza z gotowym zapytaniem, `dodaj(q)` dokłada warunek do tego, co już wpisane.
+function sciagaSiem(s, { szukaj, dodaj = szukaj, dodatek = null, wzorce = null }) {
+  const wpis = (q, opis, co) => el('li', {}, el('button', { type: 'button', onclick: () => co(q) }, el('code', {}, q), el('span', {}, opis)));
+  const spis = (tytul, wiersze, co) => el('details', {}, el('summary', {}, tytul), el('ul', { className: 'wzory' }, ...wiersze.map(([q, opis]) => wpis(q, opis, co))));
+  return [
+    // Nazwy mówią same za siebie, a co w którym leży, gracz na trudnym poziomie ustala sam.
+    wzorce && el('section', {}, el('h3', {}, 'Wzorce indeksów'), el('p', {}, 'Każde źródło ma osobny indeks. Zapytanie przeszukuje tylko ten, który wybierzesz.'), el('ul', { className: 'indeksy' }, ...wzorce.map(w => el('li', {}, el('code', {}, w))))),
+    el('p', {}, 'Kliknij zapytanie, a wyszukiwarka je uruchomi. Potem zmień w nim nazwę na swoją.'),
+    el('ul', { className: 'wzory' }, ...s.zapytania.map(([opis, q]) => el('li', {}, el('button', { type: 'button', onclick: () => szukaj(q) }, el('span', {}, opis), el('code', {}, q))))),
+    el('h3', {}, 'Jak pisać'),
+    el('dl', { className: 'skladnia' }, ...[['pole:"wartość"', 'dokładnie ta wartość w tym polu'], ['A AND B', 'oba warunki naraz'], ['A OR B', 'jeden albo drugi'], ['NOT A', 'wszystko oprócz tego'], ['host.name:ZAL-REJ*', 'gwiazdka zastępuje końcówkę'], ['samo słowo', 'szuka w treści wpisu']].flatMap(([a, b]) => [el('dt', {}, a), el('dd', {}, b)])),
+    el('h3', {}, 'Spisy'),
+    spis('Serwery', s.serwery.map(([h, ip, r]) => [`host.name:"${h}"`, `${r}, ${ip}`]), dodaj),
+    spis('Kody zdarzeń', s.kody.map(([k, o]) => [`event.code:"${k}"`, o]), dodaj),
+    spis('Skąd są logi', s.zrodla.map(([z, o]) => [`event.dataset:"${z}"`, o]), dodaj),
+    el('details', {}, el('summary', {}, 'Co jest w którym polu'), el('dl', { className: 'skladnia' }, ...s.pola.flatMap(([p, o]) => [el('dt', {}, p), el('dd', {}, o)])), el('p', {}, 'Nasze adresy zaczynają się od 10.20.')),
+    dodatek,
+  ];
+}
+function sciagaSoar(s, { otworz }) {
+  const krok = (tytul, ...tresc) => el('section', {}, el('h3', {}, tytul), ...tresc);
+  return [
+    krok('1. Zaznacz cel', el('button', { type: 'button', onclick: () => otworz('observables') }, 'Otwórz cele w SOAR-ze'),
+      el('p', {}, 'W zakładce ', el('b', {}, 'Observables'), ' kliknij komputer, konto albo adres i zaznacz gwiazdkę przy ', el('b', {}, '„Jest IOC"'), '. Zadanie zadziała na wszystko, co ma gwiazdkę i pasuje typem.'),
+      el('p', {}, 'Nie ma go na liście? Dodaj:'),
+      el('table', {}, ...[['komputer', 'typ hostname'], ['konto', 'typ other, tag konto'], ['adres', 'typ ip']].map(([a, b]) => el('tr', {}, el('th', {}, a), el('td', {}, b))))),
+    krok('2. Uruchom zadanie', el('button', { type: 'button', onclick: () => otworz('tasks') }, 'Otwórz zadania w SOAR-ze'), rysunekSoar('Izolacja hosta')),
+    krok('3. Poczekaj na wynik', el('p', {}, 'Pasek postępu i wynik pojawią się w grze. Ten sam wynik jest w dzienniku zadania w SOAR-ze.')),
+    krok('Co na czym działa', el('table', {}, ...s.playbooki.map(p => el('tr', {}, el('th', {}, p.nazwa), el('td', {}, p.typ ? TYPY[p.typ] : 'bez celu'), el('td', {}, `${String(p.min).replace('.', ',')} min`))))),
+    krok('Nie działa?', el('p', {}, el('b', {}, '„Brak celu": '), 'cel nie ma gwiazdki IOC albo ma inny typ, niż trzeba.'),
+      el('p', {}, el('b', {}, '„Już obsłużone": '), 'zadanie działa tylko na nowe cele. Zaznacz kolejny.'),
+      el('p', {}, el('b', {}, 'Nie ma sprawy: '), 'na poziomie zaawansowanym najpierw załóż ją z alertu i wybierz szablon LO-ransomware-zaawansowany.')),
+  ];
+}
+
+// Dwa uchwyty przy prawej krawędzi. Otwarta jest najwyżej jedna ściąga, żeby nie zasłoniły gry.
+const sciagi = new Map();
+function wlozSciage(id, nazwa, tresc) {
+  if (!$('#uchwyty')) document.body.append(el('nav', { id: 'uchwyty', 'aria-label': 'Ściągi' }));
+  sciagi.get(id)?.panel.remove(); sciagi.get(id)?.uchwyt.remove();
+  const uchwyt = el('button', { type: 'button', 'aria-expanded': 'false', 'aria-controls': `sciaga-${id}`, onclick: () => przelaczSciage(id) }, nazwa);
+  const panel = el('aside', { id: `sciaga-${id}`, className: 'szuflada', 'aria-label': nazwa, inert: true },
+    el('header', {}, el('h2', {}, nazwa), el('button', { type: 'button', onclick: () => przelaczSciage(id, false) }, 'Zamknij')), el('div', { className: 'tresc' }, ...tresc.filter(Boolean)));
+  $('#uchwyty').append(uchwyt); document.body.append(panel);
+  sciagi.set(id, { uchwyt, panel });
+}
+function przelaczSciage(id, otworz = !sciagi.get(id).panel.classList.contains('otwarta')) {
+  for (const [k, { uchwyt, panel }] of sciagi) {
+    const tak = k === id && otworz;
+    panel.classList.toggle('otwarta', tak); panel.inert = !tak; uchwyt.setAttribute('aria-expanded', String(tak));
+  }
+  document.body.classList.toggle('ze-sciaga', otworz);
+  if (otworz) sciagi.get(id).panel.querySelector('header button').focus(); else sciagi.get(id).uchwyt.focus();
+}
+const pokazSciagi = tak => { const u = $('#uchwyty'); if (u) u.hidden = !tak; if (!tak) for (const [k, { panel }] of sciagi) if (panel.classList.contains('otwarta')) przelaczSciage(k, false); };
+addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) for (const [k, { panel }] of sciagi) if (panel.classList.contains('otwarta')) przelaczSciage(k, false); });

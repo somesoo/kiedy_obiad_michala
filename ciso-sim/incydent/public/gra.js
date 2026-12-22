@@ -28,6 +28,7 @@ function pokaz(nazwa) {
   widok = nazwa;
   for (const id of ['logowanie', 'poczekalnia', 'gra', 'wynik']) $(`#${id}`).hidden = id !== nazwa;
   scrollTo(0, 0);
+  pokazSciagi(nazwa === 'gra');
   return true;
 }
 // Godzina z fabuły: start to 23:47.
@@ -84,7 +85,7 @@ function ustalenia(lista) {
 // Przewodnik otwiera pytanie, o którym właśnie mówi, chyba że gracz coś już pisze w innym.
 function otworzPytanie(id) {
   const x = pytania?.get(id);
-  if (!x || [...pytania.values()].some(y => y.li.open && y.pole.value)) return;
+  if (!x) return;
   for (const y of pytania.values()) y.li.open = y === x;
 }
 
@@ -101,24 +102,24 @@ function gra(s) {
   const g = s.gra;
   const uczy = g.poziom === 'samouczek';
   if (pokaz('gra')) {
-    odcisk = ''; ileZadan = -1;
-    $('#soar-login').textContent = `Zaloguj się jako ${s.soar.login}, hasło to samo.`;
+    odcisk = ''; ileZadan = -1; sprawdzSoar();
+    $('#soar-login').textContent = soarTuz() ? 'Otworzy się w nowej karcie, już zalogowany.' : `Zaloguj się jako ${s.soar.login}, hasło to samo.`;
     $('#poziom').textContent = uczy ? 'Ćwiczenie' : `Poziom: ${s.scenariusz.poziomy.find(p => p.id === g.poziom).nazwa.toLowerCase()}`;
     $('#koniec').textContent = uczy ? 'Przerwij samouczek' : 'Zakończ fazę ostrą';
-    const tabela = (naglowek, wiersze) => el('table', {}, el('caption', {}, naglowek), ...wiersze.map(w => el('tr', {}, ...w.map((x, i) => el(i ? 'td' : 'th', {}, x)))));
-    $('#sciaga div').replaceChildren(tabela('Serwery', s.scenariusz.sciaga.serwery.map(([h, ip, r]) => [h, `${ip}, ${r}`])), tabela('Kody zdarzeń (event.code)', s.scenariusz.sciaga.kody), tabela('Skąd są logi (event.dataset)', s.scenariusz.sciaga.zrodla), el('p', {}, 'Nasze adresy zaczynają się od 10.20. Czyj to adres, sprawdzisz w polu host.ip.'));
-    $('#siem-pomoc div').replaceChildren(el('p', {}, ...(s.siem.gui ? [el('a', { href: s.siem.gui, target: '_blank', rel: 'noopener' }, 'Otwórz SIEM'), '. '] : []), `Konto ${s.siem.konto}, hasło to samo, indeks ${s.siem.indeks}.`), el('p', {}, 'Przykład: kto logował się na serwer plików. Zmień zapytanie na swoje.'), ...polecenia('host.name:"ZAL-FS01" AND event.code:"4624"'));
+    wlozSciage('siem', 'Ściąga: SIEM', sciagaSiem(s.scenariusz.sciaga, { wzorce: s.siem.wzorce && s.siem.wzorce.map(w => `${s.siem.konto}-${w}*`), szukaj: otworzSiem, dodatek: zTerminala('host.name:"ZAL-HIS01" AND event.code:"4624"') }));
+    wlozSciage('soar', 'Ściąga: SOAR', sciagaSoar(s.scenariusz.sciaga, { otworz: otworzSoar }));
+    tasmaDo = 0; $('#tasma').hidden = uczy;
   }
-  $('#sciaga').hidden = uczy;
   zegarOd = performance.now() - g.zegar * 60000; paski(g.trwa); tik();
   $('#opoznienie').hidden = !g.opoznienie.length;
   $('#opoznienie').textContent = g.opoznienie.length ? `${g.opoznienie.map(k => k.toUpperCase()).join(' i ')} chwilowo nie odpowiada. Nic nie zginie: dane dojdą, gdy wróci.` : '';
   ustalenia(g.ustalenia);
   przewodnik(g);
+  wskazPole(g);
   // Reszta przerysowuje się tylko przy zmianie, żeby nie gubić fokusu i zaznaczenia.
   if (g.zadania.length > ileZadan && ileZadan >= 0) dymek(`Nowe zadanie w SOAR-ze: ${g.zadania.at(-1).nazwa}`);
   ileZadan = g.zadania.length;
-  const nowy = JSON.stringify([g.uslugi, g.wiadomosci.length, g.playbooki.length, g.decyzje, g.decyzje.map(d => swieze(d.od)), g.zadania.map(z => swieze(z.t)), g.sprawa]);
+  const nowy = JSON.stringify([g.uslugi, g.wiadomosci.length, g.playbooki.length, g.decyzje, g.decyzje.map(d => swieze(d.od)), g.zadania.map(z => swieze(z.t)), g.sprawa, g.krok?.id]);
   if (nowy === odcisk) return;
   odcisk = nowy;
   $('#uslugi').replaceChildren(...pokoje(g.uslugi));
@@ -126,9 +127,10 @@ function gra(s) {
   // Najnowsza wiadomość jest duża, dwie poprzednie małe, starsze zwinięte: od razu widać, co się zmieniło.
   const wpisy = [...g.wiadomosci, ...g.playbooki.map(p => ({ t: p.t, od: `SOAR: ${p.nazwa}`, tekst: p.tekst, rodzaj: p.ok ? 'soar' : 'soar uwaga' }))].map((w, i) => ({ ...w, i })).sort((a, b) => b.t - a.t || b.i - a.i);
   const wpis = w => el('li', { className: w.rodzaj }, el('div', { className: 'kto' }, el('b', {}, w.od), el('span', {}, uczy ? '' : godzina(w.t))), el('p', {}, w.tekst));
-  $('#wiadomosci').replaceChildren(...wpisy.slice(0, 3).map(wpis));
-  $('#starsze').hidden = wpisy.length <= 3; $('#starsze summary').textContent = `Wcześniejsze (${wpisy.length - 3})`;
-  $('#starsze ol').replaceChildren(...wpisy.slice(3).map(wpis));
+  const ileDuzych = 3;
+  $('#wiadomosci').replaceChildren(...wpisy.slice(0, ileDuzych).map(wpis));
+  $('#starsze').hidden = wpisy.length <= ileDuzych; $('#starsze summary').textContent = `Wcześniejsze (${wpisy.length - ileDuzych})`;
+  $('#starsze ol').replaceChildren(...wpisy.slice(ileDuzych).map(wpis));
 
   const fokus = document.activeElement?.dataset?.id;
   const wiersz = d => {
@@ -139,7 +141,9 @@ function gra(s) {
   // Na wierzchu trzy najświeższe możliwości, reszta czeka w spisie: mniej na raz, ale nic nie jest
   // zamknięte. Rozmowę w toku pokazuje pasek, więc na liście jej nie powtarzamy.
   const wolne = g.decyzje.filter(d => d.t === null && d.powod !== 'w toku').sort((a, b) => (b.od ?? -1) - (a.od ?? -1));
-  const naWierzchu = wolne.filter(d => d.od !== null).slice(0, 3), reszta = wolne.filter(d => !naWierzchu.includes(d)), zrobione = g.decyzje.filter(d => d.t !== null).sort((a, b) => b.t - a.t);
+  // Telefon z bieżącego kroku idzie na górę, żeby nie trzeba go było szukać w „Innych możliwościach".
+  const tenKrok = g.krok?.pole === 'telefon' ? wolne.filter(d => d.id.split('_')[0] === g.krok.id) : [];
+  const naWierzchu = [...new Set([...tenKrok, ...wolne.filter(d => d.od !== null)])].slice(0, Math.max(3, tenKrok.length)), reszta = wolne.filter(d => !naWierzchu.includes(d)), zrobione = g.decyzje.filter(d => d.t !== null).sort((a, b) => b.t - a.t);
   $('#decyzje').replaceChildren(...naWierzchu.map(wiersz));
   $('#ksiazka').hidden = !reszta.length; $('#ksiazka summary').textContent = `Inne możliwości (${reszta.length})`;
   $('#ksiazka ul').replaceChildren(...reszta.map(wiersz));
@@ -147,9 +151,11 @@ function gra(s) {
   $('#zalatwione ul').replaceChildren(...zrobione.map(d => el('li', {}, el('b', {}, d.nazwa), el('span', {}, uczy ? '' : godzina(d.t)))));
   if (fokus) document.querySelector(`[data-id="${CSS.escape(fokus)}"]`)?.focus();
 
-  $('#do-soara').href = s.soar.adres + (g.sprawa ? `#/case-observables/${g.sprawa}` : ''); $('#do-soara').textContent = g.sprawa ? 'Otwórz sprawę w SOAR-ze' : 'Otwórz SOAR';
+  $('#do-soara').textContent = !g.sprawa ? 'Otwórz SOAR' : g.krok ? 'Otwórz zadania' : 'Otwórz sprawę';
   $('#zadania').replaceChildren(...g.zadania.slice(-3).reverse().map(z => el('li', {}, el('span', {}, `Doszło zadanie: ${z.nazwa}`), swieze(z.t) && el('span', { className: 'nowe' }, 'nowe'))));
 }
+// Przewodnik obwodzi pole bieżącego kroku, ale niczego nie chowa: gracz ma widzieć całą sytuację.
+function wskazPole(g) { for (const [pole, id] of Object.entries(POLA)) $(id).classList.toggle('teraz', g.krok?.pole === pole); }
 // Paski tego, co trwa, każdy w swoim polu: rozmowa, playbooki, fałszywy trop.
 // Element żyje, dopóki trwa czynność, więc pasek płynie, zamiast zaczynać od nowa przy odświeżeniu.
 const MIEJSCA = { telefon: '#t-telefon', playbook: '#t-playbook', trop: '#t-trop' };
@@ -175,9 +181,22 @@ function tikPaskow(t) {
   }
   if (koniec) odswiez();
 }
+// Taśma z logami. Silnik wydaje je paczkami co 15 sekund, więc pokazujemy je z takim opóźnieniem, w swoim
+// rytmie: wtedy widać, że spływają, a nie że coś się przeładowało.
+let tasmaDo = 0;
+const ZRODLO = { windows: 'Windows', edr: 'EDR', zapora: 'Zapora', poczta: 'Poczta' };
+function tasma(t) {
+  const n = stan.gra.naZywo; if (!n || $('#tasma').hidden) return;
+  const widac = n.ostatnie.filter(l => l.t <= t - 0.3).sort((a, b) => a.t - b.t).slice(-4), klucz = widac.map(l => l.n).join();
+  $('#tasma-ile').textContent = `${n.ile.toLocaleString('pl-PL')} wpisów, w ostatniej minucie ${n.minuta}`;
+  if (klucz === tasmaDo) return;
+  const bylo = new Set(String(tasmaDo).split(','));
+  $('#tasma ol').replaceChildren(...widac.map(l => el('li', { className: tasmaDo && !bylo.has(String(l.n)) ? 'wjezdza' : '' }, el('time', {}, new Date(stan.gra.start + l.t * 60000).toLocaleTimeString('pl-PL')), el('b', {}, ZRODLO[l.skad.split('.')[0]] || l.skad), el('span', {}, l.tekst))));
+  tasmaDo = klucz;
+}
 function tik() {
   if (widok !== 'gra' || !stan?.gra) return;
-  tikPaskow((performance.now() - zegarOd) / 60000);
+  tikPaskow((performance.now() - zegarOd) / 60000); tikWskazowki(); tasma((performance.now() - zegarOd) / 60000);
   if (stan.gra.poziom === 'samouczek') { $('#zegar').textContent = '23:47'; $('#zostalo').textContent = 'zegar stoi'; $('#godzina i').style.width = 0; return; }
   const t = Math.min((performance.now() - zegarOd) / 60000, stan.gra.limit), z = Math.max(0, stan.gra.limit - t);
   $('#zegar').textContent = godzina(t);
@@ -242,6 +261,7 @@ async function poLogowaniu(r, dane) {
   if (r.admin) { location.href = 'admin'; return; }
   document.querySelectorAll('#logowanie form').forEach(f => f.reset());
   ekranLogowania('f-login'); await odswiez();
+  if (stan) await zalogujSoar(dane.haslo);   // hasło jest tylko w tej chwili
 }
 const wyslijFormularz = (id, sciezka) => { $(id).onsubmit = async e => {
   e.preventDefault();
@@ -250,6 +270,11 @@ const wyslijFormularz = (id, sciezka) => { $(id).onsubmit = async e => {
   try { await poLogowaniu(await api('POST', sciezka, dane), dane); } catch (x) { b.textContent = x.message; }
 }; };
 wyslijFormularz('#f-login', 'login'); wyslijFormularz('#f-rejestracja', 'rejestracja');
+$('#do-siem').onclick = $('#tasma-siem').onclick = () => otworzSiem();
+$('#pomoc-siem').onclick = () => przelaczSciage('siem', true);
+$('#pomoc-soar').onclick = () => przelaczSciage('soar', true);
+$('#do-soara').onclick = () => otworzSoar(stan.gra.krok ? 'tasks' : 'observables');
+$('#soar-nie').onclick = () => $('#haslo-soar').close();
 $('#do-rejestracji').onclick = () => ekranLogowania('f-rejestracja');
 $('#do-logowania').onclick = $('#przerwij').onclick = () => ekranLogowania('f-login');
 $('#koniec').onclick = async () => { if (stan.gra.poziom === 'samouczek') ruch({ op: 'koniec' }); else if (await zapytaj('Po zakończeniu nic już nie zrobisz, a jeśli napastnik ma jeszcze wejście, dokończy swoje. Kończysz?')) ruch({ op: 'koniec' }); };

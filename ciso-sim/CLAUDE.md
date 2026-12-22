@@ -108,7 +108,7 @@ można przejrzeć, przetestować i wycofać (`docs/18-…`).
 
 - **Incydent na godzinę** (`incydent/`, `docs/22-…`, scenariusz `*.godzina.js`): osobny silnik w minutach, nie rusza
   kampanii ani `lab/`. Sesja = ziarno + ruchy z numerem kroku (`odtworz`), więc nowe losowanie idzie tylko z ziarna
-  sesji, a zmiana scenariusza psuje gry w toku. Zdarzenie powstaje w chwili, gdy zachodzi (żadnych logów z przyszłości),
+  sesji, a zmiana scenariusza psuje gry w toku (serwer odkłada taki zapis obok i wstaje; nie wdrażaj w trakcie zajęć). Zdarzenie powstaje w chwili, gdy zachodzi (żadnych logów z przyszłości),
   odpowiedzi dopiero w debriefie (test „mgła wojny"). Akcje techniczne wyłącznie przez SOAR: `/lo/` ich nie przyjmuje.
   Na maszynie wszystko ma przedrostek `lo-`; prawa admina ma tylko `cli.js` (root), nigdy `serwer.js`. Pliki w `incydent/`
   muszą mieć LF (`.gitattributes`). Samouczek = osobny scenariusz (`S02-samouczek.godzina.js`, świat) + kroki na ekranie
@@ -116,7 +116,8 @@ można przejrzeć, przetestować i wycofać (`docs/18-…`).
   czerwień tylko dla szkody i alarmu. Decyzje, pytania i zadania są dawkowane (`gdy(S)` w scenariuszu, `odkryj` w silniku):
   pytanie nie wyprzedza zdarzenia, każde ma bezpiecznik czasowy, a decyzja spoza listy zostaje w „Innych możliwościach". Ekran gry: jedna duża wiadomość i trzy pola (SIEM, telefon, SOAR), w każdym jedna rzecz na wierzchu.
   Prowadzenie na podstawowym (`S02-prowadzenie.godzina.js`, `krokTeraz` w silniku): `po_co` nie zdradza odpowiedzi, wskazówki idą od kierunku do gotowej akcji, zapytania
-  muszą działać w SIEM-ie, a każdy krok da się przejść automatem `prowadz` (test). Wynik = obrona × samodzielność: każda następna wskazówka kosztuje 2× więcej, same wskazówki = 0 (test); nowe źródło podpowiedzi musi wejść do `odsloniete`. Nowe pytanie, playbook albo decyzja w scenariuszu = krok w prowadzeniu.
+  muszą działać w SIEM-ie, a każdy krok da się przejść automatem `prowadz` (test). Wynik = obrona × samodzielność: każda następna wskazówka kosztuje 2× więcej, same wskazówki = 0 (test); nowe źródło podpowiedzi musi wejść do `odsloniete`. Nowe pytanie, playbook albo decyzja w scenariuszu = krok w prowadzeniu (krok SOAR-owy ma `pb`; ruch `uruchom` odpala prawdziwy responder, skutek i tak przychodzi z SOAR-a).
+  Ekran zawsze pokazuje wszystkie pola, przewodnik tylko obwodzi bieżące (decyzja właściciela: nie chować). Wskazówka ładuje się `czas_wskazowki` minut i kosztuje dopiero po pokazaniu; czas jest zapisany w sesji. Ściągi (`sciaga` w scenariuszu, `public/sciagi.js`) są darmowe, więc nie mogą zawierać niczego z ataku (test). SIEM i SOAR w nowych kartach (`public/okna.js`): SOAR loguje się hasłem z logowania do gry, którego nie wolno zapisywać; `/lo/siem` szuka tylko w indeksach zalogowanego gracza: na podstawowym jeden `siem`, na zaawansowanym osobny na źródło (`indeksy` w poziomie, bez widoku „wszystko"). Nowe źródło logów = wpis w `INDEKSY` w `siem.js`.
   Rejestracja: serwer gry tylko zapisuje zgłoszenie (hasło zaszyfrowane kluczem roota) i zgodę z `/lo/admin`; konta zakłada `lo-gra kolejka` (systemd path) — nie przenoś praw admina do serwera. CSP zabrania stylów w HTML-u (`style=""`) i zasobów z zewnątrz. Zmiana playbooka albo szablonu wymaga `lo-gra usun` i `dodaj` dla istniejących graczy.
 
 ## Narzędzia

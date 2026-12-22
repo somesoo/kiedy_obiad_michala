@@ -31,13 +31,14 @@ function nowy(p, scen) {
   const S = {
     p, scen, k: 0, t: 0, koniec: null,
     dane: scen.dane(strumien(p.seed, 'dane')),
-    pz: scen.poziomy[p.poziom],
+    // Czas ładowania wskazówki można nadpisać: testom i grom zaczętym, zanim powstał.
+    pz: { ...scen.poziomy[p.poziom], ...(p.czas_wskazowki === undefined ? {} : { czas_wskazowki: p.czas_wskazowki }) },
     izolowane: new Map(), wylaczone: new Map(), zaszyfrowane: new Map(), konta: new Map(), adresy: new Map(),
     dowody: new Map(), odtworzone: new Map(),
     zadania: [], linia: null, wykonane: {}, playbooki: [],
     ustalenia: {}, podpowiedzi: {}, bledne: {}, blokadaOdp: 0,
     logi: [], alerty: [], wiadomosci: [], wyniki: [], ops: [],
-    odkryte: {}, zadaniaSoar: [], wskazowki: {}, przerobione: new Set(), pominiete: new Set(), celeSoar: [],
+    odkryte: {}, zadaniaSoar: [], wskazowki: {}, laduje: null, przerobione: new Set(), pominiete: new Set(), celeSoar: [], uruchomSoar: [],
     szkody: { opieka: 0, gb: 0 },
     rnd: { szum: strumien(p.seed, 'szum'), atak: strumien(p.seed, 'atak') },
   };
@@ -55,6 +56,9 @@ function odkryj(S) {
   nowe('pytanie', S.scen.ustalenia);
   nowe('decyzja', S.scen.decyzje);
   if (S.pz.sprawa) nowe('zadanie', S.scen.zadania, id => S.zadaniaSoar.push({ id, t: S.t }));
+  // Przewodnik nie może odsyłać do zadania, którego jeszcze nie ma w sprawie.
+  const k = S.pz.prowadzenie && krokTeraz(S);
+  if (k?.pb && S.scen.zadania[k.pb] && odkryte(S, 'zadanie', k.pb) === null) { S.odkryte[`zadanie:${k.pb}`] = S.t; S.zadaniaSoar.push({ id: k.pb, t: S.t }); }
 }
 const odkryte = (S, rodzaj, id) => S.odkryte[`${rodzaj}:${id}`] ?? null;
 
@@ -73,6 +77,7 @@ function krok(S) {
   for (const z of gotowe) z.skutek === 'playbook' ? S.scen.playbooki[z.id].skutek(S, z.cel, z) : zakonczDecyzje(S, z.id);
   if (S.linia && S.linia.do <= S.t + 1e-9) S.linia = null;
   S.scen.tik(S, KROK);
+  doladuj(S);
   odkryj(S);
 }
 
@@ -139,7 +144,9 @@ function playbook(S, id, cele, zrodlo) {
   const pb = wez(S.scen.playbooki, id);
   if (!pb) throw odmowa(`nieznany playbook „${id}"`, 404);
   const lista = pb.typ ? [...new Set((cele || []).map(c => S.scen.normalizuj(pb.typ, c)).filter(Boolean))] : [null];
-  const nowe = lista.filter(c => !S.playbooki.some(x => x.id === id && x.cel === c && !x.odrzucony));
+  // Playbook bez celu (np. cofnięcie zasad grup) wolno powtórzyć, gdy poprzedni już się skończył:
+  // napastnik potrafi wprowadzić zmianę jeszcze raz.
+  const nowe = lista.filter(c => (c === null ? !S.zadania.some(x => x.skutek === 'playbook' && x.id === id) : !S.playbooki.some(x => x.id === id && x.cel === c && !x.odrzucony)));
   S.playbooki.push(...nowe.map(cel => ({ id, cel, t: S.t })));
   if (!lista.length) {
     const tekst = `Brak celu. Dodaj w sprawie obserwablę typu „${pb.typ === 'konto' ? 'other' : pb.typ}" (${pb.przyklad}), oznacz ją jako IOC i uruchom zadanie ponownie.`;
@@ -147,7 +154,7 @@ function playbook(S, id, cele, zrodlo) {
     return { ok: false, tekst };
   }
   if (!nowe.length) {
-    const tekst = 'Wszystkie cele oznaczone jako IOC są już obsłużone. Jeśli chodzi o nowy, najpierw oznacz go w sprawie.';
+    const tekst = pb.typ ? 'Wszystkie cele oznaczone jako IOC są już obsłużone. Jeśli chodzi o nowy, najpierw oznacz go w sprawie.' : 'To już trwa. Poczekaj na wynik.';
     wynik(S, id, tekst, false, zrodlo);
     return { ok: false, tekst };
   }
@@ -215,16 +222,41 @@ function samodzielnie(S) {
 function wskazowka(S, id) {
   const k = biezacy(S, id), n = S.wskazowki[id] || 0;
   if (n >= k.wskazowki.length) throw odmowa('dokładniej już się nie da');
-  S.wskazowki[id] = n + 1;
+  const czas = S.pz.czas_wskazowki || 0;
+  if (!czas) { S.wskazowki[id] = n + 1; return { tekst: null }; }
+  if (S.laduje?.krok === id) throw odmowa('Wskazówka jeszcze się ładuje.');
+  S.laduje = { krok: id, od: S.t, do: S.t + czas };
   return { tekst: null };
+}
+// Wskazówka się ładuje, żeby opłacało się w tym czasie szukać samemu: kto znajdzie wcześniej, nic nie płaci,
+// bo liczy się dopiero pokazana. Bez tego klikanie do gotowca było najszybszą drogą przez cały incydent.
+function doladuj(S) {
+  const l = S.laduje;
+  if (!l) return;
+  if (S.pominiete.has(l.krok) || !naTeraz(S).some(k => k.id === l.krok)) S.laduje = null;
+  else if (S.t >= l.do - 1e-9) { S.wskazowki[l.krok] = (S.wskazowki[l.krok] || 0) + 1; S.laduje = null; }
+}
+function zaznacz(S, k) {
+  const w = k.wskazowki.find(x => x.cele), nowe = w ? w.cele(S).filter(c => !S.celeSoar.some(x => x.krok === k.id && x.cel === c)) : [];
+  S.celeSoar.push(...nowe.map(cel => ({ krok: k.id, typ: w.akcja(S).typ, cel })));
+  return nowe.length;
+}
+// Ostatnia wskazówka przy SOAR-ze: bot zaznacza cele i uruchamia TO SAMO zadanie, które kliknąłby gracz.
+// Akcja nadal idzie przez SOAR i jego playbook, silnik sam niczego nie odcina.
+const swiezo = (S, id) => S.uruchomSoar.some(x => x.krok === id && S.t - x.t < 1.5);
+function uruchom(S, id) {
+  const k = biezacy(S, id);
+  if (!k.pb || (S.wskazowki[id] || 0) < k.wskazowki.length) throw odmowa('najpierw odsłoń wskazówki do końca');
+  if (swiezo(S, id)) throw odmowa('Zadanie już rusza w SOAR-ze. Wynik pojawi się za chwilę.');
+  zaznacz(S, k);
+  S.uruchomSoar.push({ krok: id, pb: k.pb, t: S.t });
+  return { tekst: 'Uruchamiam zadanie w SOAR-ze. Wynik pojawi się tutaj za chwilę.' };
 }
 // Bot wpisze cele do sprawy i oznaczy je jako IOC. Uruchomienie zostaje graczowi, w SOAR-ze.
 function przygotuj(S, id) {
-  const k = biezacy(S, id), w = k.wskazowki.at(-1);
-  if (!w.cele || (S.wskazowki[id] || 0) < k.wskazowki.length) throw odmowa('najpierw odsłoń wskazówki do końca');
-  const nowe = w.cele(S).filter(c => !S.celeSoar.some(x => x.krok === id && x.cel === c));
-  if (!nowe.length) throw odmowa('Cele są już zaznaczone. Uruchom zadanie w SOAR-ze.');
-  S.celeSoar.push(...nowe.map(cel => ({ krok: id, typ: w.akcja(S).typ, cel })));
+  const k = biezacy(S, id), i = k.wskazowki.findIndex(x => x.cele);
+  if (i < 0 || (S.wskazowki[id] || 0) <= i) throw odmowa('najpierw odsłoń kolejną wskazówkę');
+  if (!zaznacz(S, k)) throw odmowa('Cele są już zaznaczone. Uruchom zadanie w SOAR-ze.');
   return { tekst: 'Zaznaczam cele w sprawie. Za kilka sekund możesz uruchomić zadanie.' };
 }
 function widokKroku(S) {
@@ -233,15 +265,16 @@ function widokKroku(S) {
   // Nic na teraz: albo to już wszystko, albo następny krok dopiero nadejdzie.
   if (!k) return { id: null, zrobione, wszystko: S.scen.prowadzenie.every(x => (x.kiedy && !x.kiedy(S)) || x.gotowe(S)) };
   const n = S.wskazowki[k.id] || 0, m = odsloniete(S, k), ile = k.wskazowki.length;
-  return { id: k.id, zostaje: zostaje(m, ile), po_nastepnej: n < ile ? zostaje(Math.max(m, n + 1), ile) : null, tytul: k.tytul, po_co: k.po_co, pole: k.pole, ile: k.wskazowki.length, zrobione, mozna_pominac: naTeraz(S).length > 1,
-    wskazowki: k.wskazowki.slice(0, n).map(w => { const a = w.akcja?.(S); return { tekst: wartosc(S, w.tekst), zapytanie: wartosc(S, w.zapytanie) ?? null, logi: (w.logi?.(S) || []).map(l => ({ t: l.t, tekst: l.message })),
-      akcja: a ? { ...a, zrobione: a.op === 'przygotuj' && w.cele(S).every(c => S.celeSoar.some(x => x.krok === k.id && x.cel === c)) } : null }; }) };
+  return { id: k.id, zostaje: zostaje(m, ile), po_nastepnej: n < ile ? zostaje(Math.max(m, n + 1), ile) : null, tytul: k.tytul, po_co: k.po_co, pole: k.pole, ile: k.wskazowki.length, laduje: S.laduje?.krok === k.id ? { od: S.laduje.od, do: S.laduje.do } : null, zrobione, mozna_pominac: naTeraz(S).length > 1,
+    wskazowki: k.wskazowki.slice(0, n).map(w => { const a = w.akcja?.(S); return { tekst: wartosc(S, w.tekst), soar: w.soar ?? null, zapytanie: wartosc(S, w.zapytanie) ?? null, logi: (w.logi?.(S) || []).map(l => ({ t: l.t, tekst: l.message })),
+      akcja: a ? { ...a, zrobione: a.op === 'uruchom' ? swiezo(S, k.id) : a.op === 'przygotuj' && w.cele(S).every(c => S.celeSoar.some(x => x.krok === k.id && x.cel === c)) } : null }; }) };
 }
 
 const OP = {
   wskazowka: (S, o) => wskazowka(S, o.id),
   przygotuj: (S, o) => przygotuj(S, o.id),
-  pomin: (S, o) => { S.pominiete.delete(biezacy(S, o.id).id); S.pominiete.add(o.id); return { tekst: 'Krok wróci na końcu.' }; },
+  uruchom: (S, o) => uruchom(S, o.id),
+  pomin: (S, o) => { S.pominiete.delete(biezacy(S, o.id).id); S.pominiete.add(o.id); doladuj(S); return { tekst: 'Krok wróci na końcu.' }; },
   decyzja: (S, o) => decyzja(S, o.id),
   playbook: (S, o) => playbook(S, o.id, o.cele, o.zrodlo),
   ustalenie: (S, o) => ustalenie(S, o.id, o.odpowiedz),
@@ -251,10 +284,12 @@ const OP = {
 function wykonaj(S, op) {
   if (S.koniec) throw odmowa('incydent jest już zakończony');
   if (!wez(OP, op.op)) throw odmowa(`nieznana operacja ${op.op}`, 400);
+  const k = S.k;   // przed ruchem: „koniec" przewija zegar do końca godziny, a odtworzenie musi zacząć go w tym samym miejscu
   const r = OP[op.op](S, op);
-  S.ops.push({ ...op, k: S.k });
+  S.ops.push({ ...op, k });
   // Od razu, nie na końcu: warunek `kiedy` potrafi po zrobieniu kroku zgasnąć (cofnięta zmiana w zasadach grup).
   if (S.pz.prowadzenie) for (const x of S.scen.prowadzenie) if ((!x.kiedy || x.kiedy(S)) && x.gotowe(S)) S.przerobione.add(x.id);
+  doladuj(S);
   if (!S.koniec) odkryj(S);
   return r;
 }

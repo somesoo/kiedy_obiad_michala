@@ -213,20 +213,21 @@ function uslugi(S) {
 }
 
 // ── SZUM: normalne życie szpitala, żeby szukanie było szukaniem ──
+const NA_ZYWO = 4;   // średnio tyle zwykłych zdarzeń co 15 sekund, na obu poziomach
 function szumMinuty(S, t, gestosc) {
   const r = S.rnd.szum, n = Math.floor(gestosc * (S.pz.szum ?? 1) * 2 * r() + r() * (S.pz.szum ?? 1));
   for (let i = 0; i < n; i++) {
     const tt = t - r() * 0.24, u = wybierz(r, PERSONEL), st = wybierz(r, S.listaStacji), co = r();
     if (!dziala(S, st)) continue;
-    if (co < 0.3) logon(S, tt, wybierz(r, ['ZAL-DC01', 'ZAL-FS01', 'ZAL-HIS01']), u, ipHosta(S, st));
-    else if (co < 0.36) logon(S, tt, 'ZAL-DC01', u, ipHosta(S, st), 3, false, 'błędne hasło');
+    if (co < 0.3) { const cel = wybierz(r, ['ZAL-DC01', 'ZAL-FS01', 'ZAL-HIS01']); if (dziala(S, cel)) logon(S, tt, cel, u, ipHosta(S, st)); }
+    else if (co < 0.36) dziala(S, 'ZAL-DC01') && logon(S, tt, 'ZAL-DC01', u, ipHosta(S, st), 3, false, 'błędne hasło');
     else if (co < 0.6) fw(S, tt, ipHosta(S, st), `192.0.2.${10 + Math.floor(r() * 60)}`, 443, Math.floor(2000 + r() * 900000));
-    else if (co < 0.75) plik(S, tt, 'ZAL-FS01', u, ipHosta(S, st), wybierz(r, ['\\\\ZAL-FS01\\grafiki', '\\\\ZAL-FS01\\kadry', '\\\\ZAL-FS01\\skany', '\\\\ZAL-FS01\\szablony']));
+    else if (co < 0.75) { const udzial = wybierz(r, ['\\\\ZAL-FS01\\grafiki', '\\\\ZAL-FS01\\kadry', '\\\\ZAL-FS01\\skany', '\\\\ZAL-FS01\\szablony']); if (dziala(S, 'ZAL-FS01')) plik(S, tt, 'ZAL-FS01', u, ipHosta(S, st), udzial); }
     else if (co < 0.93) proc(S, tt, st, u, ...wybierz(r, [['his-klient.exe', 'his-klient.exe /auto', 'explorer.exe'], ['chrome.exe', 'chrome.exe --restore', 'explorer.exe'], ['winword.exe', 'winword.exe /n', 'explorer.exe'], ['splwow64.exe', 'splwow64.exe 8192', 'winword.exe']]));
     else mail(S, tt, wybierz(r, ['biuro@apteka-centralna.example', 'zamowienia@medhurt.example', 'info@nfz-komunikaty.example']), `${u}@szpital-zalesie.example`, wybierz(r, ['Grafik na styczeń', 'Zamówienie 4471', 'Komunikat', 'Potwierdzenie dostawy']), r() < 0.3 ? 'zamowienie.pdf' : null);
   }
   // Prawdziwa, codzienna praca kont, które przejęto: bez tego konto napastnika byłoby jedynym takim w logach.
-  if (r() < 0.006 * gestosc) logon(S, t, 'ZAL-HIS01', S.dane.adm, S.stacje['ZAL-IT-01'].ip, 10);
+  if (r() < 0.006 * Math.min(gestosc, 3.4) && !S.konta.has(S.dane.adm)) logon(S, t, 'ZAL-HIS01', S.dane.adm, S.stacje['ZAL-IT-01'].ip, 10);
 }
 
 function historia(S) {
@@ -234,6 +235,10 @@ function historia(S) {
   // T−2 doby…T: gęściej w dzień roboczy, rzadziej w nocy (T = 23:47, więc doba liczona wstecz od niego).
   for (let t = -2880; t < 0; t += 1) { const g = (((23.78 + t / 60) % 24) + 24) % 24; szumMinuty(S, t, g > 7 && g < 16 ? 3.4 : 0.7); }
   for (const t of [-2860, -1420]) { win(S, t, 'ZAL-BCK01', 4624, 'logon', 'success', d.svc, { source: { ip: '127.0.0.1' }, winlog: { logon: { type: 5 } } }, `Logowanie usługi ${d.svc} na ZAL-BCK01 (nocna kopia)`); fw(S, t + 5, FS, HOSTY['ZAL-BCK01'].ip, 445, 38e9); }
+  // Zwykłe wejścia zdalne i instalacje: bez nich samo zapytanie o VPN albo o usługi byłoby gotową odpowiedzią.
+  // Każdy wchodzi zawsze z tego samego adresu, więc konto z dwoma adresami nadal się wyróżnia.
+  for (const [i, u] of PERSONEL.slice(0, 7).entries()) for (const t of [-2700 + i * 31, -1330 + i * 47, ...(i % 2 ? [-420 + i * 29] : [])]) vpn(S, t, u, `192.0.2.${101 + i}`, !(i === 3 && t > -500), 'błędne hasło');
+  for (const [i, h] of ['ZAL-HIS01', 'ZAL-LAB01', 'ZAL-PACS01', 'ZAL-DC01'].entries()) win(S, -2050 + i * 6, h, 7045, 'service-installed', 'success', 'SYSTEM', { service: { name: 'AgentMonitoringu' } }, `Zainstalowano usługę AgentMonitoringu na ${h}`);
   vpn(S, -2300, d.dostawca, '192.0.2.77');   // tak wygląda PRAWDZIWY serwis: w dzień, z innego adresu
   logon(S, -2298, 'ZAL-HIS01', d.dostawca, '10.20.99.7', 10);
   // Pracownik IT pomagał rano na tej stacji: jego hasło zostało w pamięci (stąd przejęte konto).
@@ -292,7 +297,7 @@ const PLAYBOOKI = {
   'odlacz-kopie': {
     nazwa: 'Odłączenie repozytorium kopii', typ: null, min: 2,
     opis: 'Odłącza magazyn kopii od sieci i od serwera kopii. Kopie zostają, ale do odwołania nie robi się nowych.',
-    skutek(S, _, z) { S.kopieOdlaczone = S.t; wynik(S, z.id, S.kopie ? 'Magazyn kopii odłączony. Ostatnia dobra kopia: z poprzedniej nocy.' : 'Magazyn odłączony, ale kopie były już skasowane.', S.kopie, z.zrodlo); },
+    skutek(S, _, z) { S.kopieOdlaczone ??= S.t; wynik(S, z.id, S.kopie ? 'Magazyn kopii odłączony. Ostatnia dobra kopia: z poprzedniej nocy.' : 'Magazyn odłączony, ale kopie były już skasowane.', S.kopie, z.zrodlo); },
   },
   'zabezpiecz-dowody': {
     nazwa: 'Zabezpieczenie dowodów', typ: 'hostname', przyklad: 'np. ZAL-XXX-00', min: 5,
@@ -399,7 +404,8 @@ const ZASADY = [
     dlaczego: 'Napastnik miał dwa wejścia naraz. Odcięcie jednego mówi mu tylko, że go widać.' },
   { id: 'furtka', tytul: 'Zamknięcie tylnych drzwi', waga: 9, sprawdz: S => S.konta.has(S.dane.dostawca) || S.adresy.has(S.dane.ip_vpn) ? (S.furtkaWeszli ? 0.5 : 1) : 0,
     dlaczego: 'Konto serwisu dostawcy działało bez drugiego składnika. Kto go nie zamknie, zobaczy napastnika ponownie.' },
-  { id: 'konta', tytul: 'Zablokowanie przejętych kont', waga: 9, sprawdz: S => ((S.konta.has(S.dane.adm) ? 1 : 0) + (S.konta.has(S.dane.svc) ? 1 : 0)) / 2,
+  { id: 'konta', tytul: 'Zablokowanie przejętych kont', waga: 9, // Konto kopii liczy się dopiero wtedy, gdy napastnik miał do niego dostęp: kto wyrzucił go wcześniej, nie ma czego blokować.
+    sprawdz: S => { const l = [S.dane.adm, ...(S.bck || S.maSvc ? [S.dane.svc] : [])]; return l.filter(k => S.konta.has(k)).length / l.length; },
     dlaczego: 'Izolacja komputera nie unieważnia hasła. Skradzione konto działa z każdego innego miejsca.' },
   { id: 'kopie', tytul: 'Ocalenie kopii zapasowych', waga: 12, sprawdz: S => S.kopie && dzialal(S),
     dlaczego: 'Kopia to różnica między dniem a tygodniami przerwy, dlatego napastnik kasuje ją przed szyfrowaniem.' },
@@ -428,10 +434,10 @@ module.exports = {
   id: 'S02', tytul: 'Piątek, 23:47', firma: 'Szpital w Zalesiu', hosty: HOSTY,
   wstep: 'Masz nocny dyżur bezpieczeństwa w szpitalu. Minutę temu SIEM zgłosił nietypową usługę na serwerze plików. Na SOR-ze są pacjenci, dyrektor śpi, a na dyżurze nie ma nikogo poza Tobą. Ustal, co się dzieje, i zatrzymaj to, zanim stanie szpital.',
   poziomy: {
-    podstawowy: { nazwa: 'Podstawowy', opis: 'Przewodnik prowadzi krok po kroku. Każda wskazówka jest dokładniejsza, a ostatnia to gotowa akcja, ale każda następna zabiera dwa razy więcej punktów. Same wskazówki dają 0. Dobry na pierwszy raz.',
-      tempo: 1.25, przyspieszenie: 5, powrot: 6, alert_furtki: true, sprawa: true, prowadzenie: true, szum: 0.5, szablon: 'LO-dyzur-podstawowy', cena_podpowiedzi: [0.5, 1, 1.5] },
-    zaawansowany: { nazwa: 'Zaawansowany', opis: 'Surowe alerty, w tym fałszywe. Sprawę zakładasz sam, wskazówek prawie nie ma, a napastnik działa szybciej.',
-      tempo: 0.9, przyspieszenie: 9, powrot: 3, alert_furtki: false, sprawa: false, cena_podpowiedzi: [2, 3, 5] },
+    podstawowy: { nazwa: 'Podstawowy', opis: 'Jedno zadanie naraz i spokojniejszy napastnik. Przewodnik prowadzi krok po kroku. Każda wskazówka jest dokładniejsza, a ostatnia to gotowa akcja, ale ładuje się minutę i zabiera dwa razy więcej punktów niż poprzednia. Same wskazówki dają 0. Dobry na pierwszy raz.',
+      tempo: 2, przyspieszenie: 5, powrot: 6, alert_furtki: true, sprawa: true, prowadzenie: true, czas_wskazowki: 1, szum: 0.5, szablon: 'LO-dyzur-podstawowy', cena_podpowiedzi: [0.5, 1, 1.5] },
+    zaawansowany: { nazwa: 'Zaawansowany', opis: 'Surowe alerty, w tym fałszywe. Logi są w kilku osobnych indeksach, więc ślad składasz z kawałków. Sprawę zakładasz sam, wskazówek prawie nie ma, a napastnik działa szybciej.',
+      tempo: 0.9, przyspieszenie: 9, powrot: 3, alert_furtki: false, sprawa: false, indeksy: true, cena_podpowiedzi: [2, 3, 5] },
   },
   dane(r) {
     const o = [...OSOBY]; const wez = () => o.splice(Math.floor(r() * o.length), 1)[0];
@@ -461,7 +467,8 @@ module.exports = {
     wiadomosc(S, 'SIEM', 'Alert: nietypowa usługa na serwerze plików ZAL-FS01. Szczegóły w SOAR-ze.', 'alarm');
   },
   tik(S, dt) {
-    szumMinuty(S, S.t, 0.35);
+    // Gęściej niż w historii: gracz ma widzieć, że logi spływają, a nie zgadywać, czy SIEM żyje.
+    szumMinuty(S, S.t, NA_ZYWO / (S.pz.szum ?? 1));
     tikReakcji(S); tikPlanu(S); tikWycieku(S, dt); tikSygnalu(S);
     const przed = S.zaszyfrowane.size; tikSzyfrowania(S);
     if (S.szyfrowanieOd === null && S.zaszyfrowane.size > przed) S.szyfrowanieOd = S.t;
@@ -482,6 +489,20 @@ module.exports = {
   sciaga: {
     serwery: Object.entries(HOSTY).map(([host, h]) => [host, h.ip, h.rola]),
     kody: [['4624', 'udane logowanie (typ 3: przez sieć, 5: usługa, 10: zdalny pulpit)'], ['4625', 'nieudane logowanie'], ['7045', 'zainstalowano usługę'], ['5136', 'zmiana w domenie, np. zasady grup'], ['5145', 'dostęp do udziału z plikami']],
+    // Wzory do przerobienia, a nie odpowiedzi: komputery, konta i adresy w nich nie mają nic wspólnego z atakiem.
+    zapytania: [
+      ['Kto logował się na komputer', 'host.name:"ZAL-HIS01" AND event.code:"4624"'],
+      ['Nieudane logowania', 'event.code:"4625"'],
+      ['Co robiło konto', 'user.name:"t.kos"'],
+      ['Czyj to adres', 'host.ip:"10.20.11.13"'],
+      ['Jakie programy uruchomiono na komputerze', 'host.name:"ZAL-KSG-03" AND event.dataset:"edr.process"'],
+      ['Dokąd w internecie łączył się komputer', 'source.ip:"10.20.11.13" AND NOT destination.ip:"10.20.0.0/16"'],
+      ['Zainstalowane usługi', 'event.code:"7045"'],
+      ['Wejścia przez VPN', 'event.dataset:"zapora.vpn"'],
+      ['Maile z załącznikiem', '_exists_:email.attachments.file.name'],
+    ],
+    pola: [['host.name', 'komputer, którego dotyczy wpis'], ['host.ip', 'adres tego komputera'], ['user.name', 'konto'], ['source.ip', 'skąd przyszło połączenie'], ['destination.ip', 'dokąd poszło'], ['network.bytes', 'ile bajtów przesłano'], ['process.name', 'uruchomiony program'], ['winlog.logon.type', 'typ logowania'], ['email.to.address', 'odbiorca maila']],
+    playbooki: Object.values(PLAYBOOKI).map(p => ({ nazwa: p.nazwa, typ: p.typ || null, min: p.min })),
     zrodla: [['windows.security', 'logowania i zmiany w Windows'], ['edr.process', 'uruchomione programy'], ['zapora.traffic', 'połączenia sieciowe'], ['zapora.vpn', 'wejścia z internetu przez VPN'], ['poczta.gateway', 'maile']],
   },
   skutki: S => ({

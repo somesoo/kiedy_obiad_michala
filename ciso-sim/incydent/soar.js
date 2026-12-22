@@ -56,6 +56,15 @@ async function oznacz(api, sprawa, { typ, cel }) {
   else if (!jest.ioc) await api('PATCH', `/api/v1/observable/${jest._id}`, { ioc: true });
 }
 
+// „Uruchom to za mnie": ten sam responder na tym samym zadaniu, który kliknąłby gracz.
+async function uruchom(api, sprawa, tytul) {
+  const z = (await zeSprawy(api, sprawa, 'tasks')).find(x => x.title === tytul);
+  if (!z) throw new Error(`SOAR: brak zadania „${tytul}"`);
+  const r = (await api('GET', `/api/connector/cortex/responder/case_task/${z._id}`)).find(x => x.name.startsWith('RunWorkflow'));
+  if (!r) throw new Error('SOAR: brak respondera RunWorkflow');
+  await api('POST', '/api/connector/cortex/action', { responderId: r.id, objectType: 'case_task', objectId: z._id });
+}
+
 // Cele playbooka: obserwable sprawy oznaczone przez gracza jako IOC, właściwego typu.
 async function cele(api, sprawa, typ) {
   if (!typ) return [];
@@ -73,4 +82,4 @@ async function archiwizuj(api) {
   for (const a of alerty) await api('POST', `/api/v1/alert/${a._id}/read`, {});
 }
 
-module.exports = { klient, zapytanie, zeSprawy, alert, zadanie, oznacz, cele, wpis, archiwizuj, szablon };
+module.exports = { klient, zapytanie, zeSprawy, alert, zadanie, oznacz, uruchom, cele, wpis, archiwizuj, szablon };
