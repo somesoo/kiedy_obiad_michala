@@ -1,0 +1,156 @@
+// Incydent na godzinę: silnik, scenariusz S02 i to, co trafia do SIEM-a, SOAR-a i n8n. Bez sieci.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const X = require('../incydent/silnik');
+const scen = require('../scenariusze/S02-piatek.godzina');
+const { zagraj } = require('../incydent/proba');
+const SIEM = require('../incydent/siem');
+const PB = require('../incydent/playbooki');
+
+const nowa = (poziom = 'podstawowy', seed = 'x') => X.nowy({ poziom, seed }, scen);
+const ZIARNA = Array.from({ length: 12 }, (_, i) => `z${i}`);
+
+test('ta sama sesja odtwarza się co do logu', () => {
+  for (const poziom of X.POZIOMY) {
+    const S = nowa(poziom, 'odtworzenie');
+    for (const [t, op] of scen.automaty.pozno(S).filter(([t]) => t < 40)) { X.przesun(S, t); X.wykonaj(S, op); }
+    X.przesun(S, 40);
+    const R = X.odtworz(S.p, scen, JSON.parse(JSON.stringify(S.ops)), 40);
+    for (const co of ['logi', 'alerty', 'wiadomosci', 'wyniki']) assert.deepEqual(R[co], S[co], co);
+    assert.equal(R.szkody.gb, S.szkody.gb);
+  }
+});
+
+test('wynik: wzorcowo wysoko, bezczynność niczego nie zalicza, półśrodki nisko', () => {
+  for (const poziom of X.POZIOMY) for (const z of ZIARNA) {
+    assert.ok(zagraj(poziom, 'wzorcowo', z).koniec.wynik >= 90);
+    const b = zagraj(poziom, 'bezczynnie', z).koniec;
+    assert.deepEqual(b.zasady.filter(x => x.czesc > 0).map(x => x.id), []);
+    assert.ok(zagraj(poziom, 'polowicznie', z).koniec.wynik < 35);
+    assert.ok(zagraj(poziom, 'wylacznik', z).koniec.wynik < 50);
+  }
+  const sr = p => ZIARNA.reduce((a, z) => a + zagraj(p, 'pozno', z).koniec.wynik, 0) / ZIARNA.length;
+  assert.ok(sr('podstawowy') > sr('zaawansowany') + 5, 'zaawansowany jest trudniejszy przy tej samej grze');
+});
+
+test('nic nie pojawia się przed czasem', () => {
+  const S = nowa();
+  assert.ok(S.logi.every(l => l.t <= 0));
+  let n = S.logi.length;
+  for (let t = 1; t <= 50; t++) { X.przesun(S, t); assert.ok(S.logi.slice(n).every(l => l.t <= t + 1e-9 && l.t > t - 1.5), `minuta ${t}`); n = S.logi.length; }
+});
+
+test('odpowiedzi da się znaleźć w logach, które gracz już ma', () => {
+  for (const z of ZIARNA) {
+    const S = nowa('zaawansowany', z); X.przesun(S, 14);
+    const maja = (f, v) => S.logi.some(l => f(l) === v);
+    assert.ok(maja(l => l.event.code === '7045' && l.host.name === 'ZAL-FS01' && l.user.name, S.dane.adm));
+    assert.ok(maja(l => l.destination?.ip, S.dane.c2b));
+    assert.ok(maja(l => l.email?.attachments?.file.name, S.dane.zalacznik));
+    assert.ok(maja(l => l.winlog?.logon.type === 5 && l.user.name, S.dane.svc));
+    assert.equal(new Set(S.logi.filter(l => l.event.dataset === 'zapora.vpn' && l.user.name === S.dane.dostawca).map(l => l.source.ip)).size, 2);
+    assert.ok(S.logi.some(l => l.host?.ip === S.logi.find(x => x.event.code === '4624' && x.t === -1).source.ip && l.host.name === S.dane.stacja));
+  }
+});
+
+test('odcięcie jednego przyczółka przyspiesza napastnika, odcięcie obu go zatrzymuje', () => {
+  const bez = nowa(), jeden = nowa(), oba = nowa();
+  X.przesun(jeden, 8); X.wykonaj(jeden, { op: 'playbook', id: 'izolacja-hosta', cele: ['ZAL-FS01'] });
+  X.przesun(oba, 4); X.wykonaj(oba, { op: 'playbook', id: 'izolacja-hosta', cele: ['ZAL-FS01', oba.dane.stacja] });
+  X.wykonaj(oba, { op: 'playbook', id: 'blokada-konta', cele: [oba.dane.dostawca] });
+  for (const S of [bez, jeden, oba]) X.przesun(S, 59);
+  assert.ok(jeden.szyfrowanieOd < bez.szyfrowanieOd);
+  assert.equal(oba.szyfrowanieOd, null);
+  assert.ok(oba.logi.some(l => l.event.action === 'vpn-login' && l.event.outcome === 'failure'), 'nieudany powrót widać w logach');
+});
+
+test('po izolacji host milczy w sieci', () => {
+  const S = nowa(); X.przesun(S, 5); X.wykonaj(S, { op: 'playbook', id: 'izolacja-hosta', cele: ['zal-fs01.zalesie.local'] }); X.przesun(S, 7);
+  const n = S.logi.length; X.przesun(S, 50);
+  assert.ok(!S.logi.slice(n).some(l => l.source?.ip === scen.hosty['ZAL-FS01'].ip && l.event.action === 'allow'));
+});
+
+test('playbook: brak celu, obcy cel, powtórka, adres wewnętrzny', () => {
+  const S = nowa(); X.przesun(S, 2);
+  assert.equal(X.wykonaj(S, { op: 'playbook', id: 'izolacja-hosta', cele: [] }).ok, false);
+  assert.equal(X.wykonaj(S, { op: 'playbook', id: 'izolacja-hosta', cele: ['NIE-MA'] }).ok, false);
+  assert.equal(X.wykonaj(S, { op: 'playbook', id: 'blokada-adresu', cele: ['10.20.1.20'] }).ok, false);
+  assert.equal(X.wykonaj(S, { op: 'playbook', id: 'blokada-konta', cele: [`ZALESIE\\${S.dane.adm}`] }).ok, true);
+  assert.equal(X.wykonaj(S, { op: 'playbook', id: 'blokada-konta', cele: [S.dane.adm] }).ok, false);
+  assert.throws(() => X.wykonaj(S, { op: 'playbook', id: 'constructor', cele: [] }), e => e.odmowa);
+});
+
+test('odtworzenie przy obecnym napastniku kończy się drugim szyfrowaniem', () => {
+  const S = nowa(); X.przesun(S, 48);
+  X.wykonaj(S, { op: 'playbook', id: 'odtworz-z-kopii', cele: ['ZAL-KSG-02'] });
+  assert.equal(S.wyniki.at(-1).ok, false, 'kopie skasowane');
+  const T = nowa(); X.przesun(T, 20); X.wykonaj(T, { op: 'playbook', id: 'odlacz-kopie', cele: [] }); X.przesun(T, 48);
+  X.wykonaj(T, { op: 'playbook', id: 'odtworz-z-kopii', cele: ['ZAL-KSG-02'] }); X.przesun(T, 57); X.przesun(T, 59.5);
+  assert.ok(T.zaszyfrowane.has('ZAL-KSG-02'));
+});
+
+test('jeden telefon naraz; podpowiedź go zajmuje; zła odpowiedź kosztuje minutę', () => {
+  const S = nowa(); X.przesun(S, 1);
+  X.wykonaj(S, { op: 'podpowiedz', id: 'konto' });
+  assert.throws(() => X.wykonaj(S, { op: 'decyzja', id: 'dyrektor' }), e => e.odmowa);
+  assert.equal(X.wykonaj(S, { op: 'ustalenie', id: 'konto', odpowiedz: 'admin' }).zgadza, false);
+  assert.throws(() => X.wykonaj(S, { op: 'ustalenie', id: 'konto', odpowiedz: S.dane.adm }), e => e.odmowa);
+  X.przesun(S, 2.25);
+  assert.equal(X.wykonaj(S, { op: 'ustalenie', id: 'konto', odpowiedz: S.dane.adm }).zgadza, true);
+});
+
+test('mgła wojny: widok gracza nie zdradza odpowiedzi, a opcje nie mają ocen', () => {
+  for (const poziom of X.POZIOMY) {
+    const S = nowa(poziom); X.przesun(S, 3);
+    const w = JSON.stringify(X.widok(S));
+    for (const k of ['adm', 'svc', 'dostawca', 'stacja', 'c2a', 'c2b', 'ip_vpn', 'zalacznik']) assert.ok(!w.includes(S.dane[k]), k);
+  }
+  for (const x of [...Object.values(scen.decyzje), ...Object.values(scen.playbooki)]) for (const f of ['ocena', 'pkt', 'punkty']) assert.ok(!(f in x));
+});
+
+test('logi: bez podpisu „to atak", adresy tylko dokumentacyjne albo wewnętrzne', () => {
+  const S = zagraj('zaawansowany', 'bezczynnie', 'adresy');
+  const tekst = JSON.stringify(S.logi);
+  assert.doesNotMatch(tekst, /napastnik|atakuj|złośliw|przyczółek/i);
+  for (const ip of new Set(tekst.match(/\b\d+\.\d+\.\d+\.\d+\b/g))) assert.match(ip, /^(10\.20\.|192\.0\.2\.|198\.51\.100\.|203\.0\.113\.|127\.0\.0\.1$)/);
+});
+
+test('SIEM: dokument ma prawdziwy czas, stałe id i organizację gracza', () => {
+  const S = nowa(), sesja = { id: 'abc', gracz: 'ala', t0: Date.parse('2026-12-22T20:00:00Z') };
+  const d = SIEM.dokument(sesja, S.logi.at(-1));
+  assert.ok(Date.parse(d['@timestamp']) <= sesja.t0);
+  assert.equal(d.event.id, `abc-${S.logi.length - 1}`);
+  assert.equal(d.organization.id, 'ala');
+  assert.equal(SIEM.indeks('ala', 'siem'), 'lo-ala-siem');
+});
+
+test('n8n i szablony: każdy playbook ma workflow, a zadania wskazują istniejące', () => {
+  const wf = PB.workflowy('ala', 'http://127.0.0.1:31700'), ids = new Set(wf.map(w => w.id));
+  assert.equal(ids.size, Object.keys(scen.playbooki).length + 1);
+  for (const w of wf) for (const [z, c] of Object.entries(w.connections)) for (const n of [z, c.main[0][0].node]) assert.ok(w.nodes.some(x => x.name === n));
+  for (const s of PB.szablony('ala')) assert.equal(s.tasks.filter(t => ids.has(t.workflowId)).length, Object.keys(scen.playbooki).length);
+  assert.ok(!PB.workflowy('ola', 'x').some(w => ids.has(w.id)), 'playbooki graczy są rozłączne');
+});
+
+test('ustalone zostaje na ekranie z treścią, nieustalone nie zdradza odpowiedzi', () => {
+  const S = nowa('podstawowy', 'ust');
+  X.przesun(S, 1); X.wykonaj(S, { op: 'ustalenie', id: 'stacja', odpowiedz: ` ${S.dane.stacja} ` });
+  const u = Object.fromEntries(X.widok(S).ustalenia.map(x => [x.id, x.odpowiedz]));
+  assert.equal(u.stacja, S.dane.stacja);
+  assert.equal(u.konto, null);
+});
+
+test('otwarte konto dostawcy: napastnik nie jest wyparty, a odtworzony HIS szyfruje drugi raz', () => {
+  const S = nowa('podstawowy', 'drzwi');
+  X.przesun(S, 1); X.wykonaj(S, { op: 'playbook', id: 'izolacja-hosta', cele: [S.dane.stacja, 'ZAL-FS01'] });
+  X.przesun(S, 25); assert.ok(S.zaszyfrowane.has('ZAL-HIS01'));
+  X.wykonaj(S, { op: 'playbook', id: 'odtworz-z-kopii', cele: ['ZAL-HIS01'] });
+  X.przesun(S, 60);
+  assert.equal(S.koniec.skutki['Napastnik na koniec'], 'nadal w sieci');
+  assert.ok(S.zaszyfrowane.has('ZAL-HIS01'));
+  const Z = nowa('podstawowy', 'drzwi');
+  X.przesun(Z, 1); X.wykonaj(Z, { op: 'playbook', id: 'izolacja-hosta', cele: [Z.dane.stacja, 'ZAL-FS01'] });
+  X.wykonaj(Z, { op: 'playbook', id: 'blokada-konta', cele: [Z.dane.dostawca] });
+  X.przesun(Z, 60);
+  assert.equal(Z.koniec.skutki['Napastnik na koniec'], 'wyparty');
+});

@@ -1,0 +1,212 @@
+// ── INCYDENT NA GODZINĘ: silnik czasu rzeczywistego (docs/22-incydent-na-godzine.md) ──
+// Jeden incydent, bez kampanii. Zegar płynie naprawdę: minuta gry = minuta na zegarku × tempo ataku.
+// Napastnik działa sam, dopóki ma skąd (przyczółek) i na czym (konto) — a każde odcięcie zmienia
+// to, co zrobi dalej, więc i logi, które gracz zobaczy w SIEM-ie za chwilę.
+//
+// Dlaczego osobny silnik, a nie proto/incydent.js: tamten przesuwa zegar AKCJAMI gracza (godziny),
+// tu zegar idzie bez pytania. Wspólna zostaje zasada: akcje w dowolnej kolejności, zero punktów
+// przy opcjach, praktykę oceniają zasady na końcu, na historii i stanie.
+//
+// Stan zmienia się wyłącznie na siatce co KROK minuty, a operacja gracza pamięta numer kroku.
+// Dzięki temu sesja = parametry + lista operacji: po restarcie serwera odtwarza się co do logu.
+
+const crypto = require('crypto');
+const { mulberry32 } = require('../proto/silnik');
+
+const KROK = 0.25;            // minuty
+const LIMIT_CZEKANIA = 60;    // ile minut trwa faza ostra
+const POZIOMY = ['podstawowy', 'zaawansowany'];
+
+const ziarno = (seed, nazwa) => parseInt(crypto.createHash('sha256').update(`${seed}:${nazwa}`).digest('hex').slice(0, 8), 16);
+const strumien = (seed, nazwa) => mulberry32(ziarno(seed, nazwa));
+const wybierz = (rnd, lista) => lista[Math.floor(rnd() * lista.length)];
+
+// Identyfikatory przychodzą z sieci: „constructor" nie może trafić w prototyp obiektu.
+const wez = (zbior, id) => (Object.hasOwn(zbior, id) ? zbior[id] : null);
+
+const odmowa = (tekst, kod = 409) => Object.assign(new Error(tekst), { odmowa: true, kod });
+
+function nowy(p, scen) {
+  if (!POZIOMY.includes(p.poziom)) throw odmowa(`poziom: ${POZIOMY.join(' albo ')}`, 400);
+  const S = {
+    p, scen, k: 0, t: 0, koniec: null,
+    dane: scen.dane(strumien(p.seed, 'dane')),
+    pz: scen.poziomy[p.poziom],
+    izolowane: new Map(), wylaczone: new Map(), zaszyfrowane: new Map(), konta: new Map(), adresy: new Map(),
+    dowody: new Map(), odtworzone: new Map(),
+    zadania: [], linia: null, wykonane: {}, playbooki: [],
+    ustalenia: {}, podpowiedzi: {}, bledne: {}, blokadaOdp: 0,
+    logi: [], alerty: [], wiadomosci: [], wyniki: [], ops: [],
+    szkody: { opieka: 0, gb: 0 },
+    rnd: { szum: strumien(p.seed, 'szum'), atak: strumien(p.seed, 'atak') },
+  };
+  scen.start(S);
+  return S;
+}
+
+// Pomocnicy scenariusza: wszystko, co „wychodzi" z gry, idzie przez te cztery listy. Listy tylko
+// rosną — kursor wysyłki (SIEM, SOAR) to po prostu indeks.
+const log = (S, t, pola) => { S.logi.push({ t, n: S.logi.length, ...pola }); };
+const alert = (S, a) => { S.alerty.push({ t: S.t, n: S.alerty.length, ...a }); };
+const wiadomosc = (S, od, tekst, rodzaj = 'info') => { S.wiadomosci.push({ t: S.t, od, tekst, rodzaj }); };
+const wynik = (S, playbook, tekst, ok, zrodlo) => { S.wyniki.push({ t: S.t, n: S.wyniki.length, playbook, tekst, ok, zrodlo: zrodlo || null }); };
+
+function krok(S) {
+  S.k++; S.t = S.k * KROK;
+  // Kończą się zadania rozpoczęte wcześniej (playbook trwa, rozmowa trwa).
+  const gotowe = S.zadania.filter(z => z.do <= S.t + 1e-9);
+  S.zadania = S.zadania.filter(z => z.do > S.t + 1e-9);
+  for (const z of gotowe) z.skutek === 'playbook' ? S.scen.playbooki[z.id].skutek(S, z.cel, z) : zakonczDecyzje(S, z.id);
+  if (S.linia && S.linia.do <= S.t + 1e-9) S.linia = null;
+  S.scen.tik(S, KROK);
+}
+
+function przesun(S, t) {
+  const cel = Math.min(t, LIMIT_CZEKANIA);
+  while (!S.koniec && (S.k + 1) * KROK <= cel + 1e-9) krok(S);
+  if (!S.koniec && S.t >= LIMIT_CZEKANIA - 1e-9) zamknij(S, 'czas');
+  return S;
+}
+
+// Koniec fazy ostrej. Kto kończy przed czasem, zostawia napastnika samego: reszta godziny toczy się
+// bez gracza (jak niepodjęty incydent w kampanii), inaczej „kończę" byłoby hamulcem ręcznym.
+function zamknij(S, powod) {
+  const t = S.t, nLogi = S.logi.length, nAlerty = S.alerty.length;
+  while (S.t < LIMIT_CZEKANIA - 1e-9) krok(S);
+  S.logi.length = nLogi; S.alerty.length = nAlerty;   // dalszy ciąg liczy się do wyniku, ale nie idzie do SIEM-a
+  S.koniec = { powod, t, ...ocen(S) };
+}
+
+function ocen(S) {
+  const zasady = S.scen.zasady.map(z => {
+    const w = !z.gdy || z.gdy(S) ? z.sprawdz(S) : null;       // null = nie dotyczy tej rozgrywki
+    return { id: z.id, tytul: z.tytul, waga: z.waga, czesc: w === null ? null : Math.max(0, Math.min(1, Number(w))), dlaczego: z.dlaczego };
+  });
+  const licza = zasady.filter(z => z.czesc !== null);
+  const max = licza.reduce((a, z) => a + z.waga, 0);
+  return { wynik: Math.round(100 * licza.reduce((a, z) => a + z.waga * z.czesc, 0) / max), zasady, skutki: S.scen.skutki(S), debrief: S.scen.debrief(S) };
+}
+
+// ── OPERACJE GRACZA ──
+function decyzja(S, id) {
+  const d = wez(S.scen.decyzje, id);
+  if (!d) throw odmowa('nie ma takiej decyzji', 404);
+  const powod = powodDecyzji(S, id);
+  if (powod) throw odmowa(powod);
+  S.linia = { co: d.nazwa, do: S.t + d.min };
+  S.zadania.push({ skutek: 'decyzja', id, do: S.t + d.min });
+  S.wykonane[id] = { od: S.t, t: null };
+  return { tekst: d.w_toku || `${d.nazwa}: to potrwa ok. ${d.min} min.` };
+}
+function powodDecyzji(S, id) {
+  const d = S.scen.decyzje[id];
+  if (S.wykonane[id]) return S.wykonane[id].t === null ? 'w toku' : 'już zrobione';
+  const p = d.powod?.(S);
+  if (p) return p;
+  // Jest jedna para rąk przy telefonie: to jest prawdziwe ograniczenie nocnego dyżuru.
+  if (S.linia) return `trwa: ${S.linia.co}`;
+  return null;
+}
+function zakonczDecyzje(S, id) {
+  S.wykonane[id].t = S.t;
+  const tekst = S.scen.decyzje[id].skutek(S);
+  if (tekst) wiadomosc(S, S.scen.decyzje[id].kto || 'Ty', tekst, 'odpowiedz');
+}
+const zrobione = (S, id) => S.wykonane[id]?.t ?? null;
+
+// Playbook z SOAR-a. Cele to obserwable, które gracz SAM oznaczył w sprawie jako IOC — oznaczenie
+// jest decyzją „to jest złe, działaj na tym". `zrodlo` (id zadania) wraca z wynikiem do SOAR-a.
+function playbook(S, id, cele, zrodlo) {
+  const pb = wez(S.scen.playbooki, id);
+  if (!pb) throw odmowa(`nieznany playbook „${id}"`, 404);
+  const lista = pb.typ ? [...new Set((cele || []).map(c => S.scen.normalizuj(pb.typ, c)).filter(Boolean))] : [null];
+  const nowe = lista.filter(c => !S.playbooki.some(x => x.id === id && x.cel === c && !x.odrzucony));
+  S.playbooki.push(...nowe.map(cel => ({ id, cel, t: S.t })));
+  if (!lista.length) {
+    const tekst = `Brak celu. Dodaj w sprawie obserwablę typu „${pb.typ === 'konto' ? 'other' : pb.typ}" (${pb.przyklad}), oznacz ją jako IOC i uruchom zadanie ponownie.`;
+    wynik(S, id, tekst, false, zrodlo);
+    return { ok: false, tekst };
+  }
+  if (!nowe.length) {
+    const tekst = 'Wszystkie cele oznaczone jako IOC są już obsłużone. Jeśli chodzi o nowy, najpierw oznacz go w sprawie.';
+    wynik(S, id, tekst, false, zrodlo);
+    return { ok: false, tekst };
+  }
+  const start = [];
+  for (const cel of nowe) {
+    const powod = pb.powod?.(S, cel);
+    if (powod) { S.playbooki.find(x => x.id === id && x.cel === cel && x.t === S.t).odrzucony = true; wynik(S, id, powod, false, zrodlo); continue; }
+    S.zadania.push({ skutek: 'playbook', id, cel, do: S.t + pb.min, zrodlo });
+    start.push(cel);
+  }
+  return { ok: start.length > 0, tekst: start.length ? `Uruchomiono: ${pb.nazwa}${start[0] ? ` → ${start.join(', ')}` : ''}. Wynik za ok. ${pb.min} min w dzienniku zadania.` : 'Nic nie uruchomiono, powody w dzienniku zadania.' };
+}
+
+function ustalenie(S, id, odpowiedz) {
+  const u = wez(S.scen.ustalenia, id);
+  if (!u) throw odmowa('nie ma takiego pytania', 404);
+  if (S.ustalenia[id]) throw odmowa('już ustalone');
+  if (typeof odpowiedz !== 'string' || !odpowiedz.trim() || odpowiedz.length > 200) throw odmowa('odpowiedź: krótki tekst', 400);
+  if (S.t < S.blokadaOdp) throw odmowa('Sprawdzasz jeszcze poprzedni, fałszywy trop. Spróbuj za chwilę.');
+  if (u.sprawdz(S, odpowiedz.trim())) { S.ustalenia[id] = { t: S.t, odpowiedz: odpowiedz.trim(), podpowiedzi: S.podpowiedzi[id] || 0 }; return { zgadza: true, tekst: u.po || 'Zgadza się.' }; }
+  // Zła odpowiedź kosztuje minutę: bez tego zgadywanie adresów byłoby darmowe.
+  S.bledne[id] = (S.bledne[id] || 0) + 1;
+  S.blokadaOdp = S.t + 1;
+  return { zgadza: false, tekst: 'Nie zgadza się. Następną odpowiedź przyjmę za minutę.' };
+}
+
+// Podpowiedź to telefon do starszego analityka: zajmuje linię, więc w tym czasie nie zadzwonisz
+// do dyrektora. Czas jest ceną, nie punkty (docs/21, 21.3).
+function podpowiedz(S, id) {
+  const u = wez(S.scen.ustalenia, id);
+  if (!u) throw odmowa('nie ma takiego pytania', 404);
+  if (S.ustalenia[id]) throw odmowa('już ustalone');
+  const n = S.podpowiedzi[id] || 0;
+  if (n >= u.podpowiedzi.length) throw odmowa('więcej podpowiedzi nie ma');
+  if (S.linia) throw odmowa(`trwa: ${S.linia.co}`);
+  S.podpowiedzi[id] = n + 1;
+  S.linia = { co: 'rozmowa ze starszym analitykiem', do: S.t + S.pz.cena_podpowiedzi[n] };
+  const x = u.podpowiedzi[n];
+  const tekst = typeof x === 'function' ? x(S) : x;
+  wiadomosc(S, 'Starszy analityk', tekst, 'odpowiedz');
+  return { tekst };
+}
+
+const OP = {
+  decyzja: (S, o) => decyzja(S, o.id),
+  playbook: (S, o) => playbook(S, o.id, o.cele, o.zrodlo),
+  ustalenie: (S, o) => ustalenie(S, o.id, o.odpowiedz),
+  podpowiedz: (S, o) => podpowiedz(S, o.id),
+  koniec: S => { zamknij(S, 'gracz'); return { tekst: 'Koniec fazy ostrej.' }; },
+};
+function wykonaj(S, op) {
+  if (S.koniec) throw odmowa('incydent jest już zakończony');
+  if (!wez(OP, op.op)) throw odmowa(`nieznana operacja ${op.op}`, 400);
+  const r = OP[op.op](S, op);
+  S.ops.push({ ...op, k: S.k });
+  return r;
+}
+
+function odtworz(p, scen, ops, t) {
+  const S = nowy(p, scen);
+  for (const o of ops) { przesun(S, o.k * KROK); const { k, ...op } = o; wykonaj(S, op); }
+  return przesun(S, t);
+}
+
+// Widok gracza: tylko to, co wie (mgła wojny). Prawda o napastniku i odpowiedzi — dopiero w debriefie.
+function widok(S) {
+  return {
+    t: S.t, limit: LIMIT_CZEKANIA, poziom: S.p.poziom,
+    uslugi: S.scen.uslugi(S), wiadomosci: S.wiadomosci.map(w => ({ ...w })),
+    linia: S.linia && { co: S.linia.co, zostalo: Math.max(0, S.linia.do - S.t) },
+    decyzje: Object.entries(S.scen.decyzje).filter(([, d]) => !d.widoczna || d.widoczna(S))
+      .map(([id, d]) => ({ id, nazwa: d.nazwa, opis: d.opis, min: d.min, powod: powodDecyzji(S, id), t: zrobione(S, id) })),
+    ustalenia: Object.entries(S.scen.ustalenia).map(([id, u]) => ({ id, pytanie: u.pytanie, ustalone: !!S.ustalenia[id], odpowiedz: S.ustalenia[id]?.odpowiedz ?? null, podpowiedzi: S.podpowiedzi[id] || 0,
+      cena: S.pz.cena_podpowiedzi[S.podpowiedzi[id] || 0] ?? null })),
+    playbooki: S.wyniki.map(({ t, playbook: id, tekst, ok }) => ({ t, nazwa: S.scen.playbooki[id].nazwa, tekst, ok })),
+    liczniki: { logi: S.logi.length, alerty: S.alerty.length },
+    koniec: S.koniec,
+  };
+}
+
+module.exports = { KROK, LIMIT: LIMIT_CZEKANIA, POZIOMY, nowy, przesun, wykonaj, odtworz, widok, log, alert, wiadomosc, wynik, zrobione, strumien, wybierz, odmowa };

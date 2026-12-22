@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Piątek, 23:47 – Centrum incydentu</title>
+<link rel="stylesheet" href="gra.css">
+</head>
+<body>
+<main id="logowanie" class="waski" hidden>
+  <h1>Centrum incydentu</h1>
+  <p>Zaloguj się danymi od osoby prowadzącej. Ta sama nazwa i hasło działają w SOAR-ze i SIEM-ie.</p>
+  <form id="f-login">
+    <label>Nazwa gracza <input name="nick" autocomplete="username" autocapitalize="none" required></label>
+    <label>Hasło <input name="haslo" type="password" autocomplete="current-password" required></label>
+    <button class="glowny">Zaloguj się</button>
+    <p class="blad" role="alert"></p>
+  </form>
+</main>
+
+<main id="poczekalnia" class="waski" hidden>
+  <p class="firma" data-t="firma"></p>
+  <h1 data-t="tytul"></h1>
+  <p class="wstep" data-t="wstep"></p>
+  <div id="poziomy"></div>
+  <section class="notka">
+    <h2>Jak to działa</h2>
+    <p>Gra trwa godzinę i zegar płynie naprawdę. Śladów szukasz w SIEM-ie, komputery i konta odcinasz w SOAR-ze, a tutaj rozmawiasz z ludźmi i zapisujesz, co ustalisz. Napastnik reaguje na Twoje ruchy.</p>
+    <p>Logi mają czas z prawdziwego zegara: chwila startu to 23:47.</p>
+  </section>
+  <p class="blad" role="alert"></p>
+</main>
+
+<div id="gra" hidden>
+  <header>
+    <div class="zegar"><strong id="zegar">23:47</strong><span id="zostalo"></span></div>
+    <div class="tytul"><b data-t="firma"></b><span id="poziom"></span></div>
+    <nav id="narzedzia"></nav>
+    <button id="koniec" class="cichy">Zakończ fazę ostrą</button>
+  </header>
+  <ul id="uslugi" aria-label="Stan systemów szpitala"></ul>
+  <p id="opoznienie" class="pasek" role="status" hidden></p>
+  <div class="kolumny">
+    <section class="rozmowy"><h2>Co się dzieje</h2><ol id="wiadomosci"></ol></section>
+    <section><h2>Ludzie i decyzje</h2><p id="linia" class="linia" role="status"></p><ul id="decyzje"></ul></section>
+    <section><h2>Co już wiesz</h2><p class="opis">Wpisz to, co znajdziesz w SIEM-ie. Zła odpowiedź kosztuje minutę, podpowiedź zajmuje telefon.</p><ul id="ustalenia"></ul></section>
+  </div>
+</div>
+
+<main id="wynik" class="szeroki" hidden></main>
+<div id="dymek" role="status" aria-live="polite"></div>
+<dialog id="pytanie"><p></p><div><button value="nie">Wróć</button><button value="tak" class="glowny">Tak</button></div></dialog>
+<script src="gra.js"></script>
+</body>
+</html>

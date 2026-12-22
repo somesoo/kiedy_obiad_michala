@@ -1,0 +1,62 @@
+// ── SOAR: organizacja gracza w Energy SOAR (API v1 modułu Base) ──
+// Reżyser działa jednym kontem-botem, które należy do organizacji każdego gracza; organizację
+// wybiera nagłówek X-Organisation. Bot nie ma dostępu do organizacji spoza gry.
+
+function klient({ url, klucz }) {
+  return org => async (metoda, sciezka, cialo, { wolno = [] } = {}) => {
+    const plik = cialo instanceof FormData;
+    const r = await fetch(url + sciezka, { method: metoda, signal: AbortSignal.timeout(30000), headers: { authorization: `Bearer ${klucz}`, ...(org ? { 'x-organisation': org } : {}), ...(plik ? {} : { 'content-type': 'application/json' }) }, body: cialo === undefined ? undefined : plik ? cialo : JSON.stringify(cialo) });
+    const tekst = await r.text();
+    if (!r.ok && !wolno.includes(r.status)) throw new Error(`SOAR ${metoda} ${sciezka}: ${r.status} ${tekst.slice(0, 250)}`);
+    try { return JSON.parse(tekst); } catch { return tekst; }
+  };
+}
+const zapytanie = (api, ...query) => api('POST', '/api/v1/query', { query });
+const zeSprawy = (api, sprawa, co) => zapytanie(api, { _name: 'getCase', idOrName: sprawa }, { _name: co });
+
+const szablon = poziom => `LO-ransomware-${poziom}`;
+const TYPY = { hostname: ['hostname', 'fqdn'], konto: ['other'], ip: ['ip', 'source-ip', 'destination-ip'] };
+
+// Alert z SIEM-a. Poziom podstawowy: obserwable gotowe, podpowiedziane zapytanie i jedna wspólna sprawa.
+// Zaawansowany: sam alert — wskaźniki gracz wyciąga z logów, a sprawę zakłada z szablonu.
+async function alert(api, sesja, a, pz) {
+  const opis = [a.opis, '', `**Czas:** T+${Math.round(a.t)} min od początku dyżuru`, ...(pz.sprawa ? ['', '**Od czego zacząć w SIEM-ie:**', '```', a.szukaj, '```'] : [])].join('\n');
+  // API v0, nie v1: w SOAR-ze 2.3.0 `POST /api/v1/alert` ignoruje X-Organisation i przy koncie w kilku
+  // organizacjach zakłada alert w pierwszej z nich. v0 robi to dobrze i zapisuje obserwable od razu.
+  const obs = pz.sprawa ? a.obs.map(([dataType, data, message, tag]) => ({ dataType, data, message, tags: tag ? [tag] : [] })) : [];
+  const ref = `${sesja.id}-${a.id}`;
+  const r = await api('POST', '/api/alert', { type: 'siem', source: 'Energy Logserver', sourceRef: ref, title: a.tytul, description: opis, severity: a.waga, date: sesja.t0 + Math.round(a.t * 60000), tags: ['linia-obrony', `sesja:${sesja.id}`], tlp: 2, pap: 2, artifacts: obs }, { wolno: [400] });
+  let id = r._id;
+  if (!id) {
+    // Ponowiona wysyłka: alert już jest, ale dalsze kroki mogły się wtedy nie udać.
+    const [jest] = await zapytanie(api, { _name: 'listAlert' }, { _name: 'filter', _field: 'sourceRef', _value: ref });
+    if (!jest) throw new Error(`SOAR alert ${a.id}: ${JSON.stringify(r).slice(0, 250)}`);
+    if (jest.caseId) return;
+    id = jest._id;
+  }
+  if (!pz.sprawa) return;
+  if (!sesja.sprawa) {
+    const c = await api('POST', `/api/v1/alert/${id}/case`, { caseTemplate: szablon('podstawowy') });
+    sesja.sprawa = c._id;
+    await api('PATCH', `/api/v1/case/${c._id}`, { title: 'Szpital w Zalesiu: podejrzana aktywność na serwerze plików', assignee: sesja.login });
+  } else await api('POST', `/api/alert/${id}/merge/${sesja.sprawa}`, {});
+}
+
+// Cele playbooka: obserwable sprawy oznaczone przez gracza jako IOC, właściwego typu.
+async function cele(api, sprawa, typ) {
+  if (!typ) return [];
+  const o = await zeSprawy(api, sprawa, 'observables');
+  return o.filter(x => x.ioc && TYPY[typ].includes(x.dataType) && typeof x.data === 'string').map(x => x.data);
+}
+const wpis = (api, zadanie, tekst) => api('POST', `/api/v1/task/${zadanie}/log`, { message: tekst });
+
+// Nowa gra: poprzednie sprawy zamykamy (to notatki gracza, nie kasujemy ich), a niepodjęte alerty
+// poprzednich sesji oznaczamy jako przeczytane, żeby nie mieszały się z nowymi.
+async function archiwizuj(api) {
+  const sprawy = await zapytanie(api, { _name: 'listCase' }, { _name: 'filter', _field: 'status', _value: 'Open' });
+  for (const c of sprawy) await api('PATCH', `/api/v1/case/${c._id}`, { status: 'Resolved', resolutionStatus: 'Other', impactStatus: 'NotApplicable', summary: 'Poprzednia gra', tags: [...new Set([...(c.tags || []), 'lo-archiwum'])] });
+  const alerty = await zapytanie(api, { _name: 'listAlert' }, { _name: 'filter', _field: 'read', _value: false });
+  for (const a of alerty) await api('POST', `/api/v1/alert/${a._id}/read`, {});
+}
+
+module.exports = { klient, zapytanie, zeSprawy, alert, cele, wpis, archiwizuj, szablon };

@@ -1,0 +1,146 @@
+# 22. Incydent na godzinę: SIEM i SOAR naprawdę
+
+Jeden incydent, jedna godzina, prawdziwe narzędzia. Gracz ma nocny dyżur w szpitalu, w którym
+ktoś właśnie szykuje ransomware. Śladów szuka w SIEM-ie, komputery i konta odcina w Energy SOAR,
+a w **Centrum incydentu** (`/lo/`) dzwoni do ludzi i zapisuje, co ustalił. Nie ma prowadzenia firmy
+ani miesięcy: to osobny tryb obok kampanii (`docs/18-…`) i labu S07 (`docs/21-…`).
+
+Scenariusz: [`S02-piatek.godzina.js`](../scenariusze/S02-piatek.godzina.js), na podstawie
+[S02 „Piątek, 23:47"](../scenariusze/S02-piatek-2347.md). Kod: [`incydent/`](../incydent/).
+
+## 22.1. Co jest prawdziwe, a co udawane
+
+| Element | Jak działa |
+|---|---|
+| Logi | prawdziwe dokumenty w Logserverze, w indeksach tylko tego gracza (`lo-<gracz>-siem`, `lo-<gracz>-alerty`). Na starcie jest historia, reszta **dochodzi w chwili, gdy się wydarza** |
+| Alerty, sprawy, zadania, obserwable | prawdziwe, w osobnej organizacji gracza w SOAR-ze |
+| Szablony spraw | `LO-ransomware-podstawowy` (kolejne kroki) i `LO-ransomware-zaawansowany` (same narzędzia) |
+| Playbooki | 7 prawdziwych workflow w n8n, uruchamianych z zadania responderem RunWorkflow |
+| Skutek playbooka | udawany: zmienia stan szpitala w grze, ale widać go w kolejnych logach i w dzienniku zadania |
+| Szpital, ludzie, napastnik | silnik gry (`incydent/silnik.js`). Adresy napastnika są z puli dokumentacyjnej, więc nic nie trafi do obcej sieci |
+
+Napastnik **reaguje**. Odcięcie jednego z jego wejść mówi mu, że go widać, więc przyspiesza.
+Bezczynność też jest decyzją: atak toczy się do końca sam.
+
+## 22.2. Poziomy
+
+Ten sam incydent, ta sama prawda. Różni się to, ile podaje się na tacy.
+
+| | Podstawowy | Zaawansowany |
+|---|---|---|
+| Alerty | same trafiają do jednej sprawy, z obserwablami i gotowym wyszukiwaniem | surowe, osobno, w tym trzy fałszywe |
+| Sprawa | założona | zakłada ją gracz z alertu i sam wybiera szablon |
+| Zadania | także „obejrzyj", „cofnij się po śladach", „powiadom ludzi" | tylko narzędzia |
+| Wejście dostawcy | ma własny alert | trzeba je znaleźć |
+| Tempo napastnika | wolniejsze (×1,25 czasu) | szybsze (×0,9), mocniej przyspiesza po spłoszeniu |
+| Podpowiedź | 0,5 / 1 / 1,5 min | 2 / 3 / 5 min |
+
+Liczby żyją w `poziomy` w pliku scenariusza. Podpowiedź kosztuje czas, a nie punkty: starszy
+analityk zajmuje telefon, więc w tej chwili nie zadzwonisz do dyrektora (`docs/21-…`, 21.3).
+
+## 22.3. Dla gracza
+
+1. Zaloguj się w `/lo/`, a w drugiej karcie w SOAR-ze (`/base/`). Hasło jest jedno.
+2. Wybierz poziom. Zegar rusza od razu i nie da się go zatrzymać.
+3. Alert w SOAR-ze mówi, od czego zacząć. Szukaj dalej w swoim indeksie `lo-<gracz>-*`.
+4. Żeby coś odciąć: dodaj do sprawy obserwablę, **zaznacz ją jako IOC**, a potem w zadaniu
+   (np. „Izolacja hosta") uruchom responder `RunWorkflow`. Playbook bierze na cel wszystkie obserwable
+   IOC pasującego typu. Konto to typ `other` z tagiem `konto`, bo SOAR nie ma typu „konto".
+5. Wynik pojawi się w dzienniku zadania po czasie, który ta czynność zajmuje (1–8 minut).
+6. Rozmowy, papiery i ustalenia są w `/lo/`. Zła odpowiedź blokuje następną na minutę.
+7. Koniec jest po godzinie albo gdy klikniesz „Zakończ fazę ostrą". Potem widać całą prawdę.
+
+**Czas:** w fabule jest 23:47, w logach prawdziwa godzina. Chwila startu to 23:47.
+
+### SIEM bez GUI
+
+Na maszynie działa na razie sam węzeł danych. Po podłączeniu GUI wystarczy wzorzec indeksu
+`lo-<gracz>-*` z polem czasu `@timestamp`; gracz loguje się kontem `lo-<gracz>`. Do tego czasu te
+same zapytania działają przez API. Port 9200 jest dostępny z sieci, ale **bez szyfrowania**: hasło gracza
+leci otwartym tekstem, więc tylko w zaufanej sieci:
+
+```bash
+# curl zapyta o hasło; 20 najnowszych zdarzeń pasujących do zapytania
+curl -s -u lo-ala 'http://<maszyna>:9200/lo-ala-siem/_search?size=20&sort=@timestamp:desc&filter_path=hits.hits._source' \
+  --get --data-urlencode 'q=host.name:"ZAL-FS01" AND event.code:"7045"'
+```
+
+Pola są w układzie ECS: `host.name`, `host.ip`, `user.name`, `source.ip`, `destination.ip`,
+`event.code`, `event.dataset`, `process.name`, `network.bytes`, `winlog.logon.type`, `message`.
+
+## 22.4. Dla prowadzącego
+
+```bash
+incydent/wdrozenie/wdroz.sh root@<maszyna>   # testy, kopia plików, usługa, nginx; można powtarzać
+lo-gra dodaj ala      # konto wszędzie; hasło pokazuje się RAZ. Bywa, że trwa 1–2 min (patrz niżej)
+lo-gra lista          # kto gra, na jakim poziomie, ile wysłano
+lo-gra usun ala       # kasuje wszystko, co dotyczy tego gracza
+```
+
+- Załóż konta **przed** spotkaniem. Logserver wczytuje nowe role co około minutę i instalator na to czeka.
+- Nowa gra czyści logi gracza i zamyka jego poprzednią sprawę. Za każdym razem inne są konta,
+  stacja, adresy i nazwy plików, więc odpowiedzi nie da się przekazać dalej.
+- Licencja SOAR-a obejmuje 10 **jednoczesnych** zalogowań. Kont może być więcej.
+- Restart usługi w trakcie gry jest bezpieczny: sesja odtwarza się z listy ruchów, a dane dochodzą.
+  Zegar jednak płynie dalej. Trzeba się ponownie zalogować do `/lo/`.
+- Dobry plan: 10 min wprowadzenia, 60 min gry, 20 min rozmowy na pytaniach z ekranu wyniku.
+
+<details><summary><b>Zdradza rozwiązanie:</b> oś incydentu</summary>
+
+Minuty dla tempa 1,0; na poziomie podstawowym ×1,25, na zaawansowanym ×0,9.
+
+| Minuta | Napastnik |
+|---|---|
+| wcześniej | załącznik na stacji rejestracji, hasło administratora wyjęte z pamięci, próba wejścia kontem dostawcy HIS |
+| 0 | drugie wejście: usługa na serwerze plików, zaczyna wynosić dane |
+| 5 | wchodzi na serwer kopii |
+| 15 | przejmuje konto usługowe kopii (administrator domeny) |
+| 24 | kasuje kopie |
+| 31 | rozsyła program zasadami grup |
+| 37 | szyfrowanie |
+
+Najlepsza znana droga: ustalić konto i stację, uprzedzić dyrektora i oddziały, odciąć **obie**
+maszyny i **trzy** konta naraz, odłączyć kopie, zabezpieczyć dowody, zawiadomić CSIRT CeZ i IOD.
+
+</details>
+
+## 22.5. Ocena
+
+Zasady z wagami (`ZASADY` w scenariuszu) patrzą na to, co się stało, a nie na wybrane opcje, więc
+nie jest to quiz (`docs/18-…`). Wyniki automatów (`node incydent/proba.js 5`, mediany):
+
+| Styl | Podstawowy | Zaawansowany |
+|---|---|---|
+| wzorcowo | 100 | 100 |
+| dobrze, ale późno | 85 | 67 |
+| wyłącza wszystko | 34 | 34 |
+| odcina tylko serwer z alertu | 14 | 14 |
+| nic nie robi | 0 | 0 |
+
+To automaty, które znają rozwiązanie. **Trudności dla ludzi jeszcze nikt nie zmierzył**: pierwsze
+rozgrywki powinny posłużyć do poprawienia `tempo` i cen podpowiedzi.
+
+## 22.6. Jak to jest zbudowane
+
+```
+Centrum incydentu (/lo/) ──► reżyser (127.0.0.1:31700) ──► Logserver: logi gracza, na bieżąco
+                               ▲        │
+                               │        └──► SOAR: alerty, sprawa, wyniki w zadaniach
+SOAR, zadanie → RunWorkflow → n8n (router gracza → playbook)
+```
+
+- **Silnik jest deterministyczny**: ziarno + lista ruchów = ta sama gra. Zdarzenia powstają dopiero,
+  gdy zajdą, więc w SIEM-ie nie da się podejrzeć przyszłości.
+- **Kursory wysyłki rosną po udanym zapisie**, a dokumenty mają stałe identyfikatory. Awaria SIEM-a
+  albo SOAR-a niczego nie gubi i nie dubluje.
+- **Rozdzielenie graczy**: osobna organizacja w SOAR-ze, osobna rola w SIEM-ie, osobny klucz
+  playbooków. Reżyser nie ma praw administratora; te ma tylko `lo-gra` uruchamiane przez roota.
+- **Wszystko nosi przedrostek `lo-`**. Istniejących danych gra nie rusza.
+
+### Pułapki środowiska, na które kod już uważa
+
+- SOAR 2.3.0: `POST /api/v1/alert` ignoruje `X-Organisation`, gdy konto jest w kilku organizacjach.
+  Alerty idą więc przez API v0.
+- Cortex nie kasuje organizacji, tylko ją blokuje. `dodaj` odblokowuje ją, gdy nazwa wraca.
+- Nowe role w Logserverze zaczynają działać z opóźnieniem do około dwóch minut.
+- Responder w Cortexie uruchamia się po identyfikatorze instancji, a nie po nazwie.

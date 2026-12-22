@@ -106,6 +106,13 @@ można przejrzeć, przetestować i wycofać (`docs/18-…`).
   + skrypt + mapowanie w `SPRAWDZENIA`. W labie tryb „flagi": playbook i analiza w SOAR-ze oddają flagę,
   skutek w grze dopiero po `flaga` (przypięta do sesji, jednorazowa).
 
+- **Incydent na godzinę** (`incydent/`, `docs/22-…`, scenariusz `*.godzina.js`): osobny silnik w minutach, nie rusza
+  kampanii ani `lab/`. Sesja = ziarno + ruchy z numerem kroku (`odtworz`), więc nowe losowanie idzie tylko z ziarna
+  sesji, a zmiana scenariusza psuje gry w toku. Zdarzenie powstaje w chwili, gdy zachodzi (żadnych logów z przyszłości),
+  odpowiedzi dopiero w debriefie (test „mgła wojny"). Akcje techniczne wyłącznie przez SOAR: `/lo/` ich nie przyjmuje.
+  Na maszynie wszystko ma przedrostek `lo-`; prawa admina ma tylko `cli.js` (root), nigdy `serwer.js`. Pliki w `incydent/`
+  muszą mieć LF (`.gitattributes`). Zmiana playbooka albo szablonu wymaga `lo-gra usun` i `dodaj` dla istniejących graczy.
+
 ## Narzędzia
 
 ```bash
@@ -121,6 +128,8 @@ LAB_URL=… LAB_TOKEN=<token gracza> node ciso-sim/lab/gracz.js                 
 node ciso-sim/lab/flaga.js klucze|wydaj|sprawdz                                    # flagi CTF (docs/21-…, 21.11)
 node ciso-sim/proto/kampania.js --tenant=ala --klucz=flagi.pub.pem --walidator=URL --zapis=ala.json   # gra połączona z SIEM/SOAR
 WAL_KONFIG=konfig.json WAL_KLUCZ_PRYWATNY=flagi.pem node ciso-sim/walidator/serwer.js         # walidator wdrożeń (21.12)
+node ciso-sim/incydent/proba.js 5                                                 # incydent na godzinę: automaty × poziomy (docs/22-…)
+(cd ciso-sim && incydent/wdrozenie/wdroz.sh root@<maszyna>)                         # wdrożenie; na maszynie: lo-gra dodaj|usun|lista
 node --test ciso-sim/test/*.test.js              # testy (uruchamiaj po KAŻDEJ zmianie proto/ i data/)
 ```
 

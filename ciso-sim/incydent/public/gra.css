@@ -1,0 +1,104 @@
+/* Nocna dyżurka: chłodny papier i granatowa listwa z zegarem. Czerwień jest zarezerwowana dla
+   alarmów, żeby naprawdę coś znaczyła. */
+:root {
+  --tlo: #eef1f2; --karta: #ffffff; --tekst: #17242d; --cichy: #56656f; --linia: #d3dadd;
+  --listwa: #14303f; --na-listwie: #f3f7f8; --akcent: #0f6b7a; --na-akcencie: #ffffff;
+  --alarm: #b3261e; --alarm-tlo: #fbe9e7; --dobrze: #1d6b45; --uwaga: #8a5a00;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --tlo: #10191f; --karta: #18242b; --tekst: #e6edef; --cichy: #9fb0b8; --linia: #2c3b43; --listwa: #0b2430; --akcent: #58b9c8; --na-akcencie: #06222a;
+    --alarm: #ff9d93; --alarm-tlo: #3a1d1b; --dobrze: #7ccfa2; --uwaga: #e7b75a; }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--tlo); color: var(--tekst); font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+h1 { font-size: 2.2rem; line-height: 1.15; margin: 0 0 .6rem; text-wrap: balance; }
+h2 { font-size: 1.05rem; margin: 0 0 .7rem; }
+p { margin: 0 0 .8rem; }
+ul, ol { list-style: none; margin: 0; padding: 0; }
+a { color: var(--akcent); }
+button, input { font: inherit; }
+button { border: 1px solid var(--akcent); background: none; color: var(--akcent); border-radius: 6px; padding: .4rem .8rem; cursor: pointer; }
+button:hover:not(:disabled) { background: color-mix(in srgb, var(--akcent) 12%, transparent); }
+button.glowny { background: var(--akcent); color: var(--na-akcencie); font-weight: 600; }
+button.glowny:hover:not(:disabled) { background: color-mix(in srgb, var(--akcent) 85%, var(--tekst)); }
+button:disabled { border-color: var(--linia); color: var(--cichy); cursor: default; }
+:focus-visible { outline: 3px solid color-mix(in srgb, var(--akcent) 55%, transparent); outline-offset: 2px; }
+input { width: 100%; padding: .45rem .6rem; border: 1px solid var(--cichy); border-radius: 6px; background: var(--karta); color: var(--tekst); }
+.blad { color: var(--alarm); min-height: 1.5em; margin: .6rem 0 0; }
+.waski { max-width: 40rem; margin: 0 auto; padding: 9vh 1.25rem 3rem; }
+.szeroki { max-width: 62rem; margin: 0 auto; padding: 3rem 1.25rem; }
+.firma { color: var(--cichy); margin: 0; }
+.wstep { font-size: 1.15rem; }
+#f-login { display: grid; gap: .9rem; max-width: 22rem; }
+#f-login button { justify-self: start; }
+
+#poziomy { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 1.6rem 0; }
+.poziom { background: var(--karta); border: 1px solid var(--linia); border-radius: 8px; padding: 1.1rem; display: flex; flex-direction: column; }
+.poziom p { flex: 1; color: var(--cichy); }
+.poziom button { align-self: start; }
+.notka { border-top: 1px solid var(--linia); padding-top: 1.2rem; }
+
+header { background: var(--listwa); color: var(--na-listwie); display: flex; align-items: center; gap: 1.6rem; padding: .7rem 1.4rem; flex-wrap: wrap; }
+.zegar strong { font-size: 2.5rem; line-height: 1; font-variant-numeric: tabular-nums; font-weight: 650; }
+.zegar span { margin-left: .7rem; opacity: .8; font-variant-numeric: tabular-nums; }
+.tytul { display: grid; line-height: 1.3; }
+.tytul span { opacity: .8; font-size: .9rem; }
+nav { display: flex; gap: 1.6rem; margin-left: auto; font-size: .9rem; }
+nav div { display: grid; line-height: 1.35; }
+nav a, nav b { color: inherit; font-weight: 600; }
+nav span { opacity: .8; user-select: all; }
+header .cichy { border-color: color-mix(in srgb, var(--na-listwie) 45%, transparent); color: var(--na-listwie); }
+
+#uslugi { display: flex; flex-wrap: wrap; background: var(--karta); border-bottom: 1px solid var(--linia); padding: 0 1.4rem; }
+#uslugi li { padding: .55rem 1.3rem .55rem 0; display: grid; line-height: 1.3; font-size: .9rem; }
+#uslugi small { color: var(--cichy); font-size: .85rem; }
+#uslugi .stan { color: var(--dobrze); }
+#uslugi .zle .stan { color: var(--alarm); font-weight: 650; }
+#uslugi .uwaga .stan { color: var(--uwaga); font-weight: 650; }
+.pasek { margin: 0; padding: .5rem 1.4rem; background: var(--alarm-tlo); color: var(--alarm); }
+
+.kolumny { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 1.8rem; padding: 1.4rem; align-items: start; }
+#wiadomosci li { padding: .6rem .8rem; margin-bottom: .5rem; background: var(--karta); border: 1px solid var(--linia); border-radius: 8px; overflow-wrap: anywhere; }
+#wiadomosci li.alarm { background: var(--alarm-tlo); border-color: transparent; }
+#wiadomosci .kto { display: flex; justify-content: space-between; font-size: .88rem; color: var(--cichy); }
+#wiadomosci .alarm .kto b { color: var(--alarm); }
+.linia { background: color-mix(in srgb, var(--akcent) 12%, transparent); border-radius: 6px; padding: .4rem .7rem; font-size: .93rem; }
+.linia:empty { display: none; }
+#decyzje li, #ustalenia li { border-top: 1px solid var(--linia); padding: .75rem 0; }
+#decyzje .gora { display: flex; justify-content: space-between; gap: .8rem; align-items: start; }
+#decyzje button { text-align: left; }
+#decyzje .ile { white-space: nowrap; color: var(--cichy); font-size: .88rem; padding-top: .45rem; }
+#decyzje p, .opis { color: var(--cichy); font-size: .92rem; margin: .35rem 0 0; }
+#decyzje .zrobione b { color: var(--dobrze); }
+#ustalenia label { display: block; font-weight: 600; margin-bottom: .4rem; }
+#ustalenia form { display: flex; gap: .5rem; }
+#ustalenia .pomoc { border: 0; padding: .3rem 0; font-size: .9rem; text-decoration: underline; }
+#ustalenia .pomoc:hover:not(:disabled) { background: none; }
+#ustalenia .pomoc:disabled { text-decoration: none; }
+#ustalenia .ok { color: var(--dobrze); font-weight: 600; margin: 0; }
+
+#dymek { position: fixed; left: 50%; bottom: 1.5rem; transform: translateX(-50%); background: var(--tekst); color: var(--tlo); padding: .7rem 1.1rem; border-radius: 8px; max-width: min(34rem, 92vw); opacity: 0; pointer-events: none; transition: opacity .2s; }
+#dymek.widac { opacity: 1; }
+dialog { border: 1px solid var(--linia); border-radius: 10px; background: var(--karta); color: var(--tekst); max-width: 27rem; padding: 1.4rem; }
+dialog::backdrop { background: rgb(8 20 27 / .55); }
+dialog div { display: flex; gap: .7rem; justify-content: flex-end; }
+
+.punkty { font-size: 4.2rem; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
+.punkty small { font-size: 1.2rem; font-weight: 400; color: var(--cichy); }
+.gorawyniku { display: grid; grid-template-columns: auto 1fr; gap: 2.5rem; align-items: center; margin: 1.4rem 0 2.2rem; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: .3rem 1.2rem; margin: 0; }
+dt { color: var(--cichy); } dd { margin: 0; font-weight: 600; }
+.dwie { display: grid; grid-template-columns: 1.3fr 1fr; gap: 2.5rem; align-items: start; }
+.zasady li { display: grid; grid-template-columns: 5.5rem 1fr; gap: .9rem; padding: .75rem 0; border-top: 1px solid var(--linia); }
+.zasady .ocena { font-weight: 650; font-size: .93rem; }
+.tak .ocena { color: var(--dobrze); } .czesc .ocena { color: var(--uwaga); } .nie .ocena { color: var(--alarm); }
+.zasady p { margin: .15rem 0 0; color: var(--cichy); font-size: .95rem; }
+.prawda li, .pytania li { padding: .5rem 0; border-top: 1px solid var(--linia); }
+.pytania { margin-bottom: 1.5rem; }
+section + section h2 { margin-top: 0; }
+.dwie h2 { margin-top: 1.4rem; }
+
+@media (max-width: 1050px) { .kolumny { grid-template-columns: 1fr 1fr; } .rozmowy { grid-column: 1 / -1; } #wiadomosci { max-height: 24rem; overflow: auto; } nav { margin-left: 0; } }
+@media (max-width: 680px) { .kolumny, .dwie, #poziomy, .gorawyniku { grid-template-columns: 1fr; } .gorawyniku { gap: 1.2rem; } header { gap: .8rem 1.2rem; } #uslugi li { width: 50%; } h1 { font-size: 1.8rem; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

@@ -32,8 +32,9 @@ tym, jak się skończyło.
 | **Silnik ruchów — gra bez quizu**: dowolne ruchy z parametrami, cykl życia kontroli, sprawy, incydenty bez drzewa, ocena zasadami | `docs/18-…`, `proto/ruchy.js`, `sprawy.js`, `incydent.js`, `zasady.js` |
 | **Skończone zasoby i decyzje w każdym okresie**: koordynacja projektów, odnowienia, certyfikaty, koniec wsparcia, zmiany firmy; **doradztwo** z raportem „od największej poprawy" | `docs/18-…` (18.12–18.13), `proto/cykl.js`, `proto/doradztwo.js`, `data/cykliczne.js`, `data/doradztwo.js` |
 | **Kampania = kompletny plik wejściowy**: kontrakt kampanii (walidator + testy dla każdego pliku), cennik złych decyzji dla każdej kampanii | `docs/20-…`, `proto/kampania.js` (`kontraktKampanii`), `proto/cennik.js` |
+| **Incydent na godzinę**: S02 „Piątek, 23:47" w prawdziwym SIEM-ie i SOAR-ze, 2 poziomy, ekran w przeglądarce | `docs/22-…`, `incydent/`, `scenariusze/S02-piatek.godzina.js` |
 | Testy automatyczne | `test/` — `node --test ciso-sim/test/*.test.js` |
-| Serwer, logowanie, front w przeglądarce | **nie ma** — patrz roadmapa |
+| Serwer, logowanie, front w przeglądarce (kampania) | **nie ma** — patrz roadmapa |
 
 ## Mapa dokumentów
 
@@ -59,6 +60,7 @@ tym, jak się skończyło.
 | [`docs/19-kampania-gmina.md`](docs/19-kampania-gmina.md) | druga kampania: urząd gminy — co wnosi do silnika, oś, S07, wyniki |
 | [`docs/20-nowa-kampania.md`](docs/20-nowa-kampania.md) | **jak dodać kampanię**: lista kontrolna pliku (kontrakt pilnowany przez walidator i testy), plik incydentu, cennik z trzech źródeł |
 | [`docs/21-siem-soar-ctf.md`](docs/21-siem-soar-ctf.md) | **odnoga `ciso-siem-soar`**: SIEM i SOAR w grze (CTF + symulator CISO) — czy prowadzić za rączkę, drabina podpowiedzi, telemetria z decyzji gracza; **lab (MSSP)**: S07 obsługiwany w SIEM-ie i SOAR-ze, kontrakt HTTP; **forma CTF**: wdrożenia SIEM/SOAR i incydenty kończą się flagą z Twojego systemu; **walidator** (skrypty sprawdzające tenant → flaga) |
+| [`docs/22-incydent-na-godzine.md`](docs/22-incydent-na-godzine.md) | **incydent na godzinę**: jeden atak ransomware obsługiwany w SIEM-ie i SOAR-ze, dla gracza, dla prowadzącego, budowa |
 | [`docs/18-silnik-ruchow.md`](docs/18-silnik-ruchow.md) | silnik bez quizu: obiekty i cykl życia kontroli, ruchy, sprawy, incydent bez drzewa, zasady, komendy gry, wyniki, skończone zasoby, decyzje cykliczne, doradztwo |
 | [`scenariusze/`](scenariusze/README.md) | format scenariusza, 12 pełnych scenariuszy, 32 zalążki, S01 i S03 jako incydenty (`*.incydent.js`) |
 | [`data/`](data/) | liczby: kontrole, zagrożenia, firmy, inicjatywy działów, kampanie (`data/kampanie/`) |

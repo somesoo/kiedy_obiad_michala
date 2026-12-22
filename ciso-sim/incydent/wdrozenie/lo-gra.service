@@ -1,0 +1,22 @@
+[Unit]
+Description=Linia Obrony: rezyser incydentu
+After=network-online.target logserver.service energysoar.service n8n.service
+Wants=network-online.target
+
+[Service]
+User=lo-gra
+Group=lo-gra
+EnvironmentFile=/etc/lo-gra/lo-gra.env
+WorkingDirectory=/opt/lo-gra
+ExecStart=/usr/bin/node --max-old-space-size=160 /opt/lo-gra/incydent/serwer.js
+Restart=on-failure
+RestartSec=5
+MemoryMax=300M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/lo-gra
+
+[Install]
+WantedBy=multi-user.target

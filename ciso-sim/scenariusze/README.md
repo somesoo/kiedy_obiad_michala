@@ -17,12 +17,15 @@ w plikach `.md` poniżej to materiał do rozgrywki papierowej i źródło zasad,
 Wszystkie firmy, osoby i nazwy produktów w scenariuszach są **fikcyjne**. Inspiracje z
 prawdziwych zdarzeń są opisane w debriefie, bez przypisywania winy.
 
+**Format na godzinę** (`SNN-nazwa.godzina.js`, wzorzec: S02): zegar w minutach, logi i alerty idą na żywo
+do SIEM-a i SOAR-a, akcje techniczne to playbooki. Opis: `docs/22-…`.
+
 ## Indeks
 
 | # | Tytuł | Rodzaj | Firmy | Trudność | Czas gry | Inspiracja |
 |---|---|---|---|---|---|---|
 | [S01](S01-faktura-z-nowym-numerem.md) (+ [incydent](S01-faktura.incydent.js)) | Faktura z nowym numerem konta | BEC / przejęta skrzynka | biuro, gmina, fabryka, wodociągi | ★ | 3 dni | powszechny wzorzec; wycieki z SaaS fakturowych 2026 |
-| [S02](S02-piatek-2347.md) | Piątek, 23:47 | ransomware, ciągłość opieki | szpital | ★★★ | 30 dni | fala ataków na szpitale, marzec 2026 |
+| [S02](S02-piatek-2347.md) (+ [na godzinę, w SIEM-ie i SOAR-ze](S02-piatek.godzina.js)) | Piątek, 23:47 | ransomware, ciągłość opieki | szpital | ★★★ | 30 dni | fala ataków na szpitale, marzec 2026 |
 | [S03](S03-pompa-na-maksimum.md) (+ [incydent](S03-pompa.incydent.js)) | Pompa na maksimum | OT, haktywiści | wodociągi | ★★ | 10 dni | stacje uzdatniania wody 2025 (raport ABW) |
 | [S04](S04-dostawca-ktoremu-ufalismy.md) | Dostawca, któremu ufaliśmy | wyciek u dostawcy SaaS | szpital, przychodnia, gmina | ★★ | 30 dni | wyciek z dostawcy EDM, sierpień 2026 |
 | [S05](S05-klucz-w-repozytorium.md) | Klucz w repozytorium | wyciek z chmury, podmiot przetwarzający | software house | ★★★ | 30 dni | wycieki z chmury dostawców 2026 |
