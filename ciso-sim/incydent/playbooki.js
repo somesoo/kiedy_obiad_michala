@@ -56,4 +56,9 @@ function szablony(gracz) {
   ].map(s => ({ ...s, tasks: s.tasks.map((t, order) => ({ ...t, order })) }));
 }
 
-module.exports = { workflowy, szablony, sciezkaRoutera, idWf };
+// Zakłada go reżyser przy starcie samouczka, a nie instalator: dzięki temu mają go też gracze
+// dodani, zanim samouczek powstał. Zadanie wskazuje ten sam workflow, którego gracz użyje w grze.
+const szablonSamouczka = gracz => ({ titlePrefix: '', severity: 1, tlp: 2, pap: 2, tags: ['linia-obrony', 'samouczek'], name: 'LO-samouczek', displayName: 'LO Samouczek', description: 'Próbny alarm.',
+  tasks: [{ title: scen.playbooki['izolacja-hosta'].nazwa, group: 'Ćwiczenie', order: 0, workflowId: idWf(gracz, 'izolacja-hosta'), description: `Odcina komputer od sieci. ${JAK}` }] });
+
+module.exports = { workflowy, szablony, szablonSamouczka, sciezkaRoutera, idWf };

@@ -111,7 +111,9 @@ można przejrzeć, przetestować i wycofać (`docs/18-…`).
   sesji, a zmiana scenariusza psuje gry w toku. Zdarzenie powstaje w chwili, gdy zachodzi (żadnych logów z przyszłości),
   odpowiedzi dopiero w debriefie (test „mgła wojny"). Akcje techniczne wyłącznie przez SOAR: `/lo/` ich nie przyjmuje.
   Na maszynie wszystko ma przedrostek `lo-`; prawa admina ma tylko `cli.js` (root), nigdy `serwer.js`. Pliki w `incydent/`
-  muszą mieć LF (`.gitattributes`). Zmiana playbooka albo szablonu wymaga `lo-gra usun` i `dodaj` dla istniejących graczy.
+  muszą mieć LF (`.gitattributes`). Samouczek = osobny scenariusz (`S02-samouczek.godzina.js`, świat) + kroki na ekranie
+  (`public/samouczek.js`); krok zalicza skutek z serwera, a treść nie może zdradzać S02. Ekran ma jedną, nocną paletę;
+  czerwień tylko dla szkody i alarmu. CSP zabrania stylów w HTML-u (`style=""`) i zasobów z zewnątrz. Zmiana playbooka albo szablonu wymaga `lo-gra usun` i `dodaj` dla istniejących graczy.
 
 ## Narzędzia
 

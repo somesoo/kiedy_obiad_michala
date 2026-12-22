@@ -1,104 +1,166 @@
-/* Nocna dyżurka: chłodny papier i granatowa listwa z zegarem. Czerwień jest zarezerwowana dla
-   alarmów, żeby naprawdę coś znaczyła. */
+/* Szpital nocą. Jedna paleta, bez jasnej wersji, bo cała gra dzieje się po 23:47: zieleń fartuchów
+   chirurgicznych, ciepłe światło w oknach i czerwień zarezerwowana dla szkody i alarmu. */
 :root {
-  --tlo: #eef1f2; --karta: #ffffff; --tekst: #17242d; --cichy: #56656f; --linia: #d3dadd;
-  --listwa: #14303f; --na-listwie: #f3f7f8; --akcent: #0f6b7a; --na-akcencie: #ffffff;
-  --alarm: #b3261e; --alarm-tlo: #fbe9e7; --dobrze: #1d6b45; --uwaga: #8a5a00;
+  color-scheme: dark;
+  --noc: #082a2b; --mur: #14504a; --mur2: #1f6a61; --karta: #0f3d3b; --tekst: #eef8f2; --cichy: #a9cabf; --linia: #27625b;
+  --akcent: #8ce8c6; --na-akcencie: #05302b; --swiatlo: #ffd98a; --na-swietle: #4b3209;
+  --alarm: #ff8a7e; --alarm-tlo: #5b1f24; --czerwien: #e2483d; --dobrze: #8ce8c6; --uwaga: #ffd98a;
+  --szyld: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Segoe UI", system-ui, sans-serif;
 }
-@media (prefers-color-scheme: dark) {
-  :root { --tlo: #10191f; --karta: #18242b; --tekst: #e6edef; --cichy: #9fb0b8; --linia: #2c3b43; --listwa: #0b2430; --akcent: #58b9c8; --na-akcencie: #06222a;
-    --alarm: #ff9d93; --alarm-tlo: #3a1d1b; --dobrze: #7ccfa2; --uwaga: #e7b75a; }
-}
-* { box-sizing: border-box; }
+* { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
-body { margin: 0; background: var(--tlo); color: var(--tekst); font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
-h1 { font-size: 2.2rem; line-height: 1.15; margin: 0 0 .6rem; text-wrap: balance; }
-h2 { font-size: 1.05rem; margin: 0 0 .7rem; }
+html, body { min-height: 100%; }
+body { margin: 0; background: var(--noc); color: var(--tekst); font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+h1, h2, h3, .zegar, .punkty, .nazwa { font-family: var(--szyld); }
+h1 { font-size: clamp(2.3rem, 5vw, 3.6rem); line-height: 1.05; margin: 0 0 .7rem; text-wrap: balance; }
+h2 { font-size: 1.3rem; line-height: 1.2; margin: 0 0 .8rem; }
 p { margin: 0 0 .8rem; }
 ul, ol { list-style: none; margin: 0; padding: 0; }
 a { color: var(--akcent); }
 button, input { font: inherit; }
-button { border: 1px solid var(--akcent); background: none; color: var(--akcent); border-radius: 6px; padding: .4rem .8rem; cursor: pointer; }
-button:hover:not(:disabled) { background: color-mix(in srgb, var(--akcent) 12%, transparent); }
-button.glowny { background: var(--akcent); color: var(--na-akcencie); font-weight: 600; }
-button.glowny:hover:not(:disabled) { background: color-mix(in srgb, var(--akcent) 85%, var(--tekst)); }
+button { min-height: 2.6rem; border: 1.5px solid var(--akcent); background: none; color: var(--akcent); border-radius: 6px; padding: .4rem .9rem; cursor: pointer; }
+button:hover:not(:disabled) { background: color-mix(in srgb, var(--akcent) 14%, transparent); }
+button.glowny { background: var(--akcent); color: var(--na-akcencie); font-weight: 650; }
+button.glowny:hover:not(:disabled) { background: #b4f3dc; }
 button:disabled { border-color: var(--linia); color: var(--cichy); cursor: default; }
-:focus-visible { outline: 3px solid color-mix(in srgb, var(--akcent) 55%, transparent); outline-offset: 2px; }
-input { width: 100%; padding: .45rem .6rem; border: 1px solid var(--cichy); border-radius: 6px; background: var(--karta); color: var(--tekst); }
+button.glowny:disabled { background: var(--linia); }
+:focus-visible { outline: 3px solid var(--swiatlo); outline-offset: 2px; }
+input { width: 100%; min-height: 2.6rem; padding: .45rem .7rem; border: 1.5px solid #5e9489; border-radius: 6px; background: #062122; color: var(--tekst); }
+code { font: .88rem/1.45 Consolas, "Cascadia Mono", ui-monospace, monospace; overflow-wrap: anywhere; }
 .blad { color: var(--alarm); min-height: 1.5em; margin: .6rem 0 0; }
-.waski { max-width: 40rem; margin: 0 auto; padding: 9vh 1.25rem 3rem; }
-.szeroki { max-width: 62rem; margin: 0 auto; padding: 3rem 1.25rem; }
-.firma { color: var(--cichy); margin: 0; }
+
+/* ── Logowanie i poczekalnia: plakat ze szpitalem na dole ekranu ── */
+.plakat { min-height: 100vh; padding: clamp(2rem, 7vh, 5rem) max(5vw, 1.25rem) min(30vw, 24rem); background: var(--noc) url(scena.svg) center bottom / max(100%, 60rem) auto no-repeat; }
+.waski { max-width: 34rem; margin: 0 auto; }
+.srodek { max-width: 72rem; margin: 0 auto; }
+.tytulowa { max-width: 44rem; }
+.firma { color: var(--swiatlo); margin: 0 0 .2rem; font-weight: 600; }
 .wstep { font-size: 1.15rem; }
 #f-login { display: grid; gap: .9rem; max-width: 22rem; }
 #f-login button { justify-self: start; }
-
-#poziomy { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 1.6rem 0; }
-.poziom { background: var(--karta); border: 1px solid var(--linia); border-radius: 8px; padding: 1.1rem; display: flex; flex-direction: column; }
+#poziomy { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 1rem; margin-top: 2rem; }
+.poziom { background: var(--karta); border-radius: 10px; padding: 1.3rem; display: flex; flex-direction: column; }
 .poziom p { flex: 1; color: var(--cichy); }
 .poziom button { align-self: start; }
-.notka { border-top: 1px solid var(--linia); padding-top: 1.2rem; }
+.poziom.nauka { background: var(--swiatlo); color: var(--na-swietle); }
+.nauka p { color: inherit; }
+.nauka button { background: var(--na-swietle); border-color: var(--na-swietle); color: #fff3d6; font-weight: 650; }
+.nauka button:hover:not(:disabled) { background: #6b4a12; }
 
-header { background: var(--listwa); color: var(--na-listwie); display: flex; align-items: center; gap: 1.6rem; padding: .7rem 1.4rem; flex-wrap: wrap; }
-.zegar strong { font-size: 2.5rem; line-height: 1; font-variant-numeric: tabular-nums; font-weight: 650; }
-.zegar span { margin-left: .7rem; opacity: .8; font-variant-numeric: tabular-nums; }
-.tytul { display: grid; line-height: 1.3; }
-.tytul span { opacity: .8; font-size: .9rem; }
-nav { display: flex; gap: 1.6rem; margin-left: auto; font-size: .9rem; }
+/* ── Listwa ── */
+header { display: flex; align-items: center; gap: 1rem 2rem; padding: .7rem 1.5rem; flex-wrap: wrap; }
+.zegar { display: flex; align-items: baseline; gap: .8rem; font-variant-numeric: tabular-nums; }
+.zegar strong { font-size: 3.1rem; line-height: 1; color: var(--swiatlo); }
+.zegar span { color: var(--cichy); }
+.tytul { display: grid; line-height: 1.35; }
+.tytul span, nav span { color: var(--cichy); font-size: .92rem; }
+nav { display: flex; gap: 1.8rem; margin-left: auto; }
 nav div { display: grid; line-height: 1.35; }
-nav a, nav b { color: inherit; font-weight: 600; }
-nav span { opacity: .8; user-select: all; }
-header .cichy { border-color: color-mix(in srgb, var(--na-listwie) 45%, transparent); color: var(--na-listwie); }
+nav a, nav b { font-weight: 650; }
+nav span { user-select: all; }
+header .cichy { border-color: #5e9489; color: var(--tekst); }
+#godzina { height: 5px; background: var(--karta); }
+#godzina i { display: block; height: 100%; width: 0; background: var(--swiatlo); }
+.pasek { margin: 0; padding: .55rem 1.5rem; background: var(--alarm-tlo); color: #ffd9d4; }
 
-#uslugi { display: flex; flex-wrap: wrap; background: var(--karta); border-bottom: 1px solid var(--linia); padding: 0 1.4rem; }
-#uslugi li { padding: .55rem 1.3rem .55rem 0; display: grid; line-height: 1.3; font-size: .9rem; }
-#uslugi small { color: var(--cichy); font-size: .85rem; }
-#uslugi .stan { color: var(--dobrze); }
-#uslugi .zle .stan { color: var(--alarm); font-weight: 650; }
-#uslugi .uwaga .stan { color: var(--uwaga); font-weight: 650; }
-.pasek { margin: 0; padding: .5rem 1.4rem; background: var(--alarm-tlo); color: var(--alarm); }
+/* ── Szpital: każdy system to pokój ── */
+.szpital { padding: 1.6rem 1.5rem 0; background: linear-gradient(#0b3334, #17524c); border-bottom: 10px solid #061f1f; }
+.budynek { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.2rem, 1fr)); gap: 0 6px; max-width: 84rem; margin: 0 auto; background: var(--mur2); border: 6px solid var(--mur2); border-top-width: 14px; border-bottom: 0; border-radius: 6px 6px 0 0; }
+.pokoj { background: var(--mur); display: flex; flex-direction: column; }
+.okno { height: 5.6rem; display: flex; align-items: end; justify-content: center; background: linear-gradient(#ffefc6, #ffcb6b); color: #6a4a15; --kreska: #ffe3a3; border-bottom: 5px solid #b98434; transition: background .6s; }
+.okno svg { width: 6.6rem; height: 4.2rem; fill: currentColor; }
+.kreska { fill: none; stroke: var(--kreska); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.podpis { padding: .5rem .6rem .6rem; line-height: 1.3; font-size: .93rem; }
+.nazwa { display: block; font-size: 1.05rem; font-weight: 650; }
+.podpis small { display: block; font-size: .84rem; color: var(--cichy); }
+.stan { color: var(--dobrze); font-weight: 600; }
+.uwaga .okno { background: #0a302f; color: #2b6d64; --kreska: #0a302f; border-color: #123f3c; }
+.uwaga .stan { color: var(--uwaga); }
+.zle .okno { background: linear-gradient(#ff6a55, #a51f2b); color: #4d0a13; --kreska: #ff9d8b; border-color: #6f121d; }
+.zle { background: var(--alarm-tlo); }
+.zle .stan { color: #ffb5ac; }
 
-.kolumny { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 1.8rem; padding: 1.4rem; align-items: start; }
-#wiadomosci li { padding: .6rem .8rem; margin-bottom: .5rem; background: var(--karta); border: 1px solid var(--linia); border-radius: 8px; overflow-wrap: anywhere; }
-#wiadomosci li.alarm { background: var(--alarm-tlo); border-color: transparent; }
-#wiadomosci .kto { display: flex; justify-content: space-between; font-size: .88rem; color: var(--cichy); }
-#wiadomosci .alarm .kto b { color: var(--alarm); }
-.linia { background: color-mix(in srgb, var(--akcent) 12%, transparent); border-radius: 6px; padding: .4rem .7rem; font-size: .93rem; }
+/* ── Praca ── */
+.kolumny { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 2rem; padding: 1.6rem 1.5rem 3rem; max-width: 87rem; margin: 0 auto; align-items: start; }
+#wiadomosci li { display: grid; grid-template-columns: 2.4rem 1fr; gap: 0 .7rem; padding: .75rem .8rem; margin-bottom: .5rem; background: var(--karta); border-radius: 10px; overflow-wrap: anywhere; }
+#wiadomosci .kolko { grid-row: span 2; width: 2.4rem; height: 2.4rem; border-radius: 50%; display: grid; place-items: center; background: var(--mur2); font: 650 1rem var(--szyld); }
+#wiadomosci .soar .kolko { background: var(--akcent); color: var(--na-akcencie); border-radius: 8px; }
+#wiadomosci .alarm { background: var(--alarm-tlo); }
+#wiadomosci .alarm .kolko { background: var(--czerwien); color: #fff; }
+#wiadomosci .kto { display: flex; justify-content: space-between; gap: .8rem; font-size: .92rem; color: var(--cichy); }
+#wiadomosci .kto b { color: var(--tekst); }
+#wiadomosci .alarm .kto { color: #ffc9c2; }
+.linia { background: var(--swiatlo); color: var(--na-swietle); border-radius: 6px; padding: .45rem .8rem; font-weight: 600; }
 .linia:empty { display: none; }
-#decyzje li, #ustalenia li { border-top: 1px solid var(--linia); padding: .75rem 0; }
+#decyzje li, #ustalenia li { border-top: 1px solid var(--linia); padding: .85rem 0; }
 #decyzje .gora { display: flex; justify-content: space-between; gap: .8rem; align-items: start; }
 #decyzje button { text-align: left; }
-#decyzje .ile { white-space: nowrap; color: var(--cichy); font-size: .88rem; padding-top: .45rem; }
-#decyzje p, .opis { color: var(--cichy); font-size: .92rem; margin: .35rem 0 0; }
+#decyzje .ile { white-space: nowrap; color: var(--cichy); font-size: .92rem; padding-top: .6rem; }
+#decyzje p, .opis { color: var(--cichy); font-size: .95rem; margin: .4rem 0 0; }
+.opis { margin-bottom: .8rem; }
 #decyzje .zrobione b { color: var(--dobrze); }
-#ustalenia label { display: block; font-weight: 600; margin-bottom: .4rem; }
+#ustalenia label { display: block; font-weight: 600; margin-bottom: .45rem; }
 #ustalenia form { display: flex; gap: .5rem; }
-#ustalenia .pomoc { border: 0; padding: .3rem 0; font-size: .9rem; text-decoration: underline; }
-#ustalenia .pomoc:hover:not(:disabled) { background: none; }
+#ustalenia form button { flex: none; }
+#ustalenia .pomoc { border: 0; padding: .2rem 0; min-height: 2.2rem; font-size: .93rem; text-decoration: underline; text-align: left; }
+#ustalenia .pomoc:hover:not(:disabled) { background: none; color: #c6f7e4; }
 #ustalenia .pomoc:disabled { text-decoration: none; }
-#ustalenia .ok { color: var(--dobrze); font-weight: 600; margin: 0; }
+#ustalenia .ok { color: var(--dobrze); font-weight: 600; margin: 0; overflow-wrap: anywhere; }
+details { border-top: 1px solid var(--linia); padding: .85rem 0; }
+summary { cursor: pointer; color: var(--akcent); font-weight: 600; }
+.polecenie { margin: .5rem 0 .8rem; background: #062122; border-radius: 8px; padding: .7rem .8rem; }
+.polecenie button { display: block; margin-top: .6rem; min-height: 2.2rem; padding: .2rem .8rem; }
 
-#dymek { position: fixed; left: 50%; bottom: 1.5rem; transform: translateX(-50%); background: var(--tekst); color: var(--tlo); padding: .7rem 1.1rem; border-radius: 8px; max-width: min(34rem, 92vw); opacity: 0; pointer-events: none; transition: opacity .2s; }
+/* ── Samouczek ── */
+.uczy .rozmowy { order: 1; }   /* pola, w których się ćwiczy, muszą być widoczne bez przewijania */
+.uczy .uklad { display: grid; grid-template-columns: 23rem 1fr; align-items: start; }
+#przewodnik { position: sticky; top: 0; max-height: 100vh; overflow: auto; background: var(--swiatlo); color: var(--na-swietle); padding: 1.3rem 1.3rem 1.6rem; min-height: 100vh; }
+#przewodnik h2 { font-size: 1.5rem; }
+#przewodnik li { padding: .5rem 0 .5rem 1.9rem; position: relative; border-top: 1px solid #d9ab4e; }
+#przewodnik li::before { content: ""; position: absolute; left: .1rem; top: .75rem; width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid var(--na-swietle); }
+#przewodnik li.bylo::before { background: var(--na-swietle); }
+#przewodnik li.teraz::before { background: var(--czerwien); border-color: var(--czerwien); }
+#przewodnik h3 { font-size: 1.1rem; line-height: 1.3; margin: 0; }
+#przewodnik li:not(.teraz) h3 { font-weight: 500; }
+#przewodnik .tresc { margin-top: .5rem; }
+#przewodnik ol ol { list-style: decimal; padding-left: 1.2rem; }
+#przewodnik ol ol li { border: 0; padding: .15rem 0; }
+#przewodnik ol ol li::before { display: none; }
+#przewodnik details { border-color: #d9ab4e; }
+#przewodnik a, #przewodnik summary { color: #0a5a4c; font-weight: 650; }
+#przewodnik button.glowny { background: var(--na-swietle); border-color: var(--na-swietle); color: #fff3d6; }
+#przewodnik button.glowny:hover { background: #6b4a12; }
+#przewodnik .polecenie { color: var(--tekst); }
+#przewodnik .czekam { font-weight: 600; margin: .6rem 0 0; }
+#przewodnik .zle-poszlo { background: #fff3d6; border-left: 0; border-radius: 8px; padding: .6rem .8rem; color: #8c1c1c; font-weight: 600; }
+.wskaz { outline: 4px solid var(--swiatlo); outline-offset: 6px; border-radius: 6px; }
+.szpital.wskaz { outline-offset: -4px; }
+
+/* ── Komunikaty ── */
+#dymek { position: fixed; z-index: 5; left: 50%; bottom: 1.5rem; transform: translateX(-50%); background: var(--tekst); color: #0b2f2e; padding: .8rem 1.2rem; border-radius: 8px; max-width: min(34rem, 92vw); opacity: 0; pointer-events: none; transition: opacity .2s; }
 #dymek.widac { opacity: 1; }
-dialog { border: 1px solid var(--linia); border-radius: 10px; background: var(--karta); color: var(--tekst); max-width: 27rem; padding: 1.4rem; }
-dialog::backdrop { background: rgb(8 20 27 / .55); }
+dialog { border: 0; border-radius: 12px; background: var(--mur); color: var(--tekst); max-width: 27rem; padding: 1.5rem; }
+dialog::backdrop { background: rgb(3 18 18 / .7); }
 dialog div { display: flex; gap: .7rem; justify-content: flex-end; }
 
-.punkty { font-size: 4.2rem; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
-.punkty small { font-size: 1.2rem; font-weight: 400; color: var(--cichy); }
-.gorawyniku { display: grid; grid-template-columns: auto 1fr; gap: 2.5rem; align-items: center; margin: 1.4rem 0 2.2rem; }
-dl { display: grid; grid-template-columns: max-content 1fr; gap: .3rem 1.2rem; margin: 0; }
-dt { color: var(--cichy); } dd { margin: 0; font-weight: 600; }
-.dwie { display: grid; grid-template-columns: 1.3fr 1fr; gap: 2.5rem; align-items: start; }
-.zasady li { display: grid; grid-template-columns: 5.5rem 1fr; gap: .9rem; padding: .75rem 0; border-top: 1px solid var(--linia); }
-.zasady .ocena { font-weight: 650; font-size: .93rem; }
+/* ── Wynik ── */
+.gorawyniku { display: grid; grid-template-columns: auto auto 1fr; gap: 1.5rem 4rem; align-items: center; padding: 2.5rem 1.5rem 2rem; max-width: 87rem; margin: 0 auto; }
+.punkty { font-size: clamp(5rem, 11vw, 8.5rem); line-height: .9; font-weight: 700; color: var(--swiatlo); font-variant-numeric: tabular-nums; }
+.punkty small { font-size: 1.5rem; color: var(--cichy); font-weight: 500; }
+.gorawyniku h1 { max-width: 12ch; margin: 0; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: .3rem 1.4rem; margin: 0; }
+dt { color: var(--cichy); } dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.dwie { display: grid; grid-template-columns: 1.3fr 1fr; gap: 3rem; align-items: start; padding: 2rem 1.5rem 3rem; max-width: 87rem; margin: 0 auto; }
+.zasady li { display: grid; grid-template-columns: 6.6rem 1fr; gap: 1rem; padding: .8rem 0; border-top: 1px solid var(--linia); }
+.zasady .ocena { font-weight: 650; }
 .tak .ocena { color: var(--dobrze); } .czesc .ocena { color: var(--uwaga); } .nie .ocena { color: var(--alarm); }
-.zasady p { margin: .15rem 0 0; color: var(--cichy); font-size: .95rem; }
-.prawda li, .pytania li { padding: .5rem 0; border-top: 1px solid var(--linia); }
-.pytania { margin-bottom: 1.5rem; }
-section + section h2 { margin-top: 0; }
-.dwie h2 { margin-top: 1.4rem; }
+.zasady p { margin: .15rem 0 0; color: var(--cichy); }
+.prawda li, .pytania li { padding: .6rem 0; border-top: 1px solid var(--linia); overflow-wrap: anywhere; }
+.pytania { margin-bottom: 1.6rem; }
+.prawda { margin-bottom: 2rem; }
 
-@media (max-width: 1050px) { .kolumny { grid-template-columns: 1fr 1fr; } .rozmowy { grid-column: 1 / -1; } #wiadomosci { max-height: 24rem; overflow: auto; } nav { margin-left: 0; } }
-@media (max-width: 680px) { .kolumny, .dwie, #poziomy, .gorawyniku { grid-template-columns: 1fr; } .gorawyniku { gap: 1.2rem; } header { gap: .8rem 1.2rem; } #uslugi li { width: 50%; } h1 { font-size: 1.8rem; } }
+@media (max-width: 1180px) { .kolumny, .uczy .kolumny { grid-template-columns: 1fr 1fr; } .rozmowy { grid-column: 1 / -1; } #wiadomosci { max-height: 24rem; overflow: auto; } nav { margin-left: 0; } .gorawyniku { grid-template-columns: auto 1fr; } .gorawyniku dl { grid-column: 1 / -1; } }
+@media (min-width: 1181px) { .uczy .kolumny { grid-template-columns: 1fr 1fr; } .uczy .rozmowy { grid-column: 1 / -1; } .uczy .budynek { grid-template-columns: repeat(8, 1fr); } .uczy .nazwa { font-size: .98rem; } .uczy .okno svg { width: 5.6rem; } }
+@media (max-width: 860px) { .uczy .uklad, #poziomy { grid-template-columns: 1fr; } #przewodnik { position: static; max-height: none; min-height: 0; } }
+@media (max-width: 680px) { .kolumny, .uczy .kolumny, .dwie, .gorawyniku { grid-template-columns: 1fr; } header { padding-inline: 1rem; } .szpital { padding-inline: 1rem; } .kolumny, .dwie, .gorawyniku { padding-inline: 1rem; } .budynek { grid-template-columns: 1fr 1fr; } .pokoj:last-child:nth-child(odd) { grid-column: 1 / -1; } .zasady li { grid-template-columns: 1fr; gap: .1rem; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

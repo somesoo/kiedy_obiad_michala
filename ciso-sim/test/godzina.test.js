@@ -154,3 +154,27 @@ test('otwarte konto dostawcy: napastnik nie jest wyparty, a odtworzony HIS szyfr
   X.przesun(Z, 60);
   assert.equal(Z.koniec.skutki['Napastnik na koniec'], 'wyparty');
 });
+
+const samouczek = require('../scenariusze/S02-samouczek.godzina');
+test('samouczek: da się przejść, bez IOC mówi, co poprawić, odtwarza się i nie ma oceny', () => {
+  const S = X.nowy({ poziom: 'samouczek', seed: 'nauka' }, samouczek);
+  const slad = S.logi.filter(l => l.host.name === samouczek.KOMPUTER && l.event.code === '4624');
+  assert.equal(slad.length, 1);
+  X.wykonaj(S, { op: 'decyzja', id: 'informatyk' });
+  assert.equal(X.wykonaj(S, { op: 'ustalenie', id: 'konto', odpowiedz: `ZALESIE\\${slad[0].user.name}` }).zgadza, true);
+  assert.equal(X.wykonaj(S, { op: 'playbook', id: 'izolacja-hosta', cele: [] }).ok, false);
+  assert.equal(X.wykonaj(S, { op: 'playbook', id: 'izolacja-hosta', cele: ['ZAL-HIS01'] }).ok, false);
+  assert.equal(X.wykonaj(S, { op: 'playbook', id: 'izolacja-hosta', cele: [samouczek.KOMPUTER] }).ok, true);
+  X.przesun(S, 5);
+  assert.equal(X.widok(S).uslugi.at(-1).stan, 'odcięty');
+  assert.ok(S.logi.some(l => l.event.dataset === 'edr.response'));
+  assert.deepEqual(X.odtworz(S.p, samouczek, S.ops, 5).logi, S.logi);
+  X.wykonaj(S, { op: 'koniec' });
+  assert.equal(S.koniec.wynik, null);
+});
+test('samouczek i gra dzielą workflow, a każdy pokój szpitala ma rysunek', () => {
+  const [z] = PB.szablonSamouczka('ala').tasks;
+  assert.ok(PB.workflowy('ala', 'http://x').some(w => w.id === z.workflowId));
+  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '../incydent/public/index.html'), 'utf8');
+  for (const s of [nowa(), X.nowy({ poziom: 'samouczek', seed: 'x' }, samouczek)]) for (const u of X.widok(s).uslugi) assert.ok(html.includes(`id="p-${u.host}"`), u.host);
+});

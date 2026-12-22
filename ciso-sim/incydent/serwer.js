@@ -12,7 +12,10 @@ const crypto = require('crypto');
 const X = require('./silnik');
 const SIEM = require('./siem');
 const SOAR = require('./soar');
+const PB = require('./playbooki');
 const scen = require('../scenariusze/S02-piatek.godzina');
+const samouczek = require('../scenariusze/S02-samouczek.godzina');
+const scenDla = poziom => (poziom === 'samouczek' ? samouczek : scen);
 
 const env = n => { const v = process.env[n]; if (!v) { console.error(`Brak zmiennej ${n}`); process.exit(1); } return v; };
 const DANE = env('LO_DANE'), PORT = Number(process.env.LO_PORT || 31700);
@@ -37,18 +40,19 @@ function zapisz(g) {
 const teraz = m => (Date.now() - m.t0) / 60000;
 for (const f of fs.readdirSync(DIR).filter(f => f.endsWith('.json'))) {
   const meta = JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8'));
-  gry.set(meta.gracz, { meta, S: X.odtworz({ poziom: meta.poziom, seed: meta.seed }, scen, meta.ops, teraz(meta)) });
+  gry.set(meta.gracz, { meta, S: X.odtworz({ poziom: meta.poziom, seed: meta.seed }, scenDla(meta.poziom), meta.ops, teraz(meta)) });
 }
 
 async function nowaGra(gracz, poziom) {
   const G = gracze()[gracz];
-  if (!X.POZIOMY.includes(poziom)) throw X.odmowa('wybierz poziom', 400);
+  if (!['samouczek', ...X.POZIOMY].includes(poziom)) throw X.odmowa('wybierz poziom', 400);
   const stara = gry.get(gracz);
   if (stara) { await stara.wysylka; gry.delete(gracz); }
   await SIEM.przygotuj(es, gracz);
   await SOAR.archiwizuj(soar(G.org));
+  if (poziom === 'samouczek') await soar(G.org)('POST', '/api/v1/caseTemplate', PB.szablonSamouczka(gracz), { wolno: [400] });
   const meta = { id: crypto.randomBytes(5).toString('hex'), gracz, login: G.login, org: G.org, poziom, seed: crypto.randomBytes(6).toString('hex'), t0: Date.now(), ops: [], wyslane: { logi: 0, alerty: 0, wyniki: 0 }, sprawa: null };
-  const g = { meta, S: X.nowy({ poziom, seed: meta.seed }, scen) };
+  const g = { meta, S: X.nowy({ poziom, seed: meta.seed }, scenDla(poziom)) };
   gry.set(gracz, g); zapisz(g);
   await wyslij(g);
 }
@@ -108,14 +112,14 @@ const cialo = req => new Promise((ok, zle) => {
   req.on('end', () => { try { ok(d ? JSON.parse(d) : {}); } catch { zle(X.odmowa('to nie jest JSON', 400)); } });
   req.on('error', zle);
 });
-const PLIKI = { '/lo/': ['index.html', 'text/html'], '/lo/gra.js': ['gra.js', 'text/javascript'], '/lo/gra.css': ['gra.css', 'text/css'] };
+const PLIKI = { '/lo/': ['index.html', 'text/html'], '/lo/gra.js': ['gra.js', 'text/javascript'], '/lo/samouczek.js': ['samouczek.js', 'text/javascript'], '/lo/gra.css': ['gra.css', 'text/css'], '/lo/scena.svg': ['scena.svg', 'image/svg+xml'] };
 
 function stan(gracz) {
   const g = gry.get(gracz), G = gracze()[gracz];
   const baza = { gracz, soar: { login: G.login, org: G.org }, siem: { konto: G.org, indeks: `${G.org}-*` }, scenariusz: { tytul: scen.tytul, firma: scen.firma, wstep: scen.wstep, poziomy: Object.entries(scen.poziomy).map(([id, p]) => ({ id, nazwa: p.nazwa, opis: p.opis })) } };
   if (!g) return { ...baza, gra: null };
   if (!g.S.koniec) X.przesun(g.S, teraz(g.meta));
-  return { ...baza, gra: { ...X.widok(g.S), start: g.meta.t0, opoznienie: Object.entries(g.blad || {}).filter(([, b]) => b).map(([k]) => k) } };
+  return { ...baza, gra: { ...X.widok(g.S), start: g.meta.t0, sprawa: g.meta.sprawa, opoznienie: Object.entries(g.blad || {}).filter(([, b]) => b).map(([k]) => k) } };
 }
 
 const TRASY = {
@@ -151,7 +155,7 @@ async function zSoara(req, id) {
   if (!wpis) throw X.odmowa('nieznany klucz', 401);
   const [gracz, G] = wpis, { zadanie, sprawa } = await cialo(req);
   if (!/^~\d+$/.test(zadanie || '') || !/^~\d+$/.test(sprawa || '')) throw X.odmowa('brak zadania albo sprawy', 400);
-  const pb = Object.hasOwn(scen.playbooki, id) && scen.playbooki[id];
+  const zbior = scenDla(gry.get(gracz)?.meta.poziom).playbooki, pb = Object.hasOwn(zbior, id) && zbior[id];
   if (!pb) throw X.odmowa('nieznany playbook', 404);
   const cele = await SOAR.cele(soar(G.org), sprawa, pb.typ);
   try { return operacja(gracz, { op: 'playbook', id, cele, zrodlo: zadanie }); }

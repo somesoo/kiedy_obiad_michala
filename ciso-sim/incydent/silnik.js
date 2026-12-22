@@ -27,7 +27,7 @@ const wez = (zbior, id) => (Object.hasOwn(zbior, id) ? zbior[id] : null);
 const odmowa = (tekst, kod = 409) => Object.assign(new Error(tekst), { odmowa: true, kod });
 
 function nowy(p, scen) {
-  if (!POZIOMY.includes(p.poziom)) throw odmowa(`poziom: ${POZIOMY.join(' albo ')}`, 400);
+  if (!wez(scen.poziomy, p.poziom)) throw odmowa(`poziom: ${Object.keys(scen.poziomy).join(' albo ')}`, 400);
   const S = {
     p, scen, k: 0, t: 0, koniec: null,
     dane: scen.dane(strumien(p.seed, 'dane')),
@@ -84,7 +84,8 @@ function ocen(S) {
   });
   const licza = zasady.filter(z => z.czesc !== null);
   const max = licza.reduce((a, z) => a + z.waga, 0);
-  return { wynik: Math.round(100 * licza.reduce((a, z) => a + z.waga * z.czesc, 0) / max), zasady, skutki: S.scen.skutki(S), debrief: S.scen.debrief(S) };
+  return { wynik: max ? Math.round(100 * licza.reduce((a, z) => a + z.waga * z.czesc, 0) / max) : null,   // samouczek nie ma zasad, więc i oceny
+    zasady, skutki: S.scen.skutki(S), debrief: S.scen.debrief(S) };
 }
 
 // ── OPERACJE GRACZA ──

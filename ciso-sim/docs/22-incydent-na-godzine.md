@@ -7,6 +7,7 @@ ani miesięcy: to osobny tryb obok kampanii (`docs/18-…`) i labu S07 (`docs/21
 
 Scenariusz: [`S02-piatek.godzina.js`](../scenariusze/S02-piatek.godzina.js), na podstawie
 [S02 „Piątek, 23:47"](../scenariusze/S02-piatek-2347.md). Kod: [`incydent/`](../incydent/).
+Przed pierwszą grą jest samouczek: [`S02-samouczek.godzina.js`](../scenariusze/S02-samouczek.godzina.js) (22.3).
 
 ## 22.1. Co jest prawdziwe, a co udawane
 
@@ -39,6 +40,11 @@ Liczby żyją w `poziomy` w pliku scenariusza. Podpowiedź kosztuje czas, a nie 
 analityk zajmuje telefon, więc w tej chwili nie zadzwonisz do dyrektora (`docs/21-…`, 21.3).
 
 ## 22.3. Dla gracza
+
+**Pierwszy raz? Zacznij od samouczka** (żółta karta na ekranie startowym). To próbny alarm na prawdziwych
+narzędziach: jeden telefon, jedno zapytanie w SIEM-ie, jeden playbook w SOAR-ze. Zegar stoi, nie ma napastnika
+ani oceny. Kroki zaliczają się same, gdy skutek naprawdę zajdzie. Samouczek uczy obsługi narzędzi i niczego nie
+zdradza o właściwym ataku. Ćwiczenie samo zamyka się po godzinie.
 
 1. Zaloguj się w `/lo/`, a w drugiej karcie w SOAR-ze (`/base/`). Hasło jest jedno.
 2. Wybierz poziom. Zegar rusza od razu i nie da się go zatrzymać.
@@ -84,6 +90,7 @@ lo-gra usun ala       # kasuje wszystko, co dotyczy tego gracza
 - Restart usługi w trakcie gry jest bezpieczny: sesja odtwarza się z listy ruchów, a dane dochodzą.
   Zegar jednak płynie dalej. Trzeba się ponownie zalogować do `/lo/`.
 - Dobry plan: 10 min wprowadzenia, 60 min gry, 20 min rozmowy na pytaniach z ekranu wyniku.
+  Samouczek najlepiej zadać przed spotkaniem: wychwyci też kłopoty z logowaniem i dostępem do SIEM-u.
 
 <details><summary><b>Zdradza rozwiązanie:</b> oś incydentu</summary>
 

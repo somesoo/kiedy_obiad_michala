@@ -36,9 +36,9 @@ async function alert(api, sesja, a, pz) {
   }
   if (!pz.sprawa) return;
   if (!sesja.sprawa) {
-    const c = await api('POST', `/api/v1/alert/${id}/case`, { caseTemplate: szablon('podstawowy') });
+    const c = await api('POST', `/api/v1/alert/${id}/case`, { caseTemplate: pz.szablon || szablon('podstawowy') });
     sesja.sprawa = c._id;
-    await api('PATCH', `/api/v1/case/${c._id}`, { title: 'Szpital w Zalesiu: podejrzana aktywność na serwerze plików', assignee: sesja.login });
+    await api('PATCH', `/api/v1/case/${c._id}`, { title: pz.tytul_sprawy || 'Szpital w Zalesiu: podejrzana aktywność na serwerze plików', assignee: sesja.login });
   } else await api('POST', `/api/alert/${id}/merge/${sesja.sprawa}`, {});
 }
 
