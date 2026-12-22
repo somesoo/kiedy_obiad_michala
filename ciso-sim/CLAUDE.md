@@ -113,7 +113,8 @@ można przejrzeć, przetestować i wycofać (`docs/18-…`).
   Na maszynie wszystko ma przedrostek `lo-`; prawa admina ma tylko `cli.js` (root), nigdy `serwer.js`. Pliki w `incydent/`
   muszą mieć LF (`.gitattributes`). Samouczek = osobny scenariusz (`S02-samouczek.godzina.js`, świat) + kroki na ekranie
   (`public/samouczek.js`); krok zalicza skutek z serwera, a treść nie może zdradzać S02. Ekran ma jedną, nocną paletę;
-  czerwień tylko dla szkody i alarmu. CSP zabrania stylów w HTML-u (`style=""`) i zasobów z zewnątrz. Zmiana playbooka albo szablonu wymaga `lo-gra usun` i `dodaj` dla istniejących graczy.
+  czerwień tylko dla szkody i alarmu. Decyzje, pytania i zadania są dawkowane (`gdy(S)` w scenariuszu, `odkryj` w silniku):
+  pytanie nie wyprzedza zdarzenia, każde ma bezpiecznik czasowy, a decyzja spoza listy zostaje w książce telefonicznej. CSP zabrania stylów w HTML-u (`style=""`) i zasobów z zewnątrz. Zmiana playbooka albo szablonu wymaga `lo-gra usun` i `dodaj` dla istniejących graczy.
 
 ## Narzędzia
 

@@ -59,9 +59,10 @@
     <div class="scena">
       <section class="szpital" id="szpital" aria-label="Stan systemów szpitala"><ul id="uslugi" class="budynek"></ul></section>
       <div class="kolumny">
-        <section id="s-rozmowy" class="rozmowy"><h2>Co się dzieje</h2><ol id="wiadomosci"></ol></section>
-        <section id="s-decyzje"><h2>Ludzie i decyzje</h2><p id="linia" class="linia" role="status"></p><ul id="decyzje"></ul></section>
-        <section id="s-ustalenia"><h2>Co już wiesz</h2><p class="opis">Wpisz to, co znajdziesz w SIEM-ie. Zła odpowiedź kosztuje minutę, podpowiedź zajmuje telefon.</p><ul id="ustalenia"></ul>
+        <section id="s-rozmowy" class="rozmowy"><h2>Co się dzieje</h2><ul id="t-playbook" class="trwa"></ul><ol id="wiadomosci"></ol></section>
+        <section id="s-decyzje"><h2>Ludzie i decyzje</h2><ul id="t-telefon" class="trwa"></ul><ul id="decyzje"></ul>
+          <details id="ksiazka"><summary>Książka telefoniczna: inne numery</summary><ul></ul></details></section>
+        <section id="s-ustalenia"><h2>Co już wiesz</h2><p class="opis">Wpisz to, co znajdziesz w SIEM-ie. Kolejne pytania dojdą po drodze. Zła odpowiedź kosztuje minutę, podpowiedź zajmuje telefon.</p><ul id="t-trop" class="trwa"></ul><ul id="ustalenia"></ul>
           <details id="siem-pomoc"><summary>Jak zapytać SIEM</summary><div></div></details></section>
       </div>
     </div>

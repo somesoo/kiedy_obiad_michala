@@ -128,13 +128,14 @@ test('n8n i szablony: każdy playbook ma workflow, a zadania wskazują istnieją
   const wf = PB.workflowy('ala', 'http://127.0.0.1:31700'), ids = new Set(wf.map(w => w.id));
   assert.equal(ids.size, Object.keys(scen.playbooki).length + 1);
   for (const w of wf) for (const [z, c] of Object.entries(w.connections)) for (const n of [z, c.main[0][0].node]) assert.ok(w.nodes.some(x => x.name === n));
-  for (const s of PB.szablony('ala')) assert.equal(s.tasks.filter(t => ids.has(t.workflowId)).length, Object.keys(scen.playbooki).length);
+  const podst = [...PB.szablonPodstawowy('ala').tasks, ...Object.keys(scen.zadania).map(id => PB.zadanie('ala', id))];
+  for (const s of [{ tasks: podst }, ...PB.szablony('ala')]) assert.equal(s.tasks.filter(t => ids.has(t.workflowId)).length, Object.keys(scen.playbooki).length);
   assert.ok(!PB.workflowy('ola', 'x').some(w => ids.has(w.id)), 'playbooki graczy są rozłączne');
 });
 
 test('ustalone zostaje na ekranie z treścią, nieustalone nie zdradza odpowiedzi', () => {
   const S = nowa('podstawowy', 'ust');
-  X.przesun(S, 1); X.wykonaj(S, { op: 'ustalenie', id: 'stacja', odpowiedz: ` ${S.dane.stacja} ` });
+  X.przesun(S, 6); X.wykonaj(S, { op: 'ustalenie', id: 'stacja', odpowiedz: ` ${S.dane.stacja} ` });
   const u = Object.fromEntries(X.widok(S).ustalenia.map(x => [x.id, x.odpowiedz]));
   assert.equal(u.stacja, S.dane.stacja);
   assert.equal(u.konto, null);
@@ -177,4 +178,46 @@ test('samouczek i gra dzielą workflow, a każdy pokój szpitala ma rysunek', ()
   assert.ok(PB.workflowy('ala', 'http://x').some(w => w.id === z.workflowId));
   const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '../incydent/public/index.html'), 'utf8');
   for (const s of [nowa(), X.nowy({ poziom: 'samouczek', seed: 'x' }, samouczek)]) for (const u of X.widok(s).uslugi) assert.ok(html.includes(`id="p-${u.host}"`), u.host);
+});
+
+test('dawkowanie: na starcie mało, nowe rzeczy z czasem i wiedzą, nic nie znika i nikt nie utyka', () => {
+  for (const poziom of X.POZIOMY) for (const z of ZIARNA) {
+    const S = nowa(poziom, z), na = w => w.decyzje.filter(d => d.od !== null).length;
+    let w = X.widok(S);
+    assert.ok(na(w) <= 2 && w.ustalenia.length === 1 && !S.zadaniaSoar.length, 'start');
+    assert.throws(() => X.wykonaj(S, { op: 'ustalenie', id: 'uslugowe', odpowiedz: S.dane.svc }), e => e.odmowa);
+    let bylo = new Set();
+    for (let t = 1; t <= 59; t++) {
+      X.przesun(S, t); w = X.widok(S);
+      const jest = new Set(Object.keys(S.odkryte)); for (const k of bylo) assert.ok(jest.has(k), k);
+      assert.ok([...jest].filter(k => !bylo.has(k) && !k.startsWith('zadanie')).length <= (t === 1 ? 3 : 4), `naraz w minucie ${t}`); bylo = jest;
+      if (!S.maSvc) assert.ok(!w.ustalenia.some(u => u.id === 'uslugowe'), 'pytanie nie wyprzedza zdarzenia');
+    }
+    assert.ok(w.ustalenia.length >= 5);
+  }
+});
+test('dawkowanie nie zamyka drogi: decyzję spoza listy można podjąć od razu', () => {
+  const S = nowa(); X.przesun(S, 1);
+  assert.equal(X.widok(S).decyzje.find(d => d.id === 'csirt').od, null);
+  X.wykonaj(S, { op: 'decyzja', id: 'csirt' }); X.przesun(S, 5);
+  assert.equal(X.widok(S).decyzje.find(d => d.id === 'csirt').t, 4);
+  assert.throws(() => X.wykonaj(S, { op: 'decyzja', id: 'okup_nie' }), e => e.odmowa);
+});
+
+test('zadanie dokładane w trakcie idzie ścieżką v0 i nie powstaje drugi raz', async () => {
+  const SOAR = require('../incydent/soar.js'), zadania = [], posty = [];
+  const api = async (m, p, b) => { if (p.startsWith('/api/v1/query')) return zadania; posty.push(p); zadania.push(b); return b; };
+  for (let i = 0; i < 2; i++) await SOAR.zadanie(api, '~1', { title: 'Odłączenie', workflowId: 'lo1' });
+  assert.deepStrictEqual(posty, ['/api/case/~1/task']);
+  assert.strictEqual(zadania[0].workflowId, 'lo1');
+});
+
+test('paski: rozmowa, playbook i fałszywy trop mówią, od kiedy i do kiedy trwają, a potem znikają', () => {
+  const S = nowa(); X.przesun(S, 1);
+  X.wykonaj(S, { op: 'decyzja', id: 'dyrektor' });
+  X.wykonaj(S, { op: 'playbook', id: 'odlacz-kopie', cele: [] });
+  X.wykonaj(S, { op: 'ustalenie', id: 'konto', odpowiedz: 'nie-to-konto' });
+  assert.deepStrictEqual(X.widok(S).trwa.map(x => [x.rodzaj, x.od, x.do]), [['telefon', 1, 3], ['playbook', 1, 3], ['trop', 1, 2]]);
+  X.przesun(S, 2); assert.deepStrictEqual(X.widok(S).trwa.map(x => x.rodzaj), ['telefon', 'playbook']);
+  X.przesun(S, 3); assert.deepStrictEqual(X.widok(S).trwa, []);
 });

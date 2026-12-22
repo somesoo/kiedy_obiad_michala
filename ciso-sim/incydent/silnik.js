@@ -37,12 +37,26 @@ function nowy(p, scen) {
     zadania: [], linia: null, wykonane: {}, playbooki: [],
     ustalenia: {}, podpowiedzi: {}, bledne: {}, blokadaOdp: 0,
     logi: [], alerty: [], wiadomosci: [], wyniki: [], ops: [],
+    odkryte: {}, zadaniaSoar: [],
     szkody: { opieka: 0, gb: 0 },
     rnd: { szum: strumien(p.seed, 'szum'), atak: strumien(p.seed, 'atak') },
   };
   scen.start(S);
+  odkryj(S);
   return S;
 }
+
+// Dawkowanie: na starcie widać tylko to, co wynika z pierwszego alertu. Decyzja, pytanie i zadanie
+// w SOAR-ze pojawiają się, gdy `gdy(S)` staje się prawdą (zdarzenie, wiedza gracza albo czas), i już
+// zostają. Bez `gdy` są od początku. To podpowiedź, co jest na czasie, a nie zamek: decyzję spoza
+// listy gracz znajdzie w książce telefonicznej (docs/22-…, 22.2).
+function odkryj(S) {
+  const nowe = (rodzaj, zbior, f) => { for (const [id, x] of Object.entries(zbior || {})) { const k = `${rodzaj}:${id}`; if (!(k in S.odkryte) && (!x.widoczna || x.widoczna(S)) && (!x.gdy || x.gdy(S))) { S.odkryte[k] = S.t; f?.(id); } } };
+  nowe('pytanie', S.scen.ustalenia);
+  nowe('decyzja', S.scen.decyzje);
+  if (S.pz.sprawa) nowe('zadanie', S.scen.zadania, id => S.zadaniaSoar.push({ id, t: S.t }));
+}
+const odkryte = (S, rodzaj, id) => S.odkryte[`${rodzaj}:${id}`] ?? null;
 
 // Pomocnicy scenariusza: wszystko, co „wychodzi" z gry, idzie przez te cztery listy. Listy tylko
 // rosną — kursor wysyłki (SIEM, SOAR) to po prostu indeks.
@@ -59,6 +73,7 @@ function krok(S) {
   for (const z of gotowe) z.skutek === 'playbook' ? S.scen.playbooki[z.id].skutek(S, z.cel, z) : zakonczDecyzje(S, z.id);
   if (S.linia && S.linia.do <= S.t + 1e-9) S.linia = null;
   S.scen.tik(S, KROK);
+  odkryj(S);
 }
 
 function przesun(S, t) {
@@ -94,13 +109,14 @@ function decyzja(S, id) {
   if (!d) throw odmowa('nie ma takiej decyzji', 404);
   const powod = powodDecyzji(S, id);
   if (powod) throw odmowa(powod);
-  S.linia = { co: d.nazwa, do: S.t + d.min };
+  S.linia = { co: d.nazwa, od: S.t, do: S.t + d.min };
   S.zadania.push({ skutek: 'decyzja', id, do: S.t + d.min });
   S.wykonane[id] = { od: S.t, t: null };
   return { tekst: d.w_toku || `${d.nazwa}: to potrwa ok. ${d.min} min.` };
 }
 function powodDecyzji(S, id) {
   const d = S.scen.decyzje[id];
+  if (d.widoczna && !d.widoczna(S)) return 'nie ma jeszcze o czym decydować';
   if (S.wykonane[id]) return S.wykonane[id].t === null ? 'w toku' : 'już zrobione';
   const p = d.powod?.(S);
   if (p) return p;
@@ -137,7 +153,7 @@ function playbook(S, id, cele, zrodlo) {
   for (const cel of nowe) {
     const powod = pb.powod?.(S, cel);
     if (powod) { S.playbooki.find(x => x.id === id && x.cel === cel && x.t === S.t).odrzucony = true; wynik(S, id, powod, false, zrodlo); continue; }
-    S.zadania.push({ skutek: 'playbook', id, cel, do: S.t + pb.min, zrodlo });
+    S.zadania.push({ skutek: 'playbook', id, cel, od: S.t, do: S.t + pb.min, zrodlo });
     start.push(cel);
   }
   return { ok: start.length > 0, tekst: start.length ? `Uruchomiono: ${pb.nazwa}${start[0] ? ` → ${start.join(', ')}` : ''}. Wynik za ok. ${pb.min} min w dzienniku zadania.` : 'Nic nie uruchomiono, powody w dzienniku zadania.' };
@@ -146,6 +162,7 @@ function playbook(S, id, cele, zrodlo) {
 function ustalenie(S, id, odpowiedz) {
   const u = wez(S.scen.ustalenia, id);
   if (!u) throw odmowa('nie ma takiego pytania', 404);
+  if (odkryte(S, 'pytanie', id) === null) throw odmowa('to pytanie jeszcze się nie pojawiło');
   if (S.ustalenia[id]) throw odmowa('już ustalone');
   if (typeof odpowiedz !== 'string' || !odpowiedz.trim() || odpowiedz.length > 200) throw odmowa('odpowiedź: krótki tekst', 400);
   if (S.t < S.blokadaOdp) throw odmowa('Sprawdzasz jeszcze poprzedni, fałszywy trop. Spróbuj za chwilę.');
@@ -161,12 +178,13 @@ function ustalenie(S, id, odpowiedz) {
 function podpowiedz(S, id) {
   const u = wez(S.scen.ustalenia, id);
   if (!u) throw odmowa('nie ma takiego pytania', 404);
+  if (odkryte(S, 'pytanie', id) === null) throw odmowa('to pytanie jeszcze się nie pojawiło');
   if (S.ustalenia[id]) throw odmowa('już ustalone');
   const n = S.podpowiedzi[id] || 0;
   if (n >= u.podpowiedzi.length) throw odmowa('więcej podpowiedzi nie ma');
   if (S.linia) throw odmowa(`trwa: ${S.linia.co}`);
   S.podpowiedzi[id] = n + 1;
-  S.linia = { co: 'rozmowa ze starszym analitykiem', do: S.t + S.pz.cena_podpowiedzi[n] };
+  S.linia = { co: 'rozmowa ze starszym analitykiem', od: S.t, do: S.t + S.pz.cena_podpowiedzi[n] };
   const x = u.podpowiedzi[n];
   const tekst = typeof x === 'function' ? x(S) : x;
   wiadomosc(S, 'Starszy analityk', tekst, 'odpowiedz');
@@ -185,6 +203,7 @@ function wykonaj(S, op) {
   if (!wez(OP, op.op)) throw odmowa(`nieznana operacja ${op.op}`, 400);
   const r = OP[op.op](S, op);
   S.ops.push({ ...op, k: S.k });
+  if (!S.koniec) odkryj(S);
   return r;
 }
 
@@ -194,17 +213,25 @@ function odtworz(p, scen, ops, t) {
   return przesun(S, t);
 }
 
+// Co właśnie trwa i do kiedy: z tego ekran rysuje paski postępu.
+const trwa = S => [
+  ...(S.linia ? [{ rodzaj: 'telefon', co: S.linia.co, od: S.linia.od, do: S.linia.do }] : []),
+  ...S.zadania.filter(z => z.skutek === 'playbook').map(z => ({ rodzaj: 'playbook', co: S.scen.playbooki[z.id].nazwa + (z.cel ? `: ${z.cel}` : ''), od: z.od, do: z.do })),
+  ...(S.t < S.blokadaOdp ? [{ rodzaj: 'trop', co: 'Sprawdzasz fałszywy trop', od: S.blokadaOdp - 1, do: S.blokadaOdp }] : []),
+];
+
 // Widok gracza: tylko to, co wie (mgła wojny). Prawda o napastniku i odpowiedzi — dopiero w debriefie.
 function widok(S) {
   return {
     t: S.t, limit: LIMIT_CZEKANIA, poziom: S.p.poziom,
     uslugi: S.scen.uslugi(S), wiadomosci: S.wiadomosci.map(w => ({ ...w })),
-    linia: S.linia && { co: S.linia.co, zostalo: Math.max(0, S.linia.do - S.t) },
+    linia: S.linia && { co: S.linia.co, zostalo: Math.max(0, S.linia.do - S.t) }, trwa: trwa(S),
     decyzje: Object.entries(S.scen.decyzje).filter(([, d]) => !d.widoczna || d.widoczna(S))
-      .map(([id, d]) => ({ id, nazwa: d.nazwa, opis: d.opis, min: d.min, powod: powodDecyzji(S, id), t: zrobione(S, id) })),
-    ustalenia: Object.entries(S.scen.ustalenia).map(([id, u]) => ({ id, pytanie: u.pytanie, ustalone: !!S.ustalenia[id], odpowiedz: S.ustalenia[id]?.odpowiedz ?? null, podpowiedzi: S.podpowiedzi[id] || 0,
+      .map(([id, d]) => ({ id, nazwa: d.nazwa, opis: d.opis, min: d.min, powod: powodDecyzji(S, id), t: zrobione(S, id), od: odkryte(S, 'decyzja', id) })),
+    ustalenia: Object.entries(S.scen.ustalenia).filter(([id]) => odkryte(S, 'pytanie', id) !== null).map(([id, u]) => ({ id, pytanie: u.pytanie, od: odkryte(S, 'pytanie', id), ustalone: !!S.ustalenia[id], odpowiedz: S.ustalenia[id]?.odpowiedz ?? null, podpowiedzi: S.podpowiedzi[id] || 0,
       cena: S.pz.cena_podpowiedzi[S.podpowiedzi[id] || 0] ?? null })),
     playbooki: S.wyniki.map(({ t, playbook: id, tekst, ok }) => ({ t, nazwa: S.scen.playbooki[id].nazwa, tekst, ok })),
+    zadania: S.zadaniaSoar.map(z => ({ t: z.t, nazwa: S.scen.zadania[z.id].nazwa || S.scen.playbooki[z.id].nazwa })),
     liczniki: { logi: S.logi.length, alerty: S.alerty.length },
     koniec: S.koniec,
   };

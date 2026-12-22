@@ -15,7 +15,7 @@ Przed pierwszą grą jest samouczek: [`S02-samouczek.godzina.js`](../scenariusze
 |---|---|
 | Logi | prawdziwe dokumenty w Logserverze, w indeksach tylko tego gracza (`lo-<gracz>-siem`, `lo-<gracz>-alerty`). Na starcie jest historia, reszta **dochodzi w chwili, gdy się wydarza** |
 | Alerty, sprawy, zadania, obserwable | prawdziwe, w osobnej organizacji gracza w SOAR-ze |
-| Szablony spraw | `LO-ransomware-podstawowy` (kolejne kroki) i `LO-ransomware-zaawansowany` (same narzędzia) |
+| Szablony spraw | `LO-dyzur-podstawowy` (trzy pierwsze zadania, kolejne dochodzą w trakcie) i `LO-ransomware-zaawansowany` (same narzędzia) |
 | Playbooki | 7 prawdziwych workflow w n8n, uruchamianych z zadania responderem RunWorkflow |
 | Skutek playbooka | udawany: zmienia stan szpitala w grze, ale widać go w kolejnych logach i w dzienniku zadania |
 | Szpital, ludzie, napastnik | silnik gry (`incydent/silnik.js`). Adresy napastnika są z puli dokumentacyjnej, więc nic nie trafi do obcej sieci |
@@ -31,13 +31,30 @@ Ten sam incydent, ta sama prawda. Różni się to, ile podaje się na tacy.
 |---|---|---|
 | Alerty | same trafiają do jednej sprawy, z obserwablami i gotowym wyszukiwaniem | surowe, osobno, w tym trzy fałszywe |
 | Sprawa | założona | zakłada ją gracz z alertu i sam wybiera szablon |
-| Zadania | także „obejrzyj", „cofnij się po śladach", „powiadom ludzi" | tylko narzędzia |
+| Zadania | na start trzy, kolejne dochodzą, gdy stają się potrzebne; także „cofnij się po śladach" czy „powiadom ludzi" | same narzędzia, wszystkie od razu |
+| Logi na start | ok. 1800 | ok. 5200 |
 | Wejście dostawcy | ma własny alert | trzeba je znaleźć |
 | Tempo napastnika | wolniejsze (×1,25 czasu) | szybsze (×0,9), mocniej przyspiesza po spłoszeniu |
 | Podpowiedź | 0,5 / 1 / 1,5 min | 2 / 3 / 5 min |
 
 Liczby żyją w `poziomy` w pliku scenariusza. Podpowiedź kosztuje czas, a nie punkty: starszy
 analityk zajmuje telefon, więc w tej chwili nie zadzwonisz do dyrektora (`docs/21-…`, 21.3).
+
+### Co i kiedy się pojawia
+
+Na starcie są jeden alert, jedno pytanie i dwa telefony. Reszta dochodzi z trzech powodów:
+
+- **bo coś się stało**: alert o kopiach przynosi zadanie „Odłączenie repozytorium kopii", duży transfer telefon do IOD;
+- **bo gracz coś ustalił**: znana stacja otwiera pytanie o załącznik i rozmowę z jej użytkownikiem;
+- **bo minął czas**: to bezpiecznik, żeby nikt nie utknął na jednym tropie.
+
+Pytanie nigdy nie wyprzedza zdarzenia, o które pyta, bo samo byłoby podpowiedzią. Dawkowanie **odsłania, ale nie
+zamyka**: każdy telefon można wykonać od razu z „Książki telefonicznej" pod listą, więc gracz, który myśli o krok
+do przodu, nie musi czekać. Wyjątkiem jest rekomendacja w sprawie okupu: nie ma jej, dopóki nie ma szyfrowania.
+Na poziomie podstawowym zadania-playbooki także czekają na swoją chwilę. Warunki: pola `gdy` w scenariuszu.
+
+Wszystko, co trwa, ma na ekranie pasek postępu z odliczaniem: rozmowa nad listą telefonów, playbook nad
+wiadomościami, blokada po złej odpowiedzi nad pytaniami. Skutek pojawia się w chwili, gdy pasek dobiegnie końca.
 
 ## 22.3. Dla gracza
 

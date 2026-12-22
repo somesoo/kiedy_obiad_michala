@@ -213,7 +213,7 @@ function uslugi(S) {
 
 // ── SZUM: normalne życie szpitala, żeby szukanie było szukaniem ──
 function szumMinuty(S, t, gestosc) {
-  const r = S.rnd.szum, n = Math.floor(gestosc * 2 * r() + r());
+  const r = S.rnd.szum, n = Math.floor(gestosc * (S.pz.szum ?? 1) * 2 * r() + r() * (S.pz.szum ?? 1));
   for (let i = 0; i < n; i++) {
     const tt = t - r() * 0.24, u = wybierz(r, PERSONEL), st = wybierz(r, S.listaStacji), co = r();
     if (!dziala(S, st)) continue;
@@ -329,29 +329,43 @@ const PLAYBOOKI = {
   },
 };
 
+// ── ZADANIA W SPRAWIE (tylko poziom podstawowy; treść: incydent/playbooki.js) ──
+// Szablon zakłada trzy pierwsze, resztę dokłada reżyser, gdy staje się potrzebna. Na zaawansowanym
+// wszystkie narzędzia leżą na stole od początku: tam wybór, po co sięgnąć, jest częścią zadania.
+const ZADANIA = {
+  slady: { nazwa: 'Cofnij się po śladach do początku', gdy: S => !!S.ustalenia.konto || S.t >= 4 },
+  ludzie: { nazwa: 'Powiadom ludzi', gdy: S => S.t >= 3 },
+  'odlacz-kopie': { gdy: S => S.bck || S.t >= 8 },
+  zakres: { nazwa: 'Sprawdź, gdzie jeszcze jest napastnik', gdy: S => !!S.ustalenia.stacja || S.t >= 9 },
+  'blokada-adresu': { gdy: S => !!S.ustalenia.stacja || S.alertWyciek || S.t >= 11 },
+  'zabezpiecz-dowody': { gdy: S => S.izolowane.size > 0 || S.t >= 14 },
+  'usun-gpo': { gdy: S => S.gpo !== null },
+  'odtworz-z-kopii': { gdy: S => S.zaszyfrowane.size > 0 },
+};
+
 // ── DECYZJE (rozmowy i papiery: to, czego nie robi się w SOAR-ze) ──
 const DECYZJE = {
   dyrektor: { nazwa: 'Zadzwoń do dyrektora', opis: 'Obudź i powiedz, co wiadomo, a czego nie. Od tej chwili może zwołać sztab i podejmować decyzje za szpital.', min: 2, kto: 'Dyrektor',
     skutek: S => (S.zaszyfrowane.size ? 'Jadę. Czemu dowiaduję się dopiero, jak wszystko stoi?' : 'Dobrze, że dzwonisz teraz, a nie rano. Zwołuję sztab. Odcinaj, co musisz, biorę to na siebie.') },
   sor: { nazwa: 'Zadzwoń na SOR', opis: 'Zapytaj, co działa i co się stanie, gdy odetniesz im komputery.', min: 1, kto: 'Lekarz dyżurny SOR',
     skutek: S => (zrobione(S, 'papier') !== null ? 'Jedziemy na papierze, dajemy radę. Róbcie swoje.' : 'Na razie działa. Jak nam to wyłączysz bez uprzedzenia, nie mam listy leków pacjentów. Daj najpierw formularze.') },
-  papier: { nazwa: 'Uruchom tryb papierowy', opis: 'Oddziały wyciągają formularze i drukują listy pacjentów, dopóki systemy działają. Łagodzi każdą przerwę, także tę, którą zrobisz sam.', min: 3, kto: 'Naczelna pielęgniarka',
+  papier: { gdy: S => zrobione(S, 'sor') !== null || zrobione(S, 'dyrektor') !== null || S.izolowane.size > 0 || S.zaszyfrowane.size > 0 || S.t >= 6, nazwa: 'Uruchom tryb papierowy', opis: 'Oddziały wyciągają formularze i drukują listy pacjentów, dopóki systemy działają. Łagodzi każdą przerwę, także tę, którą zrobisz sam.', min: 3, kto: 'Naczelna pielęgniarka',
     skutek: S => (dziala(S, 'ZAL-HIS01') ? 'Listy pacjentów i leków wydrukowane, formularze na oddziałach.' : 'Mamy formularze, ale list leków już nie wydrukuję. Odtwarzamy z pamięci i z kart przy łóżkach.') },
-  pracownik: { nazwa: 'Zadzwoń do osoby z tej stacji', opis: 'Najpierw ustal, od którego komputera się zaczęło. Potem zapytaj człowieka, bez szukania winnego.', min: 2, kto: 'Pracownik rejestracji',
+  pracownik: { gdy: S => !!S.ustalenia.stacja, nazwa: 'Zadzwoń do osoby z tej stacji', opis: 'Zapytaj, co działo się po południu, bez szukania winnego.', min: 2, kto: 'Pracownik rejestracji',
     powod: S => (S.ustalenia.stacja ? null : 'nie wiesz jeszcze, od którego komputera się zaczęło'),
     skutek: S => `Tak, po południu przyszła mailem faktura. Po otwarciu nic się nie pokazało. Dostali ją też inni. Rano był u mnie informatyk i logował się na swoje konto.` },
-  dostawca: { nazwa: 'Zadzwoń do dostawcy HIS', opis: 'Numer alarmowy serwisu. Zapytaj, kto od nich jest teraz w Waszej sieci.', min: 2, kto: 'Serwis HIS',
+  dostawca: { gdy: S => 'pytanie:furtka' in S.odkryte, nazwa: 'Zadzwoń do dostawcy HIS', opis: 'Numer alarmowy serwisu. Zapytaj, kto od nich jest teraz w Waszej sieci.', min: 2, kto: 'Serwis HIS',
     skutek: S => `Od nas? Nikt. Ostatni raz łączyliśmy się dwa dni temu, w południe. Jeśli dziś ktoś wchodził na ${S.dane.dostawca}, to nie my. Wyłączcie to konto.` },
-  dfir: { nazwa: 'Wezwij zespół reagowania', opis: 'Firma, z którą szpital ma umowę. Przyjadą nad ranem, ale zdalnie spojrzą w logi już teraz.', min: 2, kto: 'Zespół reagowania',
+  dfir: { gdy: S => S.bck || S.t >= 12, nazwa: 'Wezwij zespół reagowania', opis: 'Firma, z którą szpital ma umowę. Przyjadą nad ranem, ale zdalnie spojrzą w logi już teraz.', min: 2, kto: 'Zespół reagowania',
     skutek: S => { S.dfirT = S.t + 8; return 'Jedziemy, będziemy przed szóstą. Zdalnie rzucimy okiem na logi, dajcie nam kilka minut. Niczego nie formatujcie.'; } },
-  csirt: { nazwa: 'Wczesne ostrzeżenie do CSIRT CeZ', opis: 'Krótkie i niepełne wystarczy. Termin to 24 h od wykrycia, uzupełnienie do 72 h.', min: 3, kto: 'CSIRT CeZ',
+  csirt: { gdy: S => (zrobione(S, 'dyrektor') !== null && !!S.ustalenia.konto) || S.t >= 14, nazwa: 'Wczesne ostrzeżenie do CSIRT CeZ', opis: 'Krótkie i niepełne wystarczy. Termin to 24 h od wykrycia, uzupełnienie do 72 h.', min: 3, kto: 'CSIRT CeZ',
     skutek: () => 'Przyjęte. Podobne zdarzenie widzimy w dwóch innych szpitalach, przekażemy ostrzeżenie dalej. Zgłoszenie uzupełnicie w 72 h.' },
-  iod: { nazwa: 'Zawiadom inspektora ochrony danych', opis: 'IOD ocenia, czy to naruszenie danych osobowych. Zegar do UODO: 72 h od stwierdzenia.', min: 2, kto: 'Inspektor ochrony danych',
+  iod: { gdy: S => S.alertWyciek || !!S.ustalenia.wyciek || S.zaszyfrowane.size > 0 || S.t >= 20, nazwa: 'Zawiadom inspektora ochrony danych', opis: 'IOD ocenia, czy to naruszenie danych osobowych. Zegar do UODO: 72 h od stwierdzenia.', min: 2, kto: 'Inspektor ochrony danych',
     skutek: S => (S.ustalenia.wyciek ? 'Skoro wiemy, że dane wyszły, liczę 72 godziny od teraz. Przygotuję zgłoszenie do UODO i projekt zawiadomienia pacjentów.' : 'Zakładam rejestr i czekam na zakres. Powiedz mi, czy i ile danych wyszło, gdy tylko to ustalisz.') },
-  komunikat: { nazwa: 'Wydaj krótki komunikat', opis: 'Prawdziwy i bez szczegółów technicznych: co działa, dokąd zgłaszać się z pilnymi sprawami, kiedy następna informacja.', min: 2, kto: 'Rzecznik',
+  komunikat: { gdy: S => zrobione(S, 'dyrektor') !== null && (S.t >= 20 || uslugi(S).some(u => u.stan !== 'działa')), nazwa: 'Wydaj krótki komunikat', opis: 'Prawdziwy i bez szczegółów technicznych: co działa, dokąd zgłaszać się z pilnymi sprawami, kiedy następna informacja.', min: 2, kto: 'Rzecznik',
     powod: S => (zrobione(S, 'dyrektor') === null ? 'komunikat w imieniu szpitala zatwierdza dyrektor' : null),
     skutek: () => 'Poszło na stronę i do dyspozytora medycznego. Następna informacja o szóstej.' },
-  wylacz: { nazwa: 'Wyłącz serwerownię', opis: 'Główny wyłącznik. Zatrzymuje wszystko naraz: atak, HIS, laboratorium i logowanie. Pamięć serwerów przepada.', min: 3, kto: 'Ochrona',
+  wylacz: { gdy: S => S.zaszyfrowane.size > 0 || S.t >= 10, nazwa: 'Wyłącz serwerownię', opis: 'Główny wyłącznik. Zatrzymuje wszystko naraz: atak, HIS, laboratorium i logowanie. Pamięć serwerów przepada.', min: 3, kto: 'Ochrona',
     skutek: S => { for (const h of Object.keys(HOSTY)) if (h !== 'ZAL-SOR-01' && h !== 'ZAL-KSG-02') S.wylaczone.set(h, S.t); return 'Zrobione, w serwerowni cisza. Na oddziałach też nic nie działa.'; } },
   okup_nie: { nazwa: 'Zarekomenduj: nie płacimy', opis: 'Notatka dla dyrektora: odtwarzamy z tego, co mamy, i przygotowujemy się na publikację danych.', min: 1, kto: 'Dyrektor', widoczna: S => S.zaszyfrowane.size > 0 || zrobione(S, 'okup_nie') !== null,
     powod: S => (S.wykonane.okup_tak ? 'rekomendacja już poszła' : null), skutek: () => 'Zgoda. Nie będziemy płacić z publicznych pieniędzy za obietnicę złodzieja.' },
@@ -365,15 +379,15 @@ const rowne = klucz => (S, o) => czysc(o) === String(S.dane[klucz]).toLowerCase(
 const USTALENIA = {
   konto: { pytanie: 'Na jakim koncie napastnik przeszedł na serwer plików?', sprawdz: rowne('adm'), po: 'Zgadza się. To konto człowieka z IT, więc ktoś używa jego hasła.',
     podpowiedzi: ['Kto logował się zdalnie na ZAL-FS01 tuż przed pierwszym alertem?', 'Zdarzenie 4624 na ZAL-FS01, typ logowania 3. Porównaj je z chwilą instalacji usługi (7045).', S => `host.name:"ZAL-FS01" AND event.code:"7045". Konto jest w polu user.name.`] },
-  stacja: { pytanie: 'Od którego komputera się zaczęło?', sprawdz: (S, o) => o.toUpperCase().trim() === S.dane.stacja, po: 'Zgadza się. Stąd napastnik wszedł dalej i stąd wciąż ma połączenie.',
+  stacja: { gdy: S => !!S.ustalenia.konto || S.t >= 6, pytanie: 'Od którego komputera się zaczęło?', sprawdz: (S, o) => o.toUpperCase().trim() === S.dane.stacja, po: 'Zgadza się. Stąd napastnik wszedł dalej i stąd wciąż ma połączenie.',
     podpowiedzi: ['Logowanie na serwer plików przyszło z jakiegoś adresu. Czyj on jest?', 'Weź source.ip z tego logowania i poszukaj go w host.ip.', S => `host.ip:"${S.stacje[S.dane.stacja].ip}". Nazwa jest w host.name.`] },
-  zalacznik: { pytanie: 'Jak nazywał się załącznik, od którego się zaczęło?', sprawdz: (S, o) => czysc(o).replace(/\.\w+$/, '') === S.dane.zalacznik.toLowerCase().replace(/\.\w+$/, ''), po: 'Zgadza się. Ten sam mail dostały jeszcze inne osoby.',
+  zalacznik: { gdy: S => !!S.ustalenia.stacja || S.t >= 16, pytanie: 'Jak nazywał się załącznik, od którego się zaczęło?', sprawdz: (S, o) => czysc(o).replace(/\.\w+$/, '') === S.dane.zalacznik.toLowerCase().replace(/\.\w+$/, ''), po: 'Zgadza się. Ten sam mail dostały jeszcze inne osoby.',
     podpowiedzi: ['Co uruchomiono na tej stacji, zanim zaczęła łączyć się z obcym adresem?', 'Procesy (edr.process) z tej stacji z popołudnia. Szukaj programu, który uruchomił PowerShella.', () => 'process.name:"wscript.exe", a potem poczta: event.dataset:"poczta.gateway" i pole email.attachments.file.name.'] },
-  wyciek: { pytanie: 'Na jaki adres wychodzą pliki z serwera plików?', sprawdz: rowne('c2b'), po: 'Zgadza się. To inny adres niż ten, z którym rozmawia pierwsza stacja.',
+  wyciek: { gdy: S => S.alertWyciek || S.szkody.gb > 5 || S.t >= 12, pytanie: 'Na jaki adres wychodzą pliki z serwera plików?', sprawdz: rowne('c2b'), po: 'Zgadza się. To inny adres niż ten, z którym rozmawia pierwsza stacja.',
     podpowiedzi: ['Który nasz serwer wysyła dziś najwięcej w świat i dokąd?', 'Zapora: ruch z 10.20.1.20, posortowany po network.bytes. Pomiń ruch do naszych adresów 10.20.*.', () => 'source.ip:"10.20.1.20" AND NOT destination.ip:"10.20.0.0/16"'] },
-  uslugowe: { pytanie: 'Które konto usługowe przejęto na serwerze kopii?', sprawdz: rowne('svc'), po: 'Zgadza się. To konto ma prawa administratora domeny.',
+  uslugowe: { gdy: S => S.maSvc, pytanie: 'Które konto usługowe przejęto na serwerze kopii?', sprawdz: rowne('svc'), po: 'Zgadza się. To konto ma prawa administratora domeny.',
     podpowiedzi: ['Czym loguje się nocna kopia? I czy to konto robi dziś coś innego niż zwykle?', 'Logowania na ZAL-BCK01 z typem 5 (usługa).', () => 'host.name:"ZAL-BCK01" AND winlog.logon.type:5'] },
-  furtka: { pytanie: 'Jakim jeszcze kontem ktoś obcy wchodził dziś z zewnątrz?', sprawdz: rowne('dostawca'), po: 'Zgadza się. To drugie wejście: bez zamknięcia go napastnik wróci.',
+  furtka: { gdy: S => !!S.ustalenia.zalacznik || ['pracownik', 'dostawca'].some(id => zrobione(S, id) !== null) || S.vendor || S.t >= 10, pytanie: 'Jakim jeszcze kontem ktoś obcy wchodził dziś z zewnątrz?', sprawdz: rowne('dostawca'), po: 'Zgadza się. To drugie wejście: bez zamknięcia go napastnik wróci.',
     podpowiedzi: ['Kto w ogóle może wejść do nas z internetu? Czy wszyscy wchodzili dziś ze swoich zwykłych adresów?', 'Logi VPN z ostatnich trzech dni. Porównaj adresy tego samego konta.', () => 'event.dataset:"zapora.vpn"'] },
 };
 
@@ -413,8 +427,8 @@ module.exports = {
   id: 'S02', tytul: 'Piątek, 23:47', firma: 'Szpital w Zalesiu', hosty: HOSTY,
   wstep: 'Masz nocny dyżur bezpieczeństwa w szpitalu. Minutę temu SIEM zgłosił nietypową usługę na serwerze plików. Na SOR-ze są pacjenci, dyrektor śpi, a na dyżurze nie ma nikogo poza Tobą. Ustal, co się dzieje, i zatrzymaj to, zanim stanie szpital.',
   poziomy: {
-    podstawowy: { nazwa: 'Podstawowy', opis: 'Alerty same trafiają do jednej sprawy, zadania mówią, od czego zacząć, a napastnik daje Ci trochę więcej czasu.',
-      tempo: 1.25, przyspieszenie: 5, powrot: 6, alert_furtki: true, sprawa: true, cena_podpowiedzi: [0.5, 1, 1.5] },
+    podstawowy: { nazwa: 'Podstawowy', opis: 'Alerty same trafiają do jednej sprawy, zadania dochodzą po kolei, a napastnik daje Ci trochę więcej czasu.',
+      tempo: 1.25, przyspieszenie: 5, powrot: 6, alert_furtki: true, sprawa: true, szum: 0.5, szablon: 'LO-dyzur-podstawowy', cena_podpowiedzi: [0.5, 1, 1.5] },
     zaawansowany: { nazwa: 'Zaawansowany', opis: 'Surowe alerty, w tym fałszywe. Sprawę zakładasz sam, wskazówek prawie nie ma, a napastnik działa szybciej.',
       tempo: 0.9, przyspieszenie: 9, powrot: 3, alert_furtki: false, sprawa: false, cena_podpowiedzi: [2, 3, 5] },
   },
@@ -462,7 +476,7 @@ module.exports = {
     raz('dfir', S.dfirT && S.t >= S.dfirT, 'Zespół reagowania', S.konta.has(S.dane.dostawca) ? 'Przejrzeliśmy logi. Konto serwisu HIS macie już wyłączone, dobrze. Sprawdźcie jeszcze, czy nic nie zostało na serwerze kopii.' : 'Przejrzeliśmy logi. Zanim uznacie, że to koniec, popatrzcie, kto i skąd wchodził dziś przez VPN.', 'odpowiedz');
     if (!S.pz.sprawa) for (const f of FALSZYWE) { S.falsz ??= new Set(); if (!S.falsz.has(f.id) && S.t >= f.t) { S.falsz.add(f.id); f.logi?.(S); alert(S, f); } }
   },
-  playbooki: PLAYBOOKI, decyzje: DECYZJE, ustalenia: USTALENIA, zasady: ZASADY, uslugi,
+  playbooki: PLAYBOOKI, zadania: ZADANIA, decyzje: DECYZJE, ustalenia: USTALENIA, zasady: ZASADY, uslugi,
   skutki: S => ({
     'Dane wyniesione': gb(S.szkody.gb), 'Zaszyfrowane systemy': [...S.zaszyfrowane.keys()].join(', ') || 'żadne', 'Odtworzone z kopii': [...S.odtworzone.keys()].join(', ') || (S.zaszyfrowane.size ? 'nic' : 'nie było potrzeby'),
     'Kopie zapasowe': S.kopie ? 'ocalały' : 'skasowane', 'Napastnik na koniec': wyparty(S) ? 'wyparty' : 'nadal w sieci', 'Zakłócenie opieki': S.szkody.opieka < 5 ? 'małe' : S.szkody.opieka < 20 ? 'odczuwalne' : 'poważne',

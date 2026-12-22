@@ -36,10 +36,16 @@ async function alert(api, sesja, a, pz) {
   }
   if (!pz.sprawa) return;
   if (!sesja.sprawa) {
-    const c = await api('POST', `/api/v1/alert/${id}/case`, { caseTemplate: pz.szablon || szablon('podstawowy') });
+    const c = await api('POST', `/api/v1/alert/${id}/case`, { caseTemplate: pz.szablon });
     sesja.sprawa = c._id;
     await api('PATCH', `/api/v1/case/${c._id}`, { title: pz.tytul_sprawy || 'Szpital w Zalesiu: podejrzana aktywność na serwerze plików', assignee: sesja.login });
   } else await api('POST', `/api/alert/${id}/merge/${sesja.sprawa}`, {});
+}
+
+// Zadanie dołożone w trakcie gry. Sprawdzamy tytuł, bo przerwana wysyłka mogła je już założyć.
+// Ścieżka v0, bo `POST /api/v1/task` w SOAR 2.3.0 odrzuca każde zadanie (AttributeCheckingError).
+async function zadanie(api, sprawa, z) {
+  if (!(await zeSprawy(api, sprawa, 'tasks')).some(x => x.title === z.title)) await api('POST', `/api/case/${sprawa}/task`, z);
 }
 
 // Cele playbooka: obserwable sprawy oznaczone przez gracza jako IOC, właściwego typu.
@@ -59,4 +65,4 @@ async function archiwizuj(api) {
   for (const a of alerty) await api('POST', `/api/v1/alert/${a._id}/read`, {});
 }
 
-module.exports = { klient, zapytanie, zeSprawy, alert, cele, wpis, archiwizuj, szablon };
+module.exports = { klient, zapytanie, zeSprawy, alert, zadanie, cele, wpis, archiwizuj, szablon };

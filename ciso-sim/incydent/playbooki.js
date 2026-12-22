@@ -35,30 +35,36 @@ function workflowy(gracz, urlGry) {
 }
 
 const JAK = 'Oznacz cel w zakładce Observables jako **IOC**, a potem w tym zadaniu uruchom responder **RunWorkflow**. Wynik pojawi się tu jako wpis.';
-function szablony(gracz) {
-  const pb = (id, grupa, uwaga) => { const p = scen.playbooki[id]; return { title: p.nazwa, group: grupa, workflowId: idWf(gracz, id), description: [p.opis, p.typ ? `Cel: obserwabla typu \`${p.typ === 'konto' ? 'other' : p.typ}\`. ${JAK}` : 'Bez celu: uruchom responder **RunWorkflow** w tym zadaniu.', uwaga].filter(Boolean).join('\n\n') }; };
-  const zad = (title, group, description) => ({ title, group, description });
-  const akcje = uw => [
-    pb('blokada-konta', '3. Powstrzymanie', uw && 'Zablokowane hasło przestaje działać wszędzie, a nie tylko na jednym komputerze.'),
-    pb('izolacja-hosta', '3. Powstrzymanie', uw && 'Zanim odetniesz pierwszy komputer, sprawdź, czy znasz wszystkie. Napastnik zauważy, że go widać.'),
-    pb('blokada-adresu', '3. Powstrzymanie'), pb('odlacz-kopie', '3. Powstrzymanie', uw && 'Kopie są celem napastnika przed szyfrowaniem.'), pb('usun-gpo', '3. Powstrzymanie'),
-    pb('zabezpiecz-dowody', '4. Dowody'), pb('odtworz-z-kopii', '5. Odtwarzanie', uw && 'Dopiero gdy napastnik nie ma już wejścia. Inaczej zaszyfruje serwer drugi raz.'),
-  ];
-  const wspolne = { titlePrefix: '', severity: 3, tlp: 2, pap: 2, tags: ['linia-obrony', 'ransomware'] };
-  return [
-    { ...wspolne, name: szablon('podstawowy'), displayName: 'LO Ransomware (podstawowy)', description: 'Obsługa incydentu krok po kroku. Kolejność grup to wskazówka, nie obowiązek.', tasks: [
-      zad('Obejrzyj alert i potwierdź, że to nie pomyłka', '1. Rozpoznanie', 'Otwórz w SIEM-ie zapytanie z opisu alertu. Co się stało, na jakim komputerze i na jakim koncie?'),
-      zad('Cofnij się po śladach do początku', '1. Rozpoznanie', 'Z jakiego adresu przyszło logowanie? Czyj to komputer i co działo się na nim wcześniej? Zapisuj komputery, konta i adresy jako obserwable.'),
-      zad('Sprawdź, gdzie jeszcze jest napastnik', '2. Zakres', 'Czy te same konto, nazwa usługi albo adres występują gdzieś indziej? Kto wchodził dziś z zewnątrz? Ustalenia wpisz w Centrum incydentu.'),
-      zad('Powiadom ludzi', '2. Zakres', 'Dyrektor, oddziały, CSIRT CeZ, inspektor ochrony danych. Te rozmowy prowadzisz w Centrum incydentu.'),
-      ...akcje(true)] },
-    { ...wspolne, name: szablon('zaawansowany'), displayName: 'LO Reagowanie (zaawansowany)', description: 'Same narzędzia. Co, kiedy i na czym: Twoja decyzja.', tasks: akcje(false) },
-  ].map(s => ({ ...s, tasks: s.tasks.map((t, order) => ({ ...t, order })) }));
-}
+const wspolne = { titlePrefix: '', severity: 3, tlp: 2, pap: 2, tags: ['linia-obrony', 'ransomware'] };
+const zPlaybooka = (gracz, id, group, uwaga) => { const p = scen.playbooki[id]; return { title: p.nazwa, group, workflowId: idWf(gracz, id), description: [p.opis, p.typ ? `Cel: obserwabla typu \`${p.typ === 'konto' ? 'other' : p.typ}\`. ${JAK}` : 'Bez celu: uruchom responder **RunWorkflow** w tym zadaniu.', uwaga].filter(Boolean).join('\n\n') }; };
 
-// Zakłada go reżyser przy starcie samouczka, a nie instalator: dzięki temu mają go też gracze
-// dodani, zanim samouczek powstał. Zadanie wskazuje ten sam workflow, którego gracz użyje w grze.
+// Poziom podstawowy: zadania w kolejności, w jakiej powinny się czytać. `start` = są w szablonie sprawy,
+// pozostałe dokłada reżyser w chwili z `zadania` scenariusza.
+function zadaniaPodstawowe(gracz) {
+  const pb = (id, grupa, uwaga) => ({ id, ...zPlaybooka(gracz, id, grupa, uwaga) });
+  const reczne = (id, group, description, title = scen.zadania[id].nazwa) => ({ id, title, group, description });
+  return [
+    { start: true, ...reczne('alert', '1. Rozpoznanie', 'Otwórz w SIEM-ie zapytanie z opisu alertu. Co się stało, na jakim komputerze i na jakim koncie?', 'Obejrzyj alert i potwierdź, że to nie pomyłka') },
+    reczne('slady', '1. Rozpoznanie', 'Z jakiego adresu przyszło logowanie? Czyj to komputer i co działo się na nim wcześniej? Zapisuj komputery, konta i adresy jako obserwable.'),
+    reczne('zakres', '2. Zakres', 'Czy te same konto, nazwa usługi albo adres występują gdzieś indziej? Kto wchodził dziś z zewnątrz? Ustalenia wpisz w Centrum incydentu.'),
+    reczne('ludzie', '2. Zakres', 'Kto powinien wiedzieć już teraz? Te rozmowy prowadzisz w Centrum incydentu.'),
+    { start: true, ...pb('blokada-konta', '3. Powstrzymanie', 'Zablokowane hasło przestaje działać wszędzie, a nie tylko na jednym komputerze.') },
+    { start: true, ...pb('izolacja-hosta', '3. Powstrzymanie', 'Zanim odetniesz pierwszy komputer, sprawdź, czy znasz wszystkie. Napastnik zauważy, że go widać.') },
+    pb('blokada-adresu', '3. Powstrzymanie'), pb('odlacz-kopie', '3. Powstrzymanie', 'Kopie są celem napastnika przed szyfrowaniem.'), pb('usun-gpo', '3. Powstrzymanie'),
+    pb('zabezpiecz-dowody', '4. Dowody'), pb('odtworz-z-kopii', '5. Odtwarzanie', 'Dopiero gdy napastnik nie ma już wejścia. Inaczej zaszyfruje serwer drugi raz.'),
+  ].map((z, order) => ({ ...z, order }));
+}
+const bezZnacznikow = ({ id, start, ...z }) => z;
+const zadanie = (gracz, id) => bezZnacznikow(zadaniaPodstawowe(gracz).find(z => z.id === id));
+
+const szablonPodstawowy = gracz => ({ ...wspolne, name: scen.poziomy.podstawowy.szablon, displayName: 'LO Dyżur (podstawowy)', description: 'Pierwsze zadania. Kolejne dochodzą w trakcie incydentu.', tasks: zadaniaPodstawowe(gracz).filter(z => z.start).map(bezZnacznikow) });
+// Jedyny szablon, który gracz wybiera sam, więc zakłada go instalator.
+const szablony = gracz => [{ ...wspolne, name: szablon('zaawansowany'), displayName: 'LO Reagowanie (zaawansowany)', description: 'Same narzędzia. Co, kiedy i na czym: Twoja decyzja.',
+  tasks: [['blokada-konta', 3], ['izolacja-hosta', 3], ['blokada-adresu', 3], ['odlacz-kopie', 3], ['usun-gpo', 3], ['zabezpiecz-dowody', 4], ['odtworz-z-kopii', 5]].map(([id, n], order) => ({ ...zPlaybooka(gracz, id, { 3: '3. Powstrzymanie', 4: '4. Dowody', 5: '5. Odtwarzanie' }[n]), order })) }];
+
+// Ten i podstawowy zakłada reżyser przy starcie gry, a nie instalator: dzięki temu mają je też
+// gracze dodani, zanim powstały. Zadanie wskazuje ten sam workflow, którego gracz użyje w grze.
 const szablonSamouczka = gracz => ({ titlePrefix: '', severity: 1, tlp: 2, pap: 2, tags: ['linia-obrony', 'samouczek'], name: 'LO-samouczek', displayName: 'LO Samouczek', description: 'Próbny alarm.',
   tasks: [{ title: scen.playbooki['izolacja-hosta'].nazwa, group: 'Ćwiczenie', order: 0, workflowId: idWf(gracz, 'izolacja-hosta'), description: `Odcina komputer od sieci. ${JAK}` }] });
 
-module.exports = { workflowy, szablony, szablonSamouczka, sciezkaRoutera, idWf };
+module.exports = { workflowy, szablony, szablonPodstawowy, szablonSamouczka, zadanie, sciezkaRoutera, idWf };

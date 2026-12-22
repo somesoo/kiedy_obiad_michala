@@ -50,8 +50,9 @@ async function nowaGra(gracz, poziom) {
   if (stara) { await stara.wysylka; gry.delete(gracz); }
   await SIEM.przygotuj(es, gracz);
   await SOAR.archiwizuj(soar(G.org));
-  if (poziom === 'samouczek') await soar(G.org)('POST', '/api/v1/caseTemplate', PB.szablonSamouczka(gracz), { wolno: [400] });
-  const meta = { id: crypto.randomBytes(5).toString('hex'), gracz, login: G.login, org: G.org, poziom, seed: crypto.randomBytes(6).toString('hex'), t0: Date.now(), ops: [], wyslane: { logi: 0, alerty: 0, wyniki: 0 }, sprawa: null };
+  const wzor = { samouczek: PB.szablonSamouczka, podstawowy: PB.szablonPodstawowy }[poziom];
+  if (wzor) await soar(G.org)('POST', '/api/v1/caseTemplate', wzor(gracz), { wolno: [400] });
+  const meta = { id: crypto.randomBytes(5).toString('hex'), gracz, login: G.login, org: G.org, poziom, seed: crypto.randomBytes(6).toString('hex'), t0: Date.now(), ops: [], wyslane: { logi: 0, alerty: 0, zadania: 0, wyniki: 0 }, sprawa: null };
   const g = { meta, S: X.nowy({ poziom, seed: meta.seed }, scenDla(poziom)) };
   gry.set(gracz, g); zapisz(g);
   await wyslij(g);
@@ -67,12 +68,13 @@ function wyslij(g) {
     kanal('siem', async () => { const n = S.logi.length; if (n > w.logi) { await SIEM.wyslij(es, meta, 'siem', S.logi.slice(w.logi, n)); w.logi = n; } }),
     kanal('soar', async () => {
       while (w.alerty < S.alerty.length) { const a = S.alerty[w.alerty]; await SIEM.wyslij(es, meta, 'alerty', [SIEM.alertDoSiem(a)]); await SOAR.alert(api, meta, a, S.pz); w.alerty++; }
+      while (meta.sprawa && w.zadania < S.zadaniaSoar.length) { await SOAR.zadanie(api, meta.sprawa, PB.zadanie(meta.gracz, S.zadaniaSoar[w.zadania].id)); w.zadania++; }
       while (w.wyniki < S.wyniki.length) { const r = S.wyniki[w.wyniki]; if (r.zrodlo) await SOAR.wpis(api, r.zrodlo, `${r.ok ? '✅' : '⚠️'} **T+${Math.floor(r.t)} min** ${r.tekst}`); w.wyniki++; }
     }),
   ]).then(() => { g.wysylka = null; if (gry.get(meta.gracz) === g) zapisz(g); });
   return g.wysylka;
 }
-const zaległe = g => { const w = g.meta.wyslane; return w.logi < g.S.logi.length || w.alerty < g.S.alerty.length || w.wyniki < g.S.wyniki.length; };
+const zaległe = g => { const w = g.meta.wyslane; return w.logi < g.S.logi.length || w.alerty < g.S.alerty.length || w.zadania < g.S.zadaniaSoar.length || w.wyniki < g.S.wyniki.length; };
 setInterval(() => { for (const g of gry.values()) { if (!g.S.koniec) X.przesun(g.S, teraz(g.meta)); if (zaległe(g)) wyslij(g); } }, 3000);
 
 function operacja(gracz, op) {
@@ -114,12 +116,13 @@ const cialo = req => new Promise((ok, zle) => {
 });
 const PLIKI = { '/lo/': ['index.html', 'text/html'], '/lo/gra.js': ['gra.js', 'text/javascript'], '/lo/samouczek.js': ['samouczek.js', 'text/javascript'], '/lo/gra.css': ['gra.css', 'text/css'], '/lo/scena.svg': ['scena.svg', 'image/svg+xml'] };
 
+// `t` z silnika skacze co KROK (15 s), `zegar` to prawdziwy czas: bez niego odliczanie na ekranie cofałoby się.
 function stan(gracz) {
   const g = gry.get(gracz), G = gracze()[gracz];
   const baza = { gracz, soar: { login: G.login, org: G.org }, siem: { konto: G.org, indeks: `${G.org}-*` }, scenariusz: { tytul: scen.tytul, firma: scen.firma, wstep: scen.wstep, poziomy: Object.entries(scen.poziomy).map(([id, p]) => ({ id, nazwa: p.nazwa, opis: p.opis })) } };
   if (!g) return { ...baza, gra: null };
   if (!g.S.koniec) X.przesun(g.S, teraz(g.meta));
-  return { ...baza, gra: { ...X.widok(g.S), start: g.meta.t0, sprawa: g.meta.sprawa, opoznienie: Object.entries(g.blad || {}).filter(([, b]) => b).map(([k]) => k) } };
+  return { ...baza, gra: { ...X.widok(g.S), zegar: Math.min(teraz(g.meta), X.LIMIT), start: g.meta.t0, sprawa: g.meta.sprawa, opoznienie: Object.entries(g.blad || {}).filter(([, b]) => b).map(([k]) => k) } };
 }
 
 const TRASY = {
