@@ -203,6 +203,11 @@ rozgrywki powinny posłużyć do poprawienia `tempo` i cen podpowiedzi.
 
 ## 22.6. Jak to jest zbudowane
 
+**Szata** jest spójna z energylogserver.com: czerń i grafit w tle, złoto na nagłówkach i na tym, co się klika, zieleń na tym,
+co działa, wersaliki i podwójna linia przy nagłówkach, sześciokąty w rankingu i samouczku. Czerwień jest tylko dla szkody
+i alarmu. Kroje (Montserrat i Source Sans Pro, licencja OFL) leżą w `incydent/public/kroje/`, więc gra nie potrzebuje internetu.
+Logo producenta nie jest użyte.
+
 ```
 Centrum incydentu (/lo/) ──► reżyser (127.0.0.1:31700) ──► Logserver: logi gracza, na bieżąco
                                ▲        │

@@ -112,7 +112,7 @@ można przejrzeć, przetestować i wycofać (`docs/18-…`).
   odpowiedzi dopiero w debriefie (test „mgła wojny"). Akcje techniczne wyłącznie przez SOAR: `/lo/` ich nie przyjmuje.
   Na maszynie wszystko ma przedrostek `lo-`; prawa admina ma tylko `cli.js` (root), nigdy `serwer.js`. Pliki w `incydent/`
   muszą mieć LF (`.gitattributes`). Samouczek = osobny scenariusz (`S02-samouczek.godzina.js`, świat) + kroki na ekranie
-  (`public/samouczek.js`); krok zalicza skutek z serwera, a treść nie może zdradzać S02. Ekran ma jedną, nocną paletę;
+  (`public/samouczek.js`); krok zalicza skutek z serwera, a treść nie może zdradzać S02. Ekran ma jedną, nocną paletę w szacie energylogserver.com (czerń, grafit, złoto = nagłówki i to, co się klika, zieleń = działa; kroje w `public/kroje/`, bez logo);
   czerwień tylko dla szkody i alarmu. Decyzje, pytania i zadania są dawkowane (`gdy(S)` w scenariuszu, `odkryj` w silniku):
   pytanie nie wyprzedza zdarzenia, każde ma bezpiecznik czasowy, a decyzja spoza listy zostaje w „Innych możliwościach". Ekran gry: jedna duża wiadomość i trzy pola (SIEM, telefon, SOAR), w każdym jedna rzecz na wierzchu.
   Prowadzenie na podstawowym (`S02-prowadzenie.godzina.js`, `krokTeraz` w silniku): `po_co` nie zdradza odpowiedzi, wskazówki idą od kierunku do gotowej akcji, zapytania
