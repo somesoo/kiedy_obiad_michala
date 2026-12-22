@@ -6,6 +6,7 @@
 <meta name="color-scheme" content="dark">
 <title>Piątek, 23:47 – Centrum incydentu</title>
 <link rel="stylesheet" href="gra.css">
+<link rel="stylesheet" href="procedura.css">
 </head>
 <body>
 <!-- Pokoje szpitala: kształty biorą kolor z pokoju, więc gasną i czerwienieją razem z nim. -->
@@ -22,6 +23,7 @@
 
 <main id="logowanie" class="plakat" hidden>
   <div class="waski">
+    <img class="logo" src="logo.png" alt="Energy Logserver" width="562" height="200">
     <h1>Centrum incydentu</h1>
     <p class="wstep">Jedna nazwa i hasło działają w grze, w SOAR-ze i w SIEM-ie.</p>
     <form id="f-login" class="pola">
@@ -40,13 +42,14 @@
       <p class="blad" role="alert"></p>
       <p>Masz już konto? <button type="button" class="link" id="do-logowania">Zaloguj się</button></p>
     </form>
-    <div id="czekanie" role="status" hidden><h2></h2><p></p><button type="button" id="przerwij">Wróć do logowania</button></div>
+    <div id="czekanie" hidden><div role="status"><h2></h2><p></p></div><div id="tworzenie" hidden><progress max="120" value="0" aria-label="Tworzenie konta"></progress><span></span></div><button type="button" id="przerwij">Wróć do logowania</button></div>
   </div>
 </main>
 
 <main id="poczekalnia" class="plakat" hidden>
   <div class="srodek">
     <div class="tytulowa">
+      <img class="logo" src="logo.png" alt="Energy Logserver" width="562" height="200">
       <p class="firma" data-t="firma"></p>
       <h1 data-t="tytul"></h1>
       <p class="wstep" data-t="wstep"></p>
@@ -60,6 +63,7 @@
   <header>
     <div class="zegar"><strong id="zegar">23:47</strong><span id="zostalo"></span></div>
     <div class="tytul"><b data-t="firma"></b><span id="poziom"></span></div>
+    <img class="logo" src="logo.png" alt="Energy Logserver" width="562" height="200">
     <button id="koniec" class="cichy">Zakończ fazę ostrą</button>
   </header>
   <div id="godzina" aria-hidden="true"><i></i></div>
@@ -78,7 +82,8 @@
         <section id="s-decyzje"><h2>Zadzwoń i zdecyduj</h2><p class="opis">Telefon jest jeden, więc jedna rzecz naraz.</p>
           <ul id="t-telefon" class="trwa"></ul><ul id="decyzje"></ul>
           <details id="ksiazka"><summary></summary><ul></ul></details>
-          <details id="zalatwione"><summary></summary><ul></ul></details></section>
+          <details id="zalatwione"><summary></summary><ul></ul></details>
+          <p id="p-procedura" hidden><button type="button" class="link" id="pomoc-procedura">Procedura: atak ransomware</button></p></section>
         <section id="s-dzialaj"><h2>Działaj w SOAR-ze</h2><p class="opis">Zaznacz cel jako IOC i uruchom zadanie. Wynik wróci tutaj.</p>
           <ul id="t-playbook" class="trwa"></ul><button id="do-soara" class="przycisk"></button><p id="soar-login"></p>
           <ul id="zadania"></ul><p><button type="button" class="link" id="pomoc-soar">Ściąga: jak uruchomić zadanie</button></p></section>

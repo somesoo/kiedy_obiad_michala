@@ -20,6 +20,9 @@ const samouczek = require('../scenariusze/S02-samouczek.godzina');
 const scenDla = poziom => (poziom === 'samouczek' ? samouczek : scen);
 
 const env = n => { const v = process.env[n]; if (!v) { console.error(`Brak zmiennej ${n}`); process.exit(1); } return v; };
+// Zgoda bez prowadzącego: tylko tam, gdzie do gry nie dostanie się nikt obcy, bo każda rejestracja zakłada
+// konta w SIEM-ie i SOAR-ze. Limity rejestracji działają tak samo.
+const AUTO_ZGODA = process.env.LO_AUTO_ZGODA === '1';
 const DANE = env('LO_DANE'), PORT = Number(process.env.LO_PORT || 31700);
 const es = SIEM.klient({ url: env('LO_SIEM_URL'), user: env('LO_SIEM_USER'), haslo: env('LO_SIEM_HASLO') });
 const soar = SOAR.klient({ url: env('LO_SOAR_URL'), klucz: env('LO_SOAR_KLUCZ') });
@@ -114,7 +117,7 @@ function zaloguj(nick, haslo, ip) {
   const h = crypto.scryptSync(haslo, G ? G.sol : 'brak', 32).toString('hex');
   if (!G || !rowne(h, G.skrot)) { proby.set(klucz, [...p, Date.now()]); throw X.odmowa('Zła nazwa albo hasło.', 401); }
   proby.delete(klucz);
-  if (!z) return { czeka: G.stan };   // hasło dobre, ale konto jeszcze nie istnieje
+  if (!z) return { czeka: rejestr.stanKonta(G), trwa: G.od ? Math.round((Date.now() - G.od) / 1000) : 0 };   // hasło dobre, ale konto jeszcze nie istnieje
   const token = crypto.randomBytes(32).toString('base64url');
   sesje.set(sha(token), { gracz: nick, admin, do: Date.now() + CZAS_SESJI });
   return { token, admin };
@@ -132,7 +135,7 @@ const cialo = req => new Promise((ok, zle) => {
   req.on('end', () => { try { ok(d ? JSON.parse(d) : {}); } catch { zle(X.odmowa('to nie jest JSON', 400)); } });
   req.on('error', zle);
 });
-const PLIKI = { '/lo/': ['index.html', 'text/html'], '/lo/ranking': ['ranking.html', 'text/html'], '/lo/ranking.js': ['ranking.js', 'text/javascript'], '/lo/ranking.css': ['ranking.css', 'text/css'], '/lo/admin': ['admin.html', 'text/html'], '/lo/admin.js': ['admin.js', 'text/javascript'], '/lo/gra.js': ['gra.js', 'text/javascript'], '/lo/samouczek.js': ['samouczek.js', 'text/javascript'], '/lo/gra.css': ['gra.css', 'text/css'], '/lo/siem': ['siem.html', 'text/html'], '/lo/siem.js': ['siem.js', 'text/javascript'], '/lo/siem.css': ['siem.css', 'text/css'], '/lo/sciagi.js': ['sciagi.js', 'text/javascript'], '/lo/okna.js': ['okna.js', 'text/javascript'], '/lo/scena.svg': ['scena.svg', 'image/svg+xml'], ...Object.fromEntries(['szyld-300', 'szyld-700', 'tekst-400', 'tekst-600'].map(k => [`/lo/kroje/${k}.woff`, [`kroje/${k}.woff`, 'font/woff']])) };
+const PLIKI = { '/lo/': ['index.html', 'text/html'], '/lo/ranking': ['ranking.html', 'text/html'], '/lo/ranking.js': ['ranking.js', 'text/javascript'], '/lo/ranking.css': ['ranking.css', 'text/css'], '/lo/admin': ['admin.html', 'text/html'], '/lo/admin.js': ['admin.js', 'text/javascript'], '/lo/gra.js': ['gra.js', 'text/javascript'], '/lo/samouczek.js': ['samouczek.js', 'text/javascript'], '/lo/gra.css': ['gra.css', 'text/css'], '/lo/siem': ['siem.html', 'text/html'], '/lo/siem.js': ['siem.js', 'text/javascript'], '/lo/siem.css': ['siem.css', 'text/css'], '/lo/procedura': ['procedura.html', 'text/html'], '/lo/procedura.js': ['procedura.js', 'text/javascript'], '/lo/procedura.css': ['procedura.css', 'text/css'], '/lo/logo.png': ['logo.png', 'image/png'], '/lo/sciagi.js': ['sciagi.js', 'text/javascript'], '/lo/okna.js': ['okna.js', 'text/javascript'], '/lo/scena.svg': ['scena.svg', 'image/svg+xml'], ...Object.fromEntries(['szyld-300', 'szyld-700', 'tekst-400', 'tekst-600'].map(k => [`/lo/kroje/${k}.woff`, [`kroje/${k}.woff`, 'font/woff']])) };
 
 // Taśma z logami na ekranie gry: to samo, co właśnie poszło do SIEM-a, bez pytania SIEM-a co 3 sekundy za każdego gracza.
 const naZywo = S => ({ ile: S.logi.length, minuta: S.logi.slice(-200).filter(l => l.t > S.t - 1).length, ostatnie: S.logi.slice(-40).map(l => ({ n: l.n, t: l.t, skad: l.event.dataset, tekst: l.message })) });
@@ -149,8 +152,8 @@ const TRASY = {
   'POST /lo/api/login': async (req, res) => {
     const { nick, haslo } = await cialo(req);
     if (typeof nick !== 'string' || typeof haslo !== 'string' || haslo.length > 200) throw X.odmowa('podaj nazwę i hasło', 400);
-    const { token, admin, czeka } = zaloguj(nick.trim().toLowerCase(), haslo, req.headers['x-real-ip'] || '');
-    if (czeka) return { czeka };
+    const { token, admin, czeka, trwa } = zaloguj(nick.trim().toLowerCase(), haslo, req.headers['x-real-ip'] || '');
+    if (czeka) return { czeka, trwa };
     res.setHeader('set-cookie', `lo_sesja=${token}; Path=/lo/; HttpOnly; Secure; SameSite=Strict; Max-Age=${CZAS_SESJI / 1000}`);
     return { ok: true, admin };
   },
@@ -158,10 +161,11 @@ const TRASY = {
   'POST /lo/api/rejestracja': async req => {
     const ip = req.headers['x-real-ip'] || '', ost = (rejestracje.get(ip) || []).filter(t => t > Date.now() - 3600e3);
     if (ost.length >= 30) throw X.odmowa('Za dużo rejestracji z tego adresu. Spróbuj za godzinę.', 429);
-    const { nick, haslo } = await cialo(req);
-    rejestr.zglos(typeof nick === 'string' ? nick.trim().toLowerCase() : nick, haslo);
+    const { nick: n, haslo } = await cialo(req), nick = typeof n === 'string' ? n.trim().toLowerCase() : n;
+    rejestr.zglos(nick, haslo);
     rejestracje.set(ip, [...ost, Date.now()]);
-    return { czeka: 'czeka' };
+    if (AUTO_ZGODA) rejestr.zatwierdz(nick);
+    return { czeka: AUTO_ZGODA ? 'zakladam' : 'czeka', trwa: 0 };
   },
   // Bez logowania, bo wisi na ekranie w sali: tylko nazwy, wyniki i czas, nic o przebiegu trwających gier.
   'GET /lo/api/ranking': async () => {
@@ -201,7 +205,7 @@ const TRASY = {
 const startuje = new Set(), rejestracje = new Map();
 const lista = n => { if (!Array.isArray(n) || !n.length || n.length > 60 || !n.every(x => typeof x === 'string' && REJ.NICK.test(x))) throw X.odmowa('podaj zgłoszenia', 400); return n; };
 const panel = () => ({
-  zgloszenia: rejestr.zgloszenia().map(({ nick, kiedy, stan, od }) => ({ nick, kiedy, stan: stan === 'zakladam' && Date.now() - od > 10 * 60e3 ? 'blad' : stan })),
+  zgloszenia: rejestr.zgloszenia().map(z => ({ nick: z.nick, kiedy: z.kiedy, stan: rejestr.stanKonta(z) })),
   gracze: Object.keys(gracze()).map(nick => { const g = gry.get(nick); return { nick, gra: g ? { poziom: g.meta.poziom, t: Math.floor(g.S.t), koniec: !!g.S.koniec, wynik: g.S.koniec?.wynik ?? null } : null }; }),
 });
 

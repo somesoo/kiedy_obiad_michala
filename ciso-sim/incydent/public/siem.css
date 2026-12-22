@@ -35,5 +35,5 @@ tbody tr:not(.wszystkie-pola):hover, .otwarty, .wszystkie-pola { background: var
 #nowe { min-width: 3rem; font-variant-numeric: tabular-nums; }
 .nowy { animation: nowy 6s; }
 @keyframes nowy { from { background: rgb(98 201 107 / .4); } }
-@media (min-width: 861px) { body.ze-sciaga { padding-right: 27rem; } main, #f, header, .zrodla { padding-right: 3.2rem; } }
+@media (min-width: 861px) { body.ze-sciaga:not(.z-szeroka) { padding-right: 27rem; } main, #f, header, .zrodla { padding-right: 3.2rem; } }
 @media (prefers-reduced-motion: reduce) { .nowy { animation: none; } }

@@ -77,6 +77,8 @@ Ekran pokazuje cenę przed kliknięciem, a ekran końcowy obie liczby osobno. Na
 **Ściągi** wysuwają się z prawej krawędzi na obu poziomach i nic nie kosztują. SIEM: gotowe zapytania do przerobienia, składnia,
 spis serwerów, kodów, źródeł i pól; jest też na stronie SIEM-u, gdzie kliknięcie od razu szuka. SOAR: jak zaznaczyć cel, jak
 uruchomić zadanie (z rysunkiem), co na czym działa i co zrobić, gdy nie działa. Wzory nie dotyczą komputerów ani kont z ataku (test).
+**Procedura** (trzeci uchwyt) to dokument szpitala na wypadek ransomware: etapy, listy do odhaczania, zadania w SOAR-ze i terminy
+zgłoszeń. Treść jest w jednym pliku `incydent/public/procedura.html`, dostępnym też jako `/lo/procedura` z przyciskiem druku i zapisu do PDF.
 W samym SOAR-ze ściągi nie ma, bo to cudzy ekran: zostaje w karcie gry.
 
 Przewodnik obwodzi na żółto pole bieżącego kroku (SIEM, telefon albo SOAR), ale **niczego nie chowa**. Wersja, która
@@ -116,8 +118,8 @@ narzędziach: jeden telefon, jedno zapytanie w SIEM-ie, jeden playbook w SOAR-ze
 ani oceny. Kroki zaliczają się same, gdy skutek naprawdę zajdzie. Samouczek uczy obsługi narzędzi i niczego nie
 zdradza o właściwym ataku. Ćwiczenie samo zamyka się po godzinie.
 
-1. W `/lo/` kliknij „Zarejestruj się", wybierz nazwę i hasło **tylko do tej gry**. Po zatwierdzeniu przez prowadzącego
-   konto zakłada się 1–2 minuty i gra otwiera się sama. To samo hasło działa w SOAR-ze (`/base/`) i w SIEM-ie.
+1. W `/lo/` kliknij „Zarejestruj się", wybierz nazwę i hasło **tylko do tej gry**. Konto tworzy się 1–2 minuty
+   (gdy prowadzący zatwierdza zgłoszenia, dopiero po jego zgodzie), a potem gra otwiera się sama. To samo hasło działa w SOAR-ze (`/base/`) i w SIEM-ie.
 2. Wybierz poziom. Zegar rusza od razu i nie da się go zatrzymać.
 3. Alert w SOAR-ze mówi, od czego zacząć. Szukaj dalej w swoich indeksach `lo-<gracz>-*`.
 4. Żeby coś odciąć: dodaj do sprawy obserwablę, **zaznacz ją jako IOC**, a potem w zadaniu
@@ -169,6 +171,9 @@ lo-gra usun ala       # kasuje wszystko, co dotyczy tego gracza
 - **Rejestracja:** gracze rejestrują się sami, a Ty zatwierdzasz ich w `/lo/admin` (można wszystkich naraz). Zgłoszenia
   zatwierdzaj **przed** spotkaniem albo podczas wprowadzenia. Gdy konto się nie założy, przyczyna jest w
   `journalctl -u lo-gra-konta`, a w panelu jest „Spróbuj ponownie".
+- **Rejestracja bez zatwierdzania:** `LO_AUTO_ZGODA=1` w `/etc/lo-gra/lo-gra.env` i `systemctl restart lo-gra`. Gracz widzi od razu
+  „Tworzę Twoje konto" z paskiem. Włączaj tylko w zamkniętej sieci, bo każda rejestracja zakłada konta w SIEM-ie i SOAR-ze
+  (limit: 30 na godzinę z jednego adresu). Naraz tworzy się 10 kont, reszta czeka w kolejce. Nieudane konto ponawia się w `/lo/admin`.
 - **Ranking:** `/lo/ranking` otwórz na ekranie w sali (F11). Nie wymaga logowania, więc widzi go każdy w sieci. Pokazuje
   najlepszy wynik, liczbę podejść i wynik pierwszego, bo za drugim razem gracz zna fabułę, a na podstawowym także liczbę gotowych rozwiązań. Przerwana gra liczy się jako
   podejście, samouczek nie. `lo-gra usun` kasuje też wyniki gracza.

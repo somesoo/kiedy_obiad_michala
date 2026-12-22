@@ -238,6 +238,7 @@ test('rejestracja: hasło czyta tylko root, zgoda idzie do kolejki, zajęte i z�
     assert.equal(crypto.privateDecrypt({ key: privateKey, oaepHash: 'sha256' }, Buffer.from(R.zgloszenie('ala').haslo, 'base64')).toString(), 'jednorazowe1');
     assert.deepEqual(R.kolejka(), []); R.zatwierdz('ala'); assert.deepEqual(R.kolejka(), ['ala']);
     assert.throws(() => R.zatwierdz('ala'), e => e.kod === 409); assert.throws(() => R.odrzuc('ala'), e => e.kod === 409);
+    assert.equal(R.stanKonta(R.zgloszenie('ala')), 'zakladam'); assert.equal(R.stanKonta({ stan: 'zakladam', od: Date.now() - 11 * 60e3 }), 'blad');
     R.ustaw('ala', { stan: 'blad' }); R.odrzuc('ala'); assert.equal(R.zgloszenie('ala'), null);
     const S = nowa(); X.przesun(S, 60); const meta = { id: 'aa', gracz: 'ola', poziom: 'podstawowy', t0: 0 };
     R.zanotuj(meta, S); R.zanotuj(meta, S); assert.equal(R.wyniki().length, 1); assert.equal(R.wyniki()[0].wynik, S.koniec.wynik);
@@ -396,4 +397,10 @@ test('indeksy: na zaawansowanym każde źródło osobno, na podstawowym razem, a
     w.length = 0; await SIEM.szukaj(es, 'ala', '', 0, indeksy ? 'vpn' : null, indeksy); assert.equal(w[0][1], `/lo-ala-${indeksy ? 'vpn' : 'siem'}/_search`); assert.equal(w[0][2].post_filter, undefined);
   }
   assert.ok(scen.poziomy.zaawansowany.indeksy); assert.ok(!scen.poziomy.podstawowy.indeksy);
+});
+test('procedura: nazwy zadań jak w SOAR-ze, wszystkie playbooki, nic z tego ataku', () => {
+  const html = require('fs').readFileSync(require('path').join(__dirname, '../incydent/public/procedura.html'), 'utf8');
+  assert.deepEqual([...html.matchAll(/data-pb>([^<]+)</g)].map(m => m[1]).sort(), Object.values(scen.playbooki).map(p => p.nazwa).sort());
+  for (const z of ZIARNA) for (const [k, v] of Object.entries(nowa('podstawowy', z).dane)) for (const x of [v].flat()) assert.ok(!html.includes(x), `zdradza ${k}`);
+  assert.ok(!/ZAL-|10\.20\.|style=|<script>/.test(html));
 });

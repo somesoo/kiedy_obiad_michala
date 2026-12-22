@@ -181,7 +181,7 @@ async function kolejka() {
     rejestr.zKolejki(nick);
   };
   for (;;) {
-    for (const n of rejestr.kolejka()) if (!trwa.has(n) && trwa.size < 5) trwa.set(n, jeden(n).finally(() => trwa.delete(n)));
+    for (const n of rejestr.kolejka()) if (!trwa.has(n) && trwa.size < 10) trwa.set(n, jeden(n).finally(() => trwa.delete(n)));
     if (!trwa.size) break;
     await Promise.race([...trwa.values(), new Promise(ok => setTimeout(ok, 1000))]);
   }

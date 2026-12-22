@@ -52,6 +52,10 @@ code { font: .88rem/1.45 Consolas, "Cascadia Mono", ui-monospace, monospace; ove
 .uwaga-hasla { color: var(--swiatlo); font-size: .95rem; }
 button.link { border: 0; min-height: 0; padding: 0; text-decoration: underline; }
 button.link:hover:not(:disabled) { background: none; color: var(--akcent-jasny); }
+#czekanie span { display: block; margin: .5rem 0 1rem; color: var(--cichy); font-variant-numeric: tabular-nums; }
+.logo { display: block; width: auto; height: 2.6rem; }
+.plakat .logo { height: 5rem; margin-bottom: 1.6rem; }
+@media (max-width: 680px) { header .logo { height: 1.9rem; } .plakat .logo { height: 3.8rem; } }
 #czekanie { background: var(--karta); border-radius: 6px; padding: 1.3rem; }
 
 /* ── Panel prowadzącego ── */
@@ -142,10 +146,10 @@ header .cichy { border-color: var(--ramka); color: var(--tekst); }
 .trwa li { background: var(--mur); color: var(--tekst); border-radius: 5px; padding: .65rem .8rem .75rem; margin-bottom: .8rem; overflow-wrap: anywhere; }
 .trwa div { display: flex; justify-content: space-between; gap: .8rem; }
 .trwa span { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
-.trwa progress, .laduje progress { appearance: none; display: block; width: 100%; height: .6rem; margin-top: .45rem; border: 0; border-radius: 99px; overflow: hidden; background: #000; }
-.trwa progress::-webkit-progress-bar, .laduje progress::-webkit-progress-bar { background: #000; }
-.trwa progress::-webkit-progress-value, .laduje progress::-webkit-progress-value { background: var(--swiatlo); transition: width 1s linear; }
-.trwa progress::-moz-progress-bar, .laduje progress::-moz-progress-bar { background: var(--swiatlo); }
+.trwa progress, .laduje progress, #czekanie progress { appearance: none; display: block; width: 100%; height: .6rem; margin-top: .45rem; border: 0; border-radius: 99px; overflow: hidden; background: #000; }
+.trwa progress::-webkit-progress-bar, .laduje progress::-webkit-progress-bar, #czekanie progress::-webkit-progress-bar { background: #000; }
+.trwa progress::-webkit-progress-value, .laduje progress::-webkit-progress-value, #czekanie progress::-webkit-progress-value { background: var(--swiatlo); transition: width 1s linear; }
+.trwa progress::-moz-progress-bar, .laduje progress::-moz-progress-bar, #czekanie progress::-moz-progress-bar { background: var(--swiatlo); }
 #decyzje li, #ksiazka li { margin-bottom: 1rem; }
 #decyzje button, #ksiazka button { display: flex; justify-content: space-between; align-items: center; gap: .8rem; width: 100%; min-height: 3rem; text-align: left; }
 #decyzje button span, #ksiazka button span { flex: none; font-size: .92rem; }
@@ -230,7 +234,9 @@ summary { cursor: pointer; color: var(--akcent); font-weight: 600; }
 #uchwyty button { writing-mode: vertical-rl; min-height: 0; padding: 1rem .45rem; border: 0; border-radius: 6px 0 0 6px; background: var(--akcent); color: var(--na-akcencie); font: 700 .88rem var(--szyld); }
 #uchwyty button:hover { background: var(--akcent-jasny); }
 .ze-sciaga #uchwyty { right: min(27rem, 100vw); }
+.z-szeroka #uchwyty { right: min(46rem, 100vw - 2.2rem); }
 .szuflada { position: fixed; z-index: 4; inset: 0 0 0 auto; width: min(27rem, 100vw); display: flex; flex-direction: column; background: var(--karta); border-left: 3px solid var(--akcent); transform: translateX(100%); visibility: hidden; transition: transform .2s, visibility .2s; }
+.szuflada.szeroka { width: min(46rem, 100vw); }
 .szuflada.otwarta { transform: none; visibility: visible; }
 .szuflada > header { display: flex; justify-content: space-between; align-items: center; padding: .8rem 1.2rem; border: 0; border-bottom: 1px solid var(--linia); }
 .szuflada h2 { margin: 0; color: var(--akcent); }
@@ -269,7 +275,8 @@ summary { cursor: pointer; color: var(--akcent); font-weight: 600; }
 #tasma .wjezdza { animation: wjezdza .8s; }
 @keyframes wjezdza { from { background: rgb(98 201 107 / .35); } }
 @media (min-width: 861px) { .scena { padding-right: 2.2rem; padding-bottom: 0; } #tasma { margin-right: -2.2rem; padding-right: 3.7rem; } }
-@media (min-width: 1650px) { .ze-sciaga #gra { padding-right: 27rem; } }
+@media (min-width: 861px) { .szuflada.szeroka { width: min(46rem, 100vw - 2.2rem); } }
+@media (min-width: 1650px) { .ze-sciaga:not(.z-szeroka) #gra { padding-right: 27rem; } }
 @media (max-width: 860px) { #uchwyty { display: none; } #tasma ol { min-height: 0; } #tasma li:nth-last-child(n+3) { display: none; } #tasma { padding-inline: 1rem; } }
 @media (prefers-reduced-motion: reduce) { .szuflada { transition: none; } #tasma .wjezdza { animation: none; } }
 #haslo-soar form > div { margin-top: 1rem; }

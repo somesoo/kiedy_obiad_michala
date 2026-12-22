@@ -18,7 +18,7 @@ const KROKI = [
   { tytul: 'Zobacz skutek', cel: '#szpital', gotowe: g => g.playbooki.some(p => p.ok) ? null : false, tresc: g => (g.playbooki.some(p => p.ok)
     ? ['Sala szkoleń zgasła, a wynik jest też w dzienniku zadania w SOAR-ze. SIEM również to widzi:', ...polecenia('event.dataset:"edr.response"')]
     : [el('p', { className: 'zle-poszlo' }, g.playbooki.at(-1).tekst), 'Popraw to w sprawie i uruchom zadanie jeszcze raz.', czekam('Czekam na kolejną próbę…')]) },
-  { tytul: 'Umiesz już wszystko', tresc: () => ['W grze zegar płynie i nie da się go zatrzymać, a po drugiej stronie jest ktoś, kto zauważy, że go odcinasz.', 'Komputer zaznaczasz tak jak tutaj. Konto dodajesz jako obserwablę typu „other" z tagiem „konto", a adres jako „ip". Każdą zaznaczasz jako IOC.', 'Przy prawej krawędzi masz dwie wysuwane ściągi: zapytania do SIEM-u i klikanie w SOAR-ze.'], przycisk: 'Przejdź do gry' },
+  { tytul: 'Umiesz już wszystko', tresc: () => ['W grze zegar płynie i nie da się go zatrzymać, a po drugiej stronie jest ktoś, kto zauważy, że go odcinasz.', 'Komputer zaznaczasz tak jak tutaj. Konto dodajesz jako obserwablę typu „other" z tagiem „konto", a adres jako „ip". Każdą zaznaczasz jako IOC.', 'Przy prawej krawędzi masz wysuwane ściągi do SIEM-u i SOAR-a oraz procedurę na wypadek ransomware.'], przycisk: 'Przejdź do gry' },
 ];
 const czekam = tekst => el('p', { className: 'czekam' }, tekst);
 const lista = (...punkty) => el('ol', {}, ...punkty.map(p => el('li', {}, ...p)));

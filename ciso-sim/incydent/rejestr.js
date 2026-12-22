@@ -45,11 +45,12 @@ module.exports = dane => {
     const sol = crypto.randomBytes(16).toString('hex');
     zapisz(plik(nick), { nick, kiedy: Date.now(), stan: 'czeka', sol, skrot: skrot(haslo, sol), haslo: crypto.publicEncrypt({ key: klucz, oaepHash: 'sha256' }, Buffer.from(haslo)).toString('base64') });
   }
+  // Po przerwanym zakładaniu (np. restart maszyny) zgłoszenie nie może utknąć na zawsze.
+  const stanKonta = z => (z.stan === 'zakladam' && Date.now() - z.od >= 10 * 60e3 ? 'blad' : z.stan);
   function zatwierdz(nick) {
     const z = zgloszenie(nick);
     if (!z) throw blad('Nie ma takiego zgłoszenia.', 404);
-    // Po przerwanym zakładaniu (np. restart maszyny) zgłoszenie nie może utknąć na zawsze.
-    if (z.stan === 'zakladam' && Date.now() - z.od < 10 * 60e3) throw blad('To konto już się zakłada.', 409);
+    if (stanKonta(z) === 'zakladam') throw blad('To konto już się zakłada.', 409);
     ustaw(nick, { stan: 'zakladam', od: Date.now() });
     fs.mkdirSync(k.kolejka, { recursive: true });
     fs.writeFileSync(path.join(k.kolejka, nick), '');
@@ -74,7 +75,7 @@ module.exports = dane => {
     for (const f of wKatalogu(k.wyniki)) if (f.endsWith('.json') && czytaj(path.join(k.wyniki, f), {}).gracz === nick) fs.rmSync(path.join(k.wyniki, f), { force: true });
     for (const f of [plik(nick), path.join(k.kolejka, nick)]) fs.rmSync(f, { force: true });
   };
-  return { gracze, admini, zgloszenie, zgloszenia: () => jsony(k.zgloszenia).sort((a, b) => a.kiedy - b.kiedy), ustaw, zglos, zatwierdz, odrzuc, zanotuj, usunGracza,
+  return { gracze, admini, zgloszenie, stanKonta, zgloszenia: () => jsony(k.zgloszenia).sort((a, b) => a.kiedy - b.kiedy), ustaw, zglos, zatwierdz, odrzuc, zanotuj, usunGracza,
     wyniki: () => jsony(k.wyniki), kolejka: () => wKatalogu(k.kolejka).filter(n => NICK.test(n)), zKolejki: nick => fs.rmSync(path.join(k.kolejka, nick), { force: true }) };
 };
 

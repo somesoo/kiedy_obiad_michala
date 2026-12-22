@@ -85,5 +85,6 @@ fetch('api/stan').then(async r => {
   const s = await r.json();
   rysujZrodla(s.siem);
   wlozSciage('siem', 'Ściąga: SIEM', sciagaSiem(s.scenariusz.sciaga, { wzorce: wzorce && wzorce.map(w => `${s.siem.konto}-${w}*`), szukaj: q => { $('#q').value = q; ruszaj(); }, dodaj }));
+  wlozProcedure();
   gotowe = true; zAdresu();
 }).catch(e => { $('#blad').textContent = e instanceof TypeError ? 'Serwer gry nie odpowiada. Odśwież stronę.' : e.message; });

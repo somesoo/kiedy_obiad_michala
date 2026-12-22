@@ -1,3 +1,4 @@
 # Te pliki jadą na Linuksa wprost z katalogu roboczego (wdroz.sh): CRLF psuje „#!/usr/bin/env node".
 incydent/** text eol=lf
 incydent/public/kroje/*.woff -text
+incydent/public/*.png -text

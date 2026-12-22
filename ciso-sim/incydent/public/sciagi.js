@@ -49,11 +49,11 @@ function sciagaSoar(s, { otworz }) {
 
 // Dwa uchwyty przy prawej krawędzi. Otwarta jest najwyżej jedna ściąga, żeby nie zasłoniły gry.
 const sciagi = new Map();
-function wlozSciage(id, nazwa, tresc) {
+function wlozSciage(id, nazwa, tresc, { szeroka = false } = {}) {
   if (!$('#uchwyty')) document.body.append(el('nav', { id: 'uchwyty', 'aria-label': 'Ściągi' }));
   sciagi.get(id)?.panel.remove(); sciagi.get(id)?.uchwyt.remove();
   const uchwyt = el('button', { type: 'button', 'aria-expanded': 'false', 'aria-controls': `sciaga-${id}`, onclick: () => przelaczSciage(id) }, nazwa);
-  const panel = el('aside', { id: `sciaga-${id}`, className: 'szuflada', 'aria-label': nazwa, inert: true },
+  const panel = el('aside', { id: `sciaga-${id}`, className: `szuflada${szeroka ? ' szeroka' : ''}`, 'aria-label': nazwa, inert: true },
     el('header', {}, el('h2', {}, nazwa), el('button', { type: 'button', onclick: () => przelaczSciage(id, false) }, 'Zamknij')), el('div', { className: 'tresc' }, ...tresc.filter(Boolean)));
   $('#uchwyty').append(uchwyt); document.body.append(panel);
   sciagi.set(id, { uchwyt, panel });
@@ -64,7 +64,18 @@ function przelaczSciage(id, otworz = !sciagi.get(id).panel.classList.contains('o
     panel.classList.toggle('otwarta', tak); panel.inert = !tak; uchwyt.setAttribute('aria-expanded', String(tak));
   }
   document.body.classList.toggle('ze-sciaga', otworz);
+  document.body.classList.toggle('z-szeroka', otworz && sciagi.get(id).panel.classList.contains('szeroka'));
   if (otworz) sciagi.get(id).panel.querySelector('header button').focus(); else sciagi.get(id).uchwyt.focus();
+}
+// Procedura ma jedno źródło, stronę do druku, a panel bierze z niej samą kartkę. Gdy się nie wczyta,
+// uchwytu nie ma: lepiej żaden niż pusty.
+let kartka = null;
+async function wlozProcedure() {
+  try {
+    if (!kartka) { const r = await fetch('procedura'); if (!r.ok) return false; kartka = new DOMParser().parseFromString(await r.text(), 'text/html').querySelector('.kartka'); }
+    wlozSciage('procedura', 'Procedura', [el('p', {}, el('a', { href: 'procedura', target: '_blank' }, 'Otwórz do druku albo zapisu jako PDF')), document.importNode(kartka, true)], { szeroka: true });
+    return true;
+  } catch { return false; }
 }
 const pokazSciagi = tak => { const u = $('#uchwyty'); if (u) u.hidden = !tak; if (!tak) for (const [k, { panel }] of sciagi) if (panel.classList.contains('otwarta')) przelaczSciage(k, false); };
 addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) for (const [k, { panel }] of sciagi) if (panel.classList.contains('otwarta')) przelaczSciage(k, false); });

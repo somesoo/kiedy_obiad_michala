@@ -108,6 +108,7 @@ function gra(s) {
     $('#koniec').textContent = uczy ? 'Przerwij samouczek' : 'Zakończ fazę ostrą';
     wlozSciage('siem', 'Ściąga: SIEM', sciagaSiem(s.scenariusz.sciaga, { wzorce: s.siem.wzorce && s.siem.wzorce.map(w => `${s.siem.konto}-${w}*`), szukaj: otworzSiem, dodatek: zTerminala('host.name:"ZAL-HIS01" AND event.code:"4624"') }));
     wlozSciage('soar', 'Ściąga: SOAR', sciagaSoar(s.scenariusz.sciaga, { otworz: otworzSoar }));
+    wlozProcedure().then(jest => { $('#p-procedura').hidden = !jest; });
     tasmaDo = 0; $('#tasma').hidden = uczy;
   }
   zegarOd = performance.now() - g.zegar * 60000; paski(g.trwa); tik();
@@ -237,27 +238,31 @@ async function odswiez() {
 // Rejestracja czeka na prowadzącego. Hasło zostaje w pamięci karty, żeby po zatwierdzeniu wejść samemu.
 const CZEKANIE = {
   czeka: ['Zgłoszenie wysłane', 'Osoba prowadząca musi je zatwierdzić. Nie zamykaj tej karty, gra otworzy się sama.'],
-  zakladam: ['Zakładam konto', 'W grze, SOAR-ze i SIEM-ie. To trwa zwykle 1–2 minuty.'],
+  zakladam: ['Tworzę Twoje konto', 'Poczekaj, to trwa zwykle 1–2 minuty, a gdy rejestruje się wiele osób naraz, trochę dłużej. Konto powstaje w grze, SOAR-ze i SIEM-ie. Nie zamykaj tej karty, gra otworzy się sama.'],
   blad: ['Konto się nie założyło', 'Powiedz osobie prowadzącej. Może ponowić zakładanie w swoim panelu.'],
 };
 let czekaT = null;
+const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 function ekranLogowania(co) {
   for (const id of ['f-login', 'f-rejestracja', 'czekanie']) $(`#${id}`).hidden = id !== co;
   document.querySelectorAll('#logowanie .blad').forEach(b => { b.textContent = ''; });
   if (co !== 'czekanie') { clearTimeout(czekaT); czekaT = null; $(`#${co} input`).focus(); }
 }
-function czekaj(stanKonta, dane) {
+function czekaj(stanKonta, dane, trwa = 0) {
   ekranLogowania('czekanie');
   const [t, o] = CZEKANIE[stanKonta] || CZEKANIE.czeka;
   if ($('#czekanie h2').textContent !== t) { $('#czekanie h2').textContent = t; $('#czekanie p').textContent = o; }
+  // Pasek mierzy typowe 2 minuty i staje tuż przed końcem: prawdziwy koniec zna tylko serwer.
+  const tworze = stanKonta === 'zakladam'; $('#tworzenie').hidden = !tworze;
+  if (tworze) { $('#tworzenie progress').value = Math.min(trwa, 115); $('#tworzenie span').textContent = trwa > 150 ? `Trwa dłużej niż zwykle (${mmss(trwa)}), ale konto nadal się tworzy.` : `Minęło ${mmss(trwa)}`; }
   clearTimeout(czekaT);
   const moj = czekaT = setTimeout(async () => {
     try { const r = await api('POST', 'login', dane); if (moj === czekaT) await poLogowaniu(r, dane); }
-    catch (e) { if (moj !== czekaT) return; if (e.kod === 401) { ekranLogowania('f-login'); $('#f-login .blad').textContent = 'Zgłoszenie zostało odrzucone. Zapytaj osobę prowadzącą.'; } else czekaj(stanKonta, dane); }
+    catch (e) { if (moj !== czekaT) return; if (e.kod === 401) { ekranLogowania('f-login'); $('#f-login .blad').textContent = 'Zgłoszenie zostało odrzucone. Zapytaj osobę prowadzącą.'; } else czekaj(stanKonta, dane, trwa + 4); }
   }, 4000);
 }
 async function poLogowaniu(r, dane) {
-  if (r.czeka) return czekaj(r.czeka, dane);
+  if (r.czeka) return czekaj(r.czeka, dane, r.trwa);
   if (r.admin) { location.href = 'admin'; return; }
   document.querySelectorAll('#logowanie form').forEach(f => f.reset());
   ekranLogowania('f-login'); await odswiez();
@@ -271,6 +276,7 @@ const wyslijFormularz = (id, sciezka) => { $(id).onsubmit = async e => {
 }; };
 wyslijFormularz('#f-login', 'login'); wyslijFormularz('#f-rejestracja', 'rejestracja');
 $('#do-siem').onclick = $('#tasma-siem').onclick = () => otworzSiem();
+$('#pomoc-procedura').onclick = () => przelaczSciage('procedura', true);
 $('#pomoc-siem').onclick = () => przelaczSciage('siem', true);
 $('#pomoc-soar').onclick = () => przelaczSciage('soar', true);
 $('#do-soara').onclick = () => otworzSoar(stan.gra.krok ? 'tasks' : 'observables');

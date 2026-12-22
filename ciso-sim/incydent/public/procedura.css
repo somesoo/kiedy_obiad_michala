@@ -1,0 +1,35 @@
+/* Procedura: jedyna jasna rzecz w grze, bo ma wyglądać jak wydrukowany dokument, a nie jak kolejny panel. */
+.kartka { --kreska: #c9c9c4; max-width: 50rem; margin: 0 auto; padding: 2rem 2.2rem; background: #fbfaf5; color: #1c1c1c; font-size: 1rem; line-height: 1.5; box-shadow: 0 2px 14px rgb(0 0 0 / .6); }
+.kartka > header { display: flex; justify-content: space-between; gap: 1rem; padding: 0 0 .7rem; border: 0; border-bottom: 2px solid #1c1c1c; background: none; position: static; font-size: .88rem; }
+.kartka > header p { margin: 0; color: inherit; }
+.kartka > header p + p { text-align: right; }
+.kartka h1 { margin: 1.4rem 0 .2rem; color: #1c1c1c; font-size: 1.9rem; }
+.kartka h2 { margin: 1.5rem 0 .45rem; color: #1c1c1c; font-size: 1.12rem; text-transform: none; }
+.kartka h2::before, .kartka h2::after { display: none; }
+.kartka p { margin: 0 0 .6rem; }
+.kartka .cel { font-size: 1.08rem; }
+.kartka ul { margin: 0 0 .6rem; padding-left: 1.2rem; list-style: disc; }
+.kartka li { margin: .2rem 0; padding: 0; border: 0; }
+.kartka .ramka { margin-top: 1.1rem; padding: .9rem 1.1rem .5rem; border: 2px solid #1c1c1c; background: #fff3c2; }
+.kartka .ramka h2 { margin-top: 0; }
+.kartka .lista { padding: 0; list-style: none; }
+.kartka label { display: grid; grid-template-columns: auto 1fr; gap: .6rem; cursor: pointer; color: inherit; font-weight: 400; }
+.kartka label > input { width: 1.05rem; height: 1.05rem; min-height: 0; margin: .25rem 0 0; accent-color: #1c1c1c; color-scheme: light; }
+.kartka table { width: 100%; border-collapse: collapse; margin: .3rem 0 .8rem; font-size: .94rem; }
+.kartka th, .kartka td { padding: .4rem .7rem .4rem 0; border: 0; border-top: 1px solid var(--kreska); color: inherit; text-align: left; vertical-align: top; white-space: normal; }
+.kartka th { font-weight: 600; }
+.kartka td:first-child { font-weight: 600; white-space: normal; }
+.kartka footer { margin-top: 1.6rem; padding-top: .6rem; border-top: 1px solid var(--kreska); color: #55554f; font-size: .85rem; }
+.podglad { padding: 1.5rem 1rem 3rem; }
+.narzedzia { max-width: 50rem; margin: 0 auto 1rem; }
+@media (max-width: 600px) { .kartka { padding: 1.2rem 1rem; } }
+@media print {
+  @page { size: A4; margin: 14mm; }
+  html, body.podglad { background: #fff; padding: 0; font-size: 13.5px; }
+  .narzedzia { display: none; }
+  .kartka { max-width: none; padding: 0; background: none; box-shadow: none; }
+  .kartka .ramka { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .kartka footer { margin-top: .8rem; }
+  .kartka section, .kartka tr { break-inside: avoid; }
+  .kartka h2 { margin-top: 1.1rem; break-after: avoid; }
+}

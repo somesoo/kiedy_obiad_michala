@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Procedura: atak ransomware – Szpital w Zalesiu</title>
+<link rel="stylesheet" href="gra.css">
+<link rel="stylesheet" href="procedura.css">
+</head>
+<body class="podglad">
+<p class="narzedzia"><button id="drukuj" class="glowny">Drukuj albo zapisz jako PDF</button></p>
+<!-- Jedyne źródło treści: panel w grze wczytuje stąd <article>. Fakty prawne: docs/02-realia-polskie.md.
+     Procedura jest darmowa i widzi ją każdy, więc nie może zawierać niczego z tego konkretnego ataku. -->
+<article class="kartka">
+  <header>
+    <p><b>Szpital w Zalesiu</b><br>Dział informatyki</p>
+    <p>Procedura IT-07, wersja 3<br>Dla dyżurnego bezpieczeństwa</p>
+  </header>
+  <h1>Atak ransomware</h1>
+  <p class="cel">Co robi dyżurny od pierwszego podejrzenia do przekazania sprawy rano.</p>
+
+  <section class="ramka">
+    <h2>Najważniejsze</h2>
+    <ul>
+      <li><b>Odcinaj od sieci, nie wyłączaj.</b> Po wyłączeniu przepada pamięć komputera, a z nią dowody.</li>
+      <li><b>Najpierw znajdź wszystkie wejścia, potem odetnij je naraz.</b> Napastnik, który straci jedno, przyspieszy.</li>
+      <li><b>Uprzedź oddział, zanim odetniesz mu system.</b> Lekarze muszą mieć dane pacjentów na papierze.</li>
+      <li><b>Szyfrowanie już trwa? Nie szukaj dalej.</b> Od razu etap 3.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Kiedy zacząć</h2>
+    <p>Wystarczy jeden z tych sygnałów:</p>
+    <ul>
+      <li>nowa usługa na serwerze zaraz po zdalnym logowaniu,</li>
+      <li>konto usługi albo administratora tam, gdzie nigdy nie bywa,</li>
+      <li>duży transfer z serwera do internetu,</li>
+      <li>kasowanie kopii zapasowych albo nowa zasada grup dla całej domeny,</li>
+      <li>masowa zmiana nazw plików lub żądanie okupu.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>1. Ustal zakres</h2>
+    <p>Odpowiedzi szukaj w SIEM-ie. Zapisuj godziny.</p>
+    <ul class="lista">
+      <li><label><input type="checkbox"><span>Na jakim koncie działa napastnik?</span></label></li>
+      <li><label><input type="checkbox"><span>Z którego komputera przyszedł?</span></label></li>
+      <li><label><input type="checkbox"><span>Czy ma drugie wejście: VPN, konto dostawcy, konto usługi?</span></label></li>
+      <li><label><input type="checkbox"><span>Czy był na serwerze kopii?</span></label></li>
+      <li><label><input type="checkbox"><span>Czy dane wychodzą na zewnątrz i pod jaki adres?</span></label></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>2. Uprzedź ludzi</h2>
+    <ul class="lista">
+      <li><label><input type="checkbox"><span><b>Dyrektor:</b> co wiadomo, a czego nie. Nie czekaj na pełny obraz.</span></label></li>
+      <li><label><input type="checkbox"><span><b>SOR i oddziały:</b> co przestanie działać, gdy odetniesz komputery.</span></label></li>
+      <li><label><input type="checkbox"><span><b>Tryb papierowy:</b> listy pacjentów i leków wydrukowane, dopóki systemy działają.</span></label></li>
+      <li><label><input type="checkbox"><span><b>Zespół reagowania:</b> firma, z którą szpital ma umowę.</span></label></li>
+    </ul>
+    <p>Dyżurny sam decyduje o odcięciu komputera, konta i adresu. O wyłączeniu całej serwerowni, okupie i rozmowach z mediami decyduje dyrektor.</p>
+  </section>
+
+  <section>
+    <h2>3. Odetnij napastnika</h2>
+    <p>Kopie odłącz od razu, to nikomu nie szkodzi. Resztę przygotuj i uruchom jedno po drugim.</p>
+    <table>
+      <thead><tr><th>Co</th><th>Zadanie w SOAR-ze</th><th>Pamiętaj</th></tr></thead>
+      <tbody>
+        <tr><td>Kopie zapasowe</td><td data-pb>Odłączenie repozytorium kopii</td><td>Do odwołania nie robią się nowe kopie.</td></tr>
+        <tr><td>Przejęte konta</td><td data-pb>Blokada konta</td><td>Odcięcie komputera nie unieważnia hasła.</td></tr>
+        <tr><td>Komputery napastnika</td><td data-pb>Izolacja hosta</td><td>Wszystkie, nie tylko ten z alertu.</td></tr>
+        <tr><td>Adresy napastnika</td><td data-pb>Blokada adresu na zaporze</td><td>Także ten, z którego wszedł przez VPN.</td></tr>
+        <tr><td>Zmiany w domenie</td><td data-pb>Cofnięcie zmian w zasadach grup</td><td>Pilne: tak uruchamia się szyfrowanie wszędzie naraz.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>4. Zabezpiecz dowody</h2>
+    <p>Zadanie „<span data-pb>Zabezpieczenie dowodów</span>” na odciętych komputerach. Zrób to przed odtwarzaniem, bo ono nadpisuje dysk.</p>
+  </section>
+
+  <section>
+    <h2>5. Zawiadom instytucje</h2>
+    <p>To osobne zgłoszenia z osobnymi terminami. Jedno nie zastępuje drugiego.</p>
+    <table>
+      <thead><tr><th>Kogo</th><th>Termin</th><th>Kto i co</th></tr></thead>
+      <tbody>
+        <tr><td>CSIRT CeZ</td><td>24 godziny od wykrycia</td><td>Dyżurny: wczesne ostrzeżenie. Może być krótkie i niepełne.</td></tr>
+        <tr><td>CSIRT CeZ</td><td>72 godziny</td><td>Pełne zgłoszenie. Sprawozdanie końcowe do miesiąca.</td></tr>
+        <tr><td>Inspektor ochrony danych</td><td>od razu</td><td>Dyżurny: mogły wyjść dane osobowe. Inspektor ocenia, czy to naruszenie.</td></tr>
+        <tr><td>Prezes UODO</td><td>72 godziny od stwierdzenia naruszenia</td><td>Szpital, po ocenie inspektora. Przy wysokim ryzyku także osoby, których dane wyszły.</td></tr>
+        <tr><td>CBZC albo prokuratura</td><td>po decyzji dyrektora</td><td>Zawiadomienie o przestępstwie.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>6. Odtwórz systemy</h2>
+    <ul class="lista">
+      <li><label><input type="checkbox"><span>Wszystkie wejścia są zamknięte. Inaczej napastnik zaszyfruje serwery drugi raz.</span></label></li>
+      <li><label><input type="checkbox"><span>Dowody są zabezpieczone.</span></label></li>
+      <li><label><input type="checkbox"><span>Kopia pochodzi sprzed ataku.</span></label></li>
+    </ul>
+    <p>Zadanie „<span data-pb>Odtworzenie z kopii</span>”. Kolejność: SOR i HIS, laboratorium, RTG, potem reszta.</p>
+  </section>
+
+  <section>
+    <h2>7. Żądanie okupu</h2>
+    <p>Nie odpowiadaj napastnikowi. Zachowaj treść żądania i przekaż dyrektorowi. Rekomendacja działu: <b>nie płacić</b>. Zapłata nie gwarantuje ani klucza, ani skasowania danych, a szpital wydaje publiczne pieniądze.</p>
+  </section>
+
+  <section>
+    <h2>Kiedy można skończyć</h2>
+    <p>Gdy napastnik nie ma już żadnego konta, komputera ani adresu, przez jakiś czas nic nowego nie widać w SIEM-ie, a dyrektor i ranna zmiana wiedzą, co zostało do zrobienia.</p>
+  </section>
+  <footer>Dokument do ćwiczeń. Szpital i procedura są fikcyjne.</footer>
+</article>
+<script src="procedura.js"></script>
+</body>
+</html>
