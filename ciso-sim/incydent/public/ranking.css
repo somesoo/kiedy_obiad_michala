@@ -1,0 +1,35 @@
+/* Ekran w sali: rozmiar liczy się od szerokości ekranu, żeby z końca pokoju dało się czytać. */
+html { font-size: clamp(15px, 1.2vw, 46px); }
+body { display: flex; flex-direction: column; font-size: 1rem; }
+header { justify-content: space-between; padding: 1rem 2rem .8rem; }
+header h1 { font-size: 2.6rem; margin: 0; color: var(--swiatlo); }
+header p { margin: 0; font-size: 1.3rem; color: var(--cichy); }
+header b { color: var(--tekst); }
+.szpital { padding: 0 2rem; background: none; border: 0; }
+.budynek { max-width: none; background: none; border: 0; gap: .5rem; grid-template-columns: repeat(auto-fill, minmax(8.2rem, 1fr)); }
+.pokoj { border-radius: 8px; overflow: hidden; }
+.okno { height: 3rem; align-items: center; border: 0; }
+.podpis { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 .5rem; padding: .3rem .6rem; overflow-wrap: anywhere; }
+.okno strong { font: 700 2.1rem var(--szyld); color: var(--na-swietle); font-variant-numeric: tabular-nums; }
+.pusty { grid-column: 1 / -1; }
+.pusty .okno { color: var(--cichy); font-size: 1.2rem; border: 0; }
+#tablice { flex: 1; min-height: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4rem; padding: 1.4rem 2rem 1rem; }
+#tablice section { display: flex; flex-direction: column; min-height: 0; width: 100%; max-width: 62rem; margin: 0 auto; }
+#tablice h2 { font-size: 1.6rem; margin: 0 0 .5rem; }
+#tablice ol { flex: 1; min-height: 0; overflow: hidden; }
+#tablice li { display: grid; grid-template-columns: 3rem 1fr auto; align-items: center; gap: 1rem; padding: .15rem 0; border-top: 1px solid var(--linia); }
+.miejsce { font: 600 1.7rem var(--szyld); color: var(--cichy); }
+.kto { display: flex; align-items: baseline; gap: 0 .8rem; }
+.kto b { font: 650 1.45rem/1.3 var(--szyld); overflow-wrap: anywhere; }
+.kto small { margin-left: auto; text-align: right; color: var(--cichy); font-size: 1rem; line-height: 1.3; }
+#tablice strong { font: 700 2.1rem/1 var(--szyld); color: var(--swiatlo); font-variant-numeric: tabular-nums; }
+#tablice .pierwszy { background: var(--swiatlo); color: var(--na-swietle); border: 0; border-radius: 10px; padding: .45rem 1.2rem .45rem 0; margin-bottom: .3rem; }
+.pierwszy .miejsce { padding-left: 1rem; }
+.pierwszy .miejsce, .pierwszy small, #tablice .pierwszy strong { color: inherit; }
+.pierwszy .nowe { background: var(--na-swietle); color: var(--swiatlo); }
+#tablice .pierwszy strong { font-size: 3.2rem; }
+#tablice .pierwszy + li { border-top: 0; }
+.reszta { margin: .4rem 0 0; color: var(--cichy); }
+.pusto { justify-content: center; text-align: center; }
+@media (min-width: 900px) { body { height: 100vh; overflow: hidden; } }
+@media (max-width: 899px) { .kto { flex-wrap: wrap; } .kto small { flex-basis: 100%; text-align: left; } #tablice ol { overflow: visible; } #tablice { grid-auto-flow: row; gap: 2rem; padding-inline: 1.25rem; } header, .szpital { padding-inline: 1.25rem; } }

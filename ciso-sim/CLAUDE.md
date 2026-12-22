@@ -114,7 +114,8 @@ można przejrzeć, przetestować i wycofać (`docs/18-…`).
   muszą mieć LF (`.gitattributes`). Samouczek = osobny scenariusz (`S02-samouczek.godzina.js`, świat) + kroki na ekranie
   (`public/samouczek.js`); krok zalicza skutek z serwera, a treść nie może zdradzać S02. Ekran ma jedną, nocną paletę;
   czerwień tylko dla szkody i alarmu. Decyzje, pytania i zadania są dawkowane (`gdy(S)` w scenariuszu, `odkryj` w silniku):
-  pytanie nie wyprzedza zdarzenia, każde ma bezpiecznik czasowy, a decyzja spoza listy zostaje w książce telefonicznej. CSP zabrania stylów w HTML-u (`style=""`) i zasobów z zewnątrz. Zmiana playbooka albo szablonu wymaga `lo-gra usun` i `dodaj` dla istniejących graczy.
+  pytanie nie wyprzedza zdarzenia, każde ma bezpiecznik czasowy, a decyzja spoza listy zostaje w „Innych możliwościach". Ekran gry: jedna duża wiadomość i trzy pola (SIEM, telefon, SOAR), w każdym jedna rzecz na wierzchu.
+  Rejestracja: serwer gry tylko zapisuje zgłoszenie (hasło zaszyfrowane kluczem roota) i zgodę z `/lo/admin`; konta zakłada `lo-gra kolejka` (systemd path) — nie przenoś praw admina do serwera. CSP zabrania stylów w HTML-u (`style=""`) i zasobów z zewnątrz. Zmiana playbooka albo szablonu wymaga `lo-gra usun` i `dodaj` dla istniejących graczy.
 
 ## Narzędzia
 

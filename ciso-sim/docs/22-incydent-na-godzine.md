@@ -63,7 +63,8 @@ narzędziach: jeden telefon, jedno zapytanie w SIEM-ie, jeden playbook w SOAR-ze
 ani oceny. Kroki zaliczają się same, gdy skutek naprawdę zajdzie. Samouczek uczy obsługi narzędzi i niczego nie
 zdradza o właściwym ataku. Ćwiczenie samo zamyka się po godzinie.
 
-1. Zaloguj się w `/lo/`, a w drugiej karcie w SOAR-ze (`/base/`). Hasło jest jedno.
+1. W `/lo/` kliknij „Zarejestruj się", wybierz nazwę i hasło **tylko do tej gry**. Po zatwierdzeniu przez prowadzącego
+   konto zakłada się 1–2 minuty i gra otwiera się sama. To samo hasło działa w SOAR-ze (`/base/`) i w SIEM-ie.
 2. Wybierz poziom. Zegar rusza od razu i nie da się go zatrzymać.
 3. Alert w SOAR-ze mówi, od czego zacząć. Szukaj dalej w swoim indeksie `lo-<gracz>-*`.
 4. Żeby coś odciąć: dodaj do sprawy obserwablę, **zaznacz ją jako IOC**, a potem w zadaniu
@@ -96,11 +97,18 @@ Pola są w układzie ECS: `host.name`, `host.ip`, `user.name`, `source.ip`, `des
 ```bash
 incydent/wdrozenie/wdroz.sh root@<maszyna>   # testy, kopia plików, usługa, nginx; można powtarzać
 lo-gra dodaj ala      # konto wszędzie; hasło pokazuje się RAZ. Bywa, że trwa 1–2 min (patrz niżej)
+lo-gra admin szef     # konto prowadzącego; hasło pokazuje się RAZ, powtórzenie daje nowe
 lo-gra lista          # kto gra, na jakim poziomie, ile wysłano
 lo-gra usun ala       # kasuje wszystko, co dotyczy tego gracza
 ```
 
-- Załóż konta **przed** spotkaniem. Logserver wczytuje nowe role co około minutę i instalator na to czeka.
+- **Rejestracja:** gracze rejestrują się sami, a Ty zatwierdzasz ich w `/lo/admin` (można wszystkich naraz). Zgłoszenia
+  zatwierdzaj **przed** spotkaniem albo podczas wprowadzenia. Gdy konto się nie założy, przyczyna jest w
+  `journalctl -u lo-gra-konta`, a w panelu jest „Spróbuj ponownie".
+- **Ranking:** `/lo/ranking` otwórz na ekranie w sali (F11). Nie wymaga logowania, więc widzi go każdy w sieci. Pokazuje
+  najlepszy wynik, liczbę podejść i wynik pierwszego, bo za drugim razem gracz zna fabułę. Przerwana gra liczy się jako
+  podejście, samouczek nie. `lo-gra usun` kasuje też wyniki gracza.
+- `lo-gra dodaj` nadal działa, gdy chcesz założyć konto ręcznie. Logserver wczytuje nowe role co około minutę i instalator na to czeka.
 - Nowa gra czyści logi gracza i zamyka jego poprzednią sprawę. Za każdym razem inne są konta,
   stacja, adresy i nazwy plików, więc odpowiedzi nie da się przekazać dalej.
 - Licencja SOAR-a obejmuje 10 **jednoczesnych** zalogowań. Kont może być więcej.
@@ -127,6 +135,24 @@ Najlepsza znana droga: ustalić konto i stację, uprzedzić dyrektora i oddział
 maszyny i **trzy** konta naraz, odłączyć kopie, zabezpieczyć dowody, zawiadomić CSIRT CeZ i IOD.
 
 </details>
+
+### SIEM na osobnej maszynie
+
+Gra stoi na maszynie z SOAR-em, bo n8n i Cortex słuchają tylko lokalnie. SIEM może być gdzie indziej. Na maszynie
+z SOAR-em utwórz `/etc/lo-gra/siem.env` (właściciel root, prawa 600):
+
+```ini
+LO_SIEM_URL=https://<siem>:9200
+LO_SIEM_ADMIN=<administrator Logservera>
+LO_SIEM_ADMIN_HASLO=<hasło>
+LO_SIEM_PUBLICZNY=https://<siem>:9200
+LO_SIEM_GUI=https://<siem>/
+NODE_EXTRA_CA_CERTS=/etc/lo-gra/siem-ca.pem
+```
+
+`LO_SIEM_PUBLICZNY` to adres API dla graczy, `LO_SIEM_GUI` (opcjonalnie) daje przycisk „Otwórz SIEM", a `NODE_EXTRA_CA_CERTS`
+jest potrzebne tylko przy własnym certyfikacie (wtedy też przed `lo-gra`). Potem `lo-gra instaluj`, `systemctl restart lo-gra` i dla istniejących graczy `usun` + `dodaj`, bo ich konta
+są na starym SIEM-ie (`usun` zrób **przed** utworzeniem pliku). Port 9200 musi być otwarty dla maszyny z grą i dla graczy.
 
 ## 22.5. Ocena
 

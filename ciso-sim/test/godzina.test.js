@@ -221,3 +221,31 @@ test('paski: rozmowa, playbook i fałszywy trop mówią, od kiedy i do kiedy trw
   X.przesun(S, 2); assert.deepStrictEqual(X.widok(S).trwa.map(x => x.rodzaj), ['telefon', 'playbook']);
   X.przesun(S, 3); assert.deepStrictEqual(X.widok(S).trwa, []);
 });
+
+test('rejestracja: hasło czyta tylko root, zgoda idzie do kolejki, zajęte i złe nazwy odpadają', () => {
+  const fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto'), REJ = require('../incydent/rejestr.js');
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'lo-')), R = REJ(d);
+  try {
+    assert.throws(() => R.zglos('ala', 'jednorazowe1'), e => e.kod === 503);
+    const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048, publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } });
+    fs.writeFileSync(path.join(d, 'rejestracja.pub'), publicKey); fs.writeFileSync(path.join(d, 'gracze.json'), '{"ola":{}}');
+    for (const n of ['ola', 'rezyser', '../x', 'A', '__proto__', 'zażółć', 5]) assert.throws(() => R.zglos(n, 'jednorazowe1'), e => e.odmowa, String(n));
+    for (const h of ['krótkie', 'ze spacja 1', 'dwu:kropek1', 'zażółćgęślą', null]) assert.throws(() => R.zglos('ala', h), e => e.odmowa);
+    R.zglos('ala', 'jednorazowe1');
+    assert.throws(() => R.zglos('ala', 'inneinne1'), e => e.kod === 409);
+    assert.ok(!fs.readFileSync(path.join(d, 'zgloszenia', 'ala.json'), 'utf8').includes('jednorazowe1'));
+    assert.equal(crypto.privateDecrypt({ key: privateKey, oaepHash: 'sha256' }, Buffer.from(R.zgloszenie('ala').haslo, 'base64')).toString(), 'jednorazowe1');
+    assert.deepEqual(R.kolejka(), []); R.zatwierdz('ala'); assert.deepEqual(R.kolejka(), ['ala']);
+    assert.throws(() => R.zatwierdz('ala'), e => e.kod === 409); assert.throws(() => R.odrzuc('ala'), e => e.kod === 409);
+    R.ustaw('ala', { stan: 'blad' }); R.odrzuc('ala'); assert.equal(R.zgloszenie('ala'), null);
+    const S = nowa(); X.przesun(S, 60); const meta = { id: 'aa', gracz: 'ola', poziom: 'podstawowy', t0: 0 };
+    R.zanotuj(meta, S); R.zanotuj(meta, S); assert.equal(R.wyniki().length, 1); assert.equal(R.wyniki()[0].wynik, S.koniec.wynik);
+    R.usunGracza('ola'); assert.equal(R.wyniki().length, 0);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+test('ranking: najlepszy wynik, remis rozstrzyga pierwsze podejście, przerwana gra to próba', () => {
+  const { ranking } = require('../incydent/rejestr.js');
+  const w = (gracz, start, wynik, poziom = 'podstawowy') => ({ gracz, start, kiedy: start + 1, wynik, poziom });
+  const r = ranking([w('a', 1, 40), w('a', 2, 80), w('b', 1, 80), w('c', 1, null), w('c', 3, 90), w('d', 1, null), w('e', 1, 99, 'zaawansowany')], 'podstawowy');
+  assert.deepEqual(r.map(x => [x.miejsce, x.nick, x.najlepszy, x.pierwszy, x.proby]), [[1, 'c', 90, null, 2], [2, 'b', 80, 80, 1], [3, 'a', 80, 40, 2]]);
+});

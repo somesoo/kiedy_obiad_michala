@@ -1,0 +1,13 @@
+# Jedyny kawałek gry z prawami roota poza ręcznym `lo-gra`: serwer gry nie ma dostępu do danych admina.
+[Unit]
+Description=Linia Obrony: zakladanie zatwierdzonych kont
+ConditionPathExists=/etc/lo-gra/rejestracja.key
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/node /opt/lo-gra/incydent/cli.js kolejka
+TimeoutStartSec=20min
+NoNewPrivileges=yes
+ProtectSystem=strict
+PrivateTmp=yes
+ReadWritePaths=/var/lib/lo-gra

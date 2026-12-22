@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Panel prowadzącego</title>
+<link rel="stylesheet" href="gra.css">
+</head>
+<body>
+<main class="panel">
+  <header><h1>Panel prowadzącego</h1><nav><a href="ranking" target="_blank" rel="noopener">Ranking na ekran</a></nav><button id="wyloguj" hidden>Wyloguj się</button></header>
+  <p id="info" role="status"></p>
+  <div id="tresc" hidden>
+    <section><div class="naglowek"><h2>Czekają na zatwierdzenie</h2><button id="wszyscy" class="glowny">Zatwierdź wszystkich</button></div><div id="zgloszenia"></div></section>
+    <section><h2>Gracze</h2><div id="gracze"></div></section>
+  </div>
+</main>
+<script src="admin.js"></script>
+</body>
+</html>

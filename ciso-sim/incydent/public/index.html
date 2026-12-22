@@ -23,13 +23,24 @@
 <main id="logowanie" class="plakat" hidden>
   <div class="waski">
     <h1>Centrum incydentu</h1>
-    <p class="wstep">Zaloguj się danymi od osoby prowadzącej. Ta sama nazwa i hasło działają w SOAR-ze i SIEM-ie.</p>
-    <form id="f-login">
+    <p class="wstep">Jedna nazwa i hasło działają w grze, w SOAR-ze i w SIEM-ie.</p>
+    <form id="f-login" class="pola">
       <label>Nazwa gracza <input id="nick" name="nick" autocomplete="username" autocapitalize="none" required></label>
       <label>Hasło <input id="haslo" name="haslo" type="password" autocomplete="current-password" required></label>
       <button class="glowny">Zaloguj się</button>
       <p class="blad" role="alert"></p>
+      <p>Nie masz konta? <button type="button" class="link" id="do-rejestracji">Zarejestruj się</button></p>
     </form>
+    <form id="f-rejestracja" class="pola" hidden>
+      <label>Nazwa gracza <small>małe litery bez polskich znaków i cyfry</small><input name="nick" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="2" maxlength="16" required></label>
+      <label>Hasło <small>co najmniej 8 znaków, bez spacji, dwukropka i polskich liter</small><input name="haslo" type="password" autocomplete="new-password" minlength="8" maxlength="64" required></label>
+      <label>Powtórz hasło <input name="haslo2" type="password" autocomplete="new-password" maxlength="64" required></label>
+      <p class="uwaga-hasla">Wymyśl hasło tylko do tej gry. Nie wpisuj żadnego, którego używasz gdzie indziej: SIEM przesyła je bez szyfrowania.</p>
+      <button class="glowny">Zarejestruj się</button>
+      <p class="blad" role="alert"></p>
+      <p>Masz już konto? <button type="button" class="link" id="do-logowania">Zaloguj się</button></p>
+    </form>
+    <div id="czekanie" role="status" hidden><h2></h2><p></p><button type="button" id="przerwij">Wróć do logowania</button></div>
   </div>
 </main>
 
@@ -49,7 +60,6 @@
   <header>
     <div class="zegar"><strong id="zegar">23:47</strong><span id="zostalo"></span></div>
     <div class="tytul"><b data-t="firma"></b><span id="poziom"></span></div>
-    <nav id="narzedzia"></nav>
     <button id="koniec" class="cichy">Zakończ fazę ostrą</button>
   </header>
   <div id="godzina" aria-hidden="true"><i></i></div>
@@ -58,12 +68,19 @@
     <aside id="przewodnik" aria-label="Samouczek" hidden></aside>
     <div class="scena">
       <section class="szpital" id="szpital" aria-label="Stan systemów szpitala"><ul id="uslugi" class="budynek"></ul></section>
-      <div class="kolumny">
-        <section id="s-rozmowy" class="rozmowy"><h2>Co się dzieje</h2><ul id="t-playbook" class="trwa"></ul><ol id="wiadomosci"></ol></section>
-        <section id="s-decyzje"><h2>Ludzie i decyzje</h2><ul id="t-telefon" class="trwa"></ul><ul id="decyzje"></ul>
-          <details id="ksiazka"><summary>Książka telefoniczna: inne numery</summary><ul></ul></details></section>
-        <section id="s-ustalenia"><h2>Co już wiesz</h2><p class="opis">Wpisz to, co znajdziesz w SIEM-ie. Kolejne pytania dojdą po drodze. Zła odpowiedź kosztuje minutę, podpowiedź zajmuje telefon.</p><ul id="t-trop" class="trwa"></ul><ul id="ustalenia"></ul>
+      <section id="s-rozmowy" class="rozmowy"><h2>Co się dzieje</h2><ol id="wiadomosci" aria-live="polite"></ol>
+        <details id="starsze"><summary></summary><ol></ol></details></section>
+      <div class="ruchy">
+        <section id="s-ustalenia"><h2>Szukaj w SIEM-ie</h2><p class="opis">Znajdź odpowiedź w logach i wpisz ją tutaj.</p>
+          <ul id="t-trop" class="trwa"></ul><div id="ustalenia"></div><dl id="ustalone"></dl>
           <details id="siem-pomoc"><summary>Jak zapytać SIEM</summary><div></div></details></section>
+        <section id="s-decyzje"><h2>Zadzwoń i zdecyduj</h2><p class="opis">Telefon jest jeden, więc jedna rzecz naraz.</p>
+          <ul id="t-telefon" class="trwa"></ul><ul id="decyzje"></ul>
+          <details id="ksiazka"><summary></summary><ul></ul></details>
+          <details id="zalatwione"><summary></summary><ul></ul></details></section>
+        <section id="s-dzialaj"><h2>Działaj w SOAR-ze</h2><p class="opis">Zaznacz cel jako IOC i uruchom zadanie. Wynik wróci tutaj.</p>
+          <ul id="t-playbook" class="trwa"></ul><a id="do-soara" class="przycisk" target="_blank" rel="noopener"></a><p id="soar-login"></p>
+          <ul id="zadania"></ul></section>
       </div>
     </div>
   </div>

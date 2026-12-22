@@ -54,28 +54,30 @@ async function zacznij(poziom) {
 
 let pytania = null, nowa = false;
 const swieze = od => od > 0 && stan.gra.t - od < 2;
-// Formularze pytań powstają raz: odświeżanie co kilka sekund nie może skasować tego, co ktoś wpisuje.
+// Otwarte jest jedno pytanie naraz, reszta to same tytuły: człowiek i tak szuka jednej rzeczy.
+// Formularze powstają raz, bo odświeżanie co kilka sekund nie może skasować tego, co ktoś wpisuje.
 function ustalenia(lista) {
-  const nowePytanie = u => {
-      const pole = el('input', { id: `u-${u.id}`, maxLength: 200, autocomplete: 'off', spellcheck: false });
+  if (!pytania) { pytania = new Map(); $('#ustalenia').replaceChildren(); }
+  const pisze = () => [...pytania.values()].some(x => x.li.open && (x.pole.value || x.li.contains(document.activeElement)));
+  for (const u of [...lista].sort((a, b) => a.od - b.od)) {
+    if (!pytania.has(u.id)) {
+      const pole = el('input', { id: `u-${u.id}`, maxLength: 200, autocomplete: 'off', spellcheck: false, 'aria-label': u.pytanie });
       const pomoc = el('button', { type: 'button', className: 'pomoc', onclick: () => ruch({ op: 'podpowiedz', id: u.id }) });
       const form = el('form', { onsubmit: async e => { e.preventDefault(); if (!pole.value.trim()) return; const r = await ruch({ op: 'ustalenie', id: u.id, odpowiedz: pole.value }); if (r && !r.zgadza) pole.select(); } }, pole, el('button', {}, 'Sprawdź'));
-      const ok = el('p', { className: 'ok', hidden: true });
       const znak = el('span', { className: 'nowe' }, 'nowe');
-      return { li: el('li', {}, el('label', { htmlFor: pole.id }, u.pytanie, ' ', znak), form, pomoc, ok), pole, form, pomoc, ok, znak };
-  };
-  if (!pytania) { pytania = new Map(); $('#ustalenia').replaceChildren(); }
-  for (const u of [...lista].sort((a, b) => a.od - b.od)) {
-    // Nowe pytanie wchodzi na górę; istniejących nie ruszamy, żeby nie zabrać kursora z pola.
-    if (!pytania.has(u.id)) { pytania.set(u.id, nowePytanie(u)); $('#ustalenia').prepend(pytania.get(u.id).li); }
+      const li = el('details', {}, el('summary', {}, el('span', {}, u.pytanie), znak), form, pomoc);
+      li.setAttribute('name', 'pytanie');
+      const otworz = !u.ustalone && !pisze();
+      pytania.set(u.id, { li, pole, pomoc, znak }); $('#ustalenia').prepend(li);
+      if (otworz) { for (const x of pytania.values()) x.li.open = false; li.open = true; }
+    }
     const x = pytania.get(u.id);
-    x.znak.hidden = !swieze(u.od) || u.ustalone;
-    if (u.ustalone && !x.form.hidden) $('#ustalenia').append(x.li);
-    x.form.hidden = x.pomoc.hidden = u.ustalone; x.ok.hidden = !u.ustalone;
-    if (u.ustalone) x.ok.textContent = `Ustalone: ${u.odpowiedz}`;
+    x.znak.hidden = !swieze(u.od);
+    if (u.ustalone && x.li.isConnected) { const byloOtwarte = x.li.open; x.li.remove(); x.li.open = false; if (byloOtwarte) { const n = $('#ustalenia details'); if (n) n.open = true; } }
     x.pomoc.disabled = u.cena === null || !!stan.gra.linia;
     x.pomoc.textContent = u.cena === null ? 'Więcej podpowiedzi nie ma' : `Zapytaj starszego analityka (${ileMin(u.cena)})`;
   }
+  $('#ustalone').replaceChildren(...lista.filter(u => u.ustalone).flatMap(u => [el('dt', {}, u.pytanie), el('dd', {}, u.odpowiedz)]));
 }
 
 const STANY = { 'działa': '', zaszyfrowany: 'zle' };
@@ -92,13 +94,10 @@ function gra(s) {
   const uczy = g.poziom === 'samouczek';
   if (pokaz('gra')) {
     odcisk = ''; ileZadan = -1;
-    $('#narzedzia').replaceChildren(
-      el('div', {}, el('a', { href: '/base/', target: '_blank', rel: 'noopener' }, 'Otwórz SOAR'), el('span', {}, s.soar.login)),
-      el('div', {}, el('b', {}, 'SIEM'), el('span', {}, `konto ${s.siem.konto}, indeks ${s.siem.indeks}`)));
+    $('#soar-login').textContent = `Zaloguj się jako ${s.soar.login}, hasło to samo.`;
     $('#poziom').textContent = uczy ? 'Ćwiczenie' : `Poziom: ${s.scenariusz.poziomy.find(p => p.id === g.poziom).nazwa.toLowerCase()}`;
     $('#koniec').textContent = uczy ? 'Przerwij samouczek' : 'Zakończ fazę ostrą';
-    $('#siem-pomoc').hidden = uczy;
-    $('#siem-pomoc div').replaceChildren(el('p', {}, 'Przykład: kto logował się na serwer plików. Zmień zapytanie na swoje.'), ...polecenia('host.name:"ZAL-FS01" AND event.code:"4624"'));
+    $('#siem-pomoc div').replaceChildren(el('p', {}, ...(s.siem.gui ? [el('a', { href: s.siem.gui, target: '_blank', rel: 'noopener' }, 'Otwórz SIEM'), '. '] : []), `Konto ${s.siem.konto}, hasło to samo, indeks ${s.siem.indeks}.`), el('p', {}, 'Przykład: kto logował się na serwer plików. Zmień zapytanie na swoje.'), ...polecenia('host.name:"ZAL-FS01" AND event.code:"4624"'));
   }
   zegarOd = performance.now() - g.zegar * 60000; paski(g.trwa); tik();
   $('#opoznienie').hidden = !g.opoznienie.length;
@@ -108,30 +107,39 @@ function gra(s) {
   // Reszta przerysowuje się tylko przy zmianie, żeby nie gubić fokusu i zaznaczenia.
   if (g.zadania.length > ileZadan && ileZadan >= 0) dymek(`Nowe zadanie w SOAR-ze: ${g.zadania.at(-1).nazwa}`);
   ileZadan = g.zadania.length;
-  const nowy = JSON.stringify([g.uslugi, g.wiadomosci.length, g.playbooki.length, g.decyzje, g.decyzje.map(d => swieze(d.od))]);
+  const nowy = JSON.stringify([g.uslugi, g.wiadomosci.length, g.playbooki.length, g.decyzje, g.decyzje.map(d => swieze(d.od)), g.zadania.map(z => swieze(z.t)), g.sprawa]);
   if (nowy === odcisk) return;
   odcisk = nowy;
   $('#uslugi').replaceChildren(...pokoje(g.uslugi));
-  const wpisy = [...g.wiadomosci, ...g.playbooki.map(p => ({ t: p.t, od: `SOAR: ${p.nazwa}`, tekst: p.tekst, rodzaj: 'soar' }))].map((w, i) => ({ ...w, i })).sort((a, b) => b.t - a.t || b.i - a.i);
-  $('#wiadomosci').replaceChildren(...wpisy.map(w => el('li', { className: w.rodzaj }, el('span', { className: 'kolko', 'aria-hidden': 'true' }, w.od[0]), el('div', { className: 'kto' }, el('b', {}, w.od), el('span', {}, uczy ? '' : godzina(w.t))), el('div', {}, w.tekst))));
+
+  // Najnowsza wiadomość jest duża, dwie poprzednie małe, starsze zwinięte: od razu widać, co się zmieniło.
+  const wpisy = [...g.wiadomosci, ...g.playbooki.map(p => ({ t: p.t, od: `SOAR: ${p.nazwa}`, tekst: p.tekst, rodzaj: p.ok ? 'soar' : 'soar uwaga' }))].map((w, i) => ({ ...w, i })).sort((a, b) => b.t - a.t || b.i - a.i);
+  const wpis = w => el('li', { className: w.rodzaj }, el('div', { className: 'kto' }, el('b', {}, w.od), el('span', {}, uczy ? '' : godzina(w.t))), el('p', {}, w.tekst));
+  $('#wiadomosci').replaceChildren(...wpisy.slice(0, 3).map(wpis));
+  $('#starsze').hidden = wpisy.length <= 3; $('#starsze summary').textContent = `Wcześniejsze (${wpisy.length - 3})`;
+  $('#starsze ol').replaceChildren(...wpisy.slice(3).map(wpis));
+
   const fokus = document.activeElement?.dataset?.id;
   const wiersz = d => {
-    if (d.t !== null) return el('li', { className: 'zrobione' }, el('b', {}, d.nazwa), el('span', {}, uczy ? 'zrobione' : godzina(d.t)));
-    const b = el('button', { disabled: !!d.powod, onclick: async () => { if (d.id === 'wylacz' && !await zapytaj('To zatrzyma HIS, laboratorium i logowanie w całym szpitalu. Włączenie potrwa godziny. Wyłączyć?')) return; ruch({ op: 'decyzja', id: d.id }); } }, d.nazwa);
+    const b = el('button', { disabled: !!d.powod, onclick: async () => { if (d.id === 'wylacz' && !await zapytaj('To zatrzyma HIS, laboratorium i logowanie w całym szpitalu. Włączenie potrwa godziny. Wyłączyć?')) return; ruch({ op: 'decyzja', id: d.id }); } }, el('b', {}, d.nazwa), el('span', {}, `${d.min} min`));
     b.dataset.id = d.id;
-    return el('li', {}, el('div', { className: 'gora' }, b, swieze(d.od) && el('span', { className: 'nowe' }, 'nowe'), el('span', { className: 'ile' }, `${d.min} min`)), el('p', {}, d.powod && !d.powod.startsWith('trwa') ? `${d.opis} Teraz niedostępne: ${d.powod}.` : d.opis));
+    return el('li', {}, b, el('p', {}, swieze(d.od) && el('span', { className: 'nowe' }, 'nowe'), d.powod && !d.powod.startsWith('trwa') ? `${d.opis} Teraz niedostępne: ${d.powod}.` : d.opis));
   };
-  // Na wierzchu to, co jest na czasie (najnowsze pierwsze), potem zrobione. Reszta czeka w książce
-  // telefonicznej: mniej na raz, ale nic nie jest zamknięte.
-  // Rozmowę w toku pokazuje pasek nad listą, więc na liście jej nie powtarzamy.
-  const wolne = g.decyzje.filter(d => d.t === null && d.powod !== 'w toku');
-  const naCzasie = wolne.filter(d => d.od !== null).sort((a, b) => b.od - a.od), reszta = wolne.filter(d => d.od === null);
-  $('#decyzje').replaceChildren(...naCzasie.map(wiersz), ...g.decyzje.filter(d => d.t !== null).sort((a, b) => b.t - a.t).map(wiersz));
-  $('#ksiazka').hidden = !reszta.length;
+  // Na wierzchu trzy najświeższe możliwości, reszta czeka w spisie: mniej na raz, ale nic nie jest
+  // zamknięte. Rozmowę w toku pokazuje pasek, więc na liście jej nie powtarzamy.
+  const wolne = g.decyzje.filter(d => d.t === null && d.powod !== 'w toku').sort((a, b) => (b.od ?? -1) - (a.od ?? -1));
+  const naWierzchu = wolne.filter(d => d.od !== null).slice(0, 3), reszta = wolne.filter(d => !naWierzchu.includes(d)), zrobione = g.decyzje.filter(d => d.t !== null).sort((a, b) => b.t - a.t);
+  $('#decyzje').replaceChildren(...naWierzchu.map(wiersz));
+  $('#ksiazka').hidden = !reszta.length; $('#ksiazka summary').textContent = `Inne możliwości (${reszta.length})`;
   $('#ksiazka ul').replaceChildren(...reszta.map(wiersz));
+  $('#zalatwione').hidden = !zrobione.length; $('#zalatwione summary').textContent = `Załatwione (${zrobione.length})`;
+  $('#zalatwione ul').replaceChildren(...zrobione.map(d => el('li', {}, el('b', {}, d.nazwa), el('span', {}, uczy ? '' : godzina(d.t)))));
   if (fokus) document.querySelector(`[data-id="${CSS.escape(fokus)}"]`)?.focus();
+
+  $('#do-soara').href = s.soar.adres + (g.sprawa ? `#/case-observables/${g.sprawa}` : ''); $('#do-soara').textContent = g.sprawa ? 'Otwórz sprawę w SOAR-ze' : 'Otwórz SOAR';
+  $('#zadania').replaceChildren(...g.zadania.slice(-3).reverse().map(z => el('li', {}, el('span', {}, `Doszło zadanie: ${z.nazwa}`), swieze(z.t) && el('span', { className: 'nowe' }, 'nowe'))));
 }
-// Paski tego, co trwa: rozmowa przy telefonach, playbooki przy wiadomościach, fałszywy trop przy pytaniach.
+// Paski tego, co trwa, każdy w swoim polu: rozmowa, playbooki, fałszywy trop.
 // Element żyje, dopóki trwa czynność, więc pasek płynie, zamiast zaczynać od nowa przy odświeżeniu.
 const MIEJSCA = { telefon: '#t-telefon', playbook: '#t-playbook', trop: '#t-trop' };
 const biegnace = new Map();
@@ -141,7 +149,7 @@ function paski(lista) {
   for (const x of lista) {
     if (biegnace.has(klucz(x))) continue;
     const ile = el('span', {}), pasek = el('progress', { max: 1, value: 0, 'aria-label': x.co });
-    const li = el('li', {}, el('div', {}, el('b', {}, x.co[0].toUpperCase() + x.co.slice(1)), ile), pasek, x.rodzaj === 'telefon' && el('p', {}, 'Telefon zajęty. Następny zaraz po tej rozmowie.'));
+    const li = el('li', {}, el('div', {}, el('b', {}, x.co[0].toUpperCase() + x.co.slice(1)), ile), pasek);
     $(MIEJSCA[x.rodzaj]).append(li); biegnace.set(klucz(x), { ...x, li, ile, pasek });
   }
 }
@@ -195,11 +203,43 @@ async function odswiez() {
   try { const s = await api('GET', 'stan'); $('#opoznienie').hidden = true; przyjmij(s); }
   catch (e) { if (e.kod === 401) pokaz('logowanie'); else if (widok === 'gra') { $('#opoznienie').hidden = false; $('#opoznienie').textContent = 'Brak połączenia z serwerem gry. Próbuję dalej.'; } }
 }
-$('#f-login').onsubmit = async e => {
-  e.preventDefault();
-  const f = e.target, b = f.querySelector('.blad'); b.textContent = '';
-  try { await api('POST', 'login', { nick: f.nick.value, haslo: f.haslo.value }); f.reset(); await odswiez(); } catch (x) { b.textContent = x.message; }
+// Rejestracja czeka na prowadzącego. Hasło zostaje w pamięci karty, żeby po zatwierdzeniu wejść samemu.
+const CZEKANIE = {
+  czeka: ['Zgłoszenie wysłane', 'Osoba prowadząca musi je zatwierdzić. Nie zamykaj tej karty, gra otworzy się sama.'],
+  zakladam: ['Zakładam konto', 'W grze, SOAR-ze i SIEM-ie. To trwa zwykle 1–2 minuty.'],
+  blad: ['Konto się nie założyło', 'Powiedz osobie prowadzącej. Może ponowić zakładanie w swoim panelu.'],
 };
+let czekaT = null;
+function ekranLogowania(co) {
+  for (const id of ['f-login', 'f-rejestracja', 'czekanie']) $(`#${id}`).hidden = id !== co;
+  document.querySelectorAll('#logowanie .blad').forEach(b => { b.textContent = ''; });
+  if (co !== 'czekanie') { clearTimeout(czekaT); czekaT = null; $(`#${co} input`).focus(); }
+}
+function czekaj(stanKonta, dane) {
+  ekranLogowania('czekanie');
+  const [t, o] = CZEKANIE[stanKonta] || CZEKANIE.czeka;
+  if ($('#czekanie h2').textContent !== t) { $('#czekanie h2').textContent = t; $('#czekanie p').textContent = o; }
+  clearTimeout(czekaT);
+  const moj = czekaT = setTimeout(async () => {
+    try { const r = await api('POST', 'login', dane); if (moj === czekaT) await poLogowaniu(r, dane); }
+    catch (e) { if (moj !== czekaT) return; if (e.kod === 401) { ekranLogowania('f-login'); $('#f-login .blad').textContent = 'Zgłoszenie zostało odrzucone. Zapytaj osobę prowadzącą.'; } else czekaj(stanKonta, dane); }
+  }, 4000);
+}
+async function poLogowaniu(r, dane) {
+  if (r.czeka) return czekaj(r.czeka, dane);
+  if (r.admin) { location.href = 'admin'; return; }
+  document.querySelectorAll('#logowanie form').forEach(f => f.reset());
+  ekranLogowania('f-login'); await odswiez();
+}
+const wyslijFormularz = (id, sciezka) => { $(id).onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target, b = f.querySelector('.blad'), dane = { nick: f.nick.value, haslo: f.haslo.value }; b.textContent = '';
+  if (f.haslo2 && f.haslo2.value !== dane.haslo) { b.textContent = 'Hasła się różnią.'; f.haslo2.select(); return; }
+  try { await poLogowaniu(await api('POST', sciezka, dane), dane); } catch (x) { b.textContent = x.message; }
+}; };
+wyslijFormularz('#f-login', 'login'); wyslijFormularz('#f-rejestracja', 'rejestracja');
+$('#do-rejestracji').onclick = () => ekranLogowania('f-rejestracja');
+$('#do-logowania').onclick = $('#przerwij').onclick = () => ekranLogowania('f-login');
 $('#koniec').onclick = async () => { if (stan.gra.poziom === 'samouczek') ruch({ op: 'koniec' }); else if (await zapytaj('Po zakończeniu nic już nie zrobisz, a jeśli napastnik ma jeszcze wejście, dokończy swoje. Kończysz?')) ruch({ op: 'koniec' }); };
 setInterval(() => { if (widok === 'gra' && !document.hidden) odswiez(); }, 3000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && widok === 'gra') odswiez(); });

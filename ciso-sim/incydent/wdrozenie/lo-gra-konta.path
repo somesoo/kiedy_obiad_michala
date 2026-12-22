@@ -1,0 +1,9 @@
+# Zgoda prowadzącego w /lo/admin zostawia plik w kolejce, a ten budzi zakładanie kont.
+[Unit]
+Description=Linia Obrony: czeka na zatwierdzone rejestracje
+
+[Path]
+PathExistsGlob=/var/lib/lo-gra/kolejka/*
+
+[Install]
+WantedBy=multi-user.target

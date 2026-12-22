@@ -4,6 +4,8 @@
 //   lo-gra dodaj <gracz>            organizacja + konto + playbooki + szablony w SOAR-ze, konto i rola w SIEM-ie
 //   lo-gra usun <gracz>             kasuje wszystko, co powyżej, tylko dla tego gracza
 //   lo-gra lista                    gracze i ich gry
+//   lo-gra admin <nazwa>            konto prowadzącego do /lo/admin (zatwierdza rejestracje); powtórzone daje nowe hasło
+//   lo-gra kolejka                  zakłada konta zatwierdzone w /lo/admin; uruchamia to systemd
 // Hasło gracza (jedno do gry, SOAR-a i SIEM-a) pokazuje się RAZ. Dane administratora czytamy z plików,
 // które już są na maszynie; nic z nich nie zapisujemy dalej.
 const fs = require('fs');
@@ -12,13 +14,18 @@ const crypto = require('crypto');
 const SIEM = require('./siem');
 const SOAR = require('./soar');
 const PB = require('./playbooki');
+const REJ = require('./rejestr');
 
-const KONF = '/etc/lo-gra/lo-gra.env', DANE = '/var/lib/lo-gra', BOT = 'lo-rezyser@lo.local', KONTO_SIEM = 'lo-rezyser';
-const URL_ES = 'http://127.0.0.1:9200', URL_SOAR = 'http://127.0.0.1:9000/base', URL_CORTEX = 'http://127.0.0.1:9001/automation/api', URL_N8N = 'http://127.0.0.1:5678', URL_GRY = 'http://127.0.0.1:31700';
+const KONF = '/etc/lo-gra/lo-gra.env', KLUCZ_REJ = '/etc/lo-gra/rejestracja.key', DANE = '/var/lib/lo-gra', BOT = 'lo-rezyser@lo.local', KONTO_SIEM = 'lo-rezyser';
+// SIEM może stać na innej maszynie: wtedy jego adres i konto administratora są w SIEM_ENV (docs/22-…, 22.4).
+// Gra zostaje przy SOAR-ze, bo n8n i Cortex słuchają tylko lokalnie.
+const SIEM_ENV = '/etc/lo-gra/siem.env';
+const zdalny = fs.existsSync(SIEM_ENV) ? Object.fromEntries(fs.readFileSync(SIEM_ENV, 'utf8').split(/\r?\n/).map(l => /^([A-Z_]+)=(.*)$/.exec(l.trim())).filter(Boolean).map(m => [m[1], m[2]])) : null;
+const URL_ES = zdalny?.LO_SIEM_URL?.replace(/\/$/, '') || 'http://127.0.0.1:9200', URL_SOAR = 'http://127.0.0.1:9000/base', URL_CORTEX = 'http://127.0.0.1:9001/automation/api', URL_N8N = 'http://127.0.0.1:5678', URL_GRY = 'http://127.0.0.1:31700';
 const haslo = () => crypto.randomBytes(15).toString('base64url').replace(/[-_]/g, 'x') + '7aZ';
 const zPliku = (plik, wzor) => { const m = wzor.exec(fs.readFileSync(plik, 'utf8')); if (!m) throw new Error(`Nie znalazłem danych w ${plik}`); return m[1]; };
 const K = '/etc/energysoar/application.conf.d/';
-const esAdmin = () => SIEM.klient({ url: URL_ES, user: 'logserver', haslo: zPliku(K + 'database.conf', /http\.auth\.basic\.password="?([^"\n]+)"?/) });
+const esAdmin = () => SIEM.klient(zdalny ? { url: URL_ES, user: zdalny.LO_SIEM_ADMIN, haslo: zdalny.LO_SIEM_ADMIN_HASLO } : { url: URL_ES, user: 'logserver', haslo: zPliku(K + 'database.conf', /http\.auth\.basic\.password="?([^"\n]+)"?/) });
 const soarAdmin = () => SOAR.klient({ url: URL_SOAR, klucz: fs.readFileSync('/root/adminkey', 'utf8').trim() })(null);
 const kluczBota = () => zPliku(KONF, /^LO_SOAR_KLUCZ=(.+)$/m);
 const bot = org => SOAR.klient({ url: URL_SOAR, klucz: kluczBota() })(org);
@@ -29,13 +36,19 @@ async function json(url, klucz, metoda = 'GET', cialo, wolno = []) {
   try { return JSON.parse(t); } catch { return t; }
 }
 const kluczCortexa = () => { const m = [...fs.readFileSync(K + 'cortex.conf', 'utf8').matchAll(/^\s*adminkey\s*[:=]\s*"?([^"\n]+)"?/gim)]; return m.at(-1)[1].trim(); };
-const graczePlik = path.join(DANE, 'gracze.json');
-const gracze = () => (fs.existsSync(graczePlik) ? JSON.parse(fs.readFileSync(graczePlik, 'utf8')) : {});
-function zapiszGraczy(g) {
-  const st = fs.statSync(DANE);
-  fs.writeFileSync(graczePlik + '.tmp', JSON.stringify(g, null, 1), { mode: 0o600 });
-  fs.chownSync(graczePlik + '.tmp', st.uid, st.gid);
-  fs.renameSync(graczePlik + '.tmp', graczePlik);
+const rejestr = REJ(DANE), { gracze } = rejestr;
+const NAZWA = n => REJ.NICK.test(n || '') && n !== 'rezyser';
+// Odczyt i zapis pod blokadą: kolejka i ręczne `lo-gra` potrafią działać naraz, a wtedy jedno
+// przywróciłoby wpis skasowany przez drugie. Blokada starsza niż 10 s to pozostałość po przerwanym procesie.
+async function zmienGraczy(zmien) {
+  const blokada = path.join(DANE, 'gracze.lock');
+  for (let i = 0; ; i++) {
+    try { fs.mkdirSync(blokada); break; } catch (e) { if (e.code !== 'EEXIST') throw e; }
+    if (Date.now() - fs.statSync(blokada, { throwIfNoEntry: false })?.mtimeMs > 10000) fs.rmSync(blokada, { recursive: true, force: true });
+    if (i > 200) throw new Error('lista graczy jest zablokowana');
+    await new Promise(ok => setTimeout(ok, 100));
+  }
+  try { const g = gracze(); zmien(g); REJ.zapisz(path.join(DANE, 'gracze.json'), g, fs.statSync(DANE)); } finally { fs.rmSync(blokada, { recursive: true, force: true }); }
 }
 const poczekaj = async (co, f, ile = 20) => { for (let i = 0; i < ile; i++) { const r = await f().catch(() => null); if (r) return r; await new Promise(ok => setTimeout(ok, 500)); } throw new Error(`Nie doczekałem się: ${co}`); };
 
@@ -54,15 +67,16 @@ async function instaluj() {
   await adm('POST', '/api/v1/user', { login: BOT, name: 'Reżyser incydentu', organisation: 'lo-rezyser', profile: 'org-admin' }, { wolno: [400] });
   const klucz = await adm('POST', `/api/v1/user/${BOT}/key/renew`, {});
   fs.mkdirSync(path.dirname(KONF), { recursive: true });
-  fs.writeFileSync(KONF, [`LO_DANE=${DANE}`, 'LO_PORT=31700', `LO_SIEM_URL=${URL_ES}`, `LO_SIEM_USER=${KONTO_SIEM}`, `LO_SIEM_HASLO=${hasloEs}`, `LO_SOAR_URL=${URL_SOAR}`, `LO_SOAR_KLUCZ=${klucz}`, ''].join('\n'), { mode: 0o600 });
+  fs.writeFileSync(KONF, [`LO_DANE=${DANE}`, 'LO_PORT=31700', `LO_SIEM_URL=${URL_ES}`, `LO_SIEM_USER=${KONTO_SIEM}`, `LO_SIEM_HASLO=${hasloEs}`, `LO_SOAR_URL=${URL_SOAR}`, `LO_SOAR_KLUCZ=${klucz}`, ...['LO_SIEM_PUBLICZNY', 'LO_SIEM_GUI', 'LO_SOAR_PUBLICZNY', 'NODE_EXTRA_CA_CERTS'].filter(n => zdalny?.[n]).map(n => `${n}=${zdalny[n]}`), ''].join('\n'), { mode: 0o600 });
   console.log(`Gotowe: ${KONF}`);
 }
 
-async function dodaj(gracz) {
-  if (!/^[a-z][a-z0-9]{1,15}$/.test(gracz || '') || gracz === 'rezyser') throw new Error('Nazwa gracza: 2–16 znaków, małe litery bez polskich znaków i cyfry, na początku litera.');
-  const g = gracze();
-  if (g[gracz]) throw new Error(`Gracz ${gracz} już jest. Najpierw: lo-gra usun ${gracz}`);
-  const org = `lo-${gracz}`, login = `${gracz}@lo.local`, pass = haslo(), klucz = crypto.randomBytes(32).toString('base64url'), sol = crypto.randomBytes(16).toString('hex');
+// `wlasne` = hasło wybrane przy rejestracji; wtedy nic nie wypisujemy, bo wyjście trafia do dziennika systemu.
+async function dodaj(gracz, wlasne) {
+  if (!NAZWA(gracz)) throw new Error(REJ.REGULA_NICKU);
+  if (Object.hasOwn(rejestr.admini(), gracz)) throw new Error(`${gracz} to konto prowadzącego`);
+  if (Object.hasOwn(gracze(), gracz)) throw new Error(`Gracz ${gracz} już jest. Najpierw: lo-gra usun ${gracz}`);
+  const org = `lo-${gracz}`, login = `${gracz}@lo.local`, pass = wlasne || haslo(), klucz = crypto.randomBytes(32).toString('base64url'), sol = crypto.randomBytes(16).toString('hex');
   const es = esAdmin(), adm = soarAdmin();
 
   await rola(es, org, [`${org}-*`], ['get', 'post', 'head']);
@@ -98,12 +112,11 @@ async function dodaj(gracz) {
 
   // Logserver wczytuje nowe role cyklicznie (około minuty). Czekamy, bo do tego czasu gracz dostaje
   // 403 na własnych logach i w grze na czas uznałby to za awarię.
-  console.log('Czekam, aż SIEM uzna nowe konto (do 3 minut)…');
+  if (!wlasne) console.log('Czekam, aż SIEM uzna nowe konto (do 3 minut)…');
   await poczekaj('uprawnienia w SIEM-ie', async () => (await fetch(`${URL_ES}/${SIEM.indeks(gracz, 'siem')}/_count`, { headers: { authorization: `Basic ${Buffer.from(`${org}:${pass}`).toString('base64')}` } })).ok, 360);
 
-  g[gracz] = { org, login, sol, skrot: crypto.scryptSync(pass, sol, 32).toString('hex'), klucz_playbookow: crypto.createHash('sha256').update(klucz).digest('hex') };
-  zapiszGraczy(g);
-  console.log([`Gracz ${gracz} gotowy. Hasło pokazuję tylko raz.`, `  Centrum incydentu:  /lo/      ${gracz}`, `  SOAR:               /base/    ${login}`, `  SIEM:               ${org}   (indeksy ${org}-*)`, `  Hasło (wspólne):    ${pass}`].join('\n'));
+  await zmienGraczy(g => { g[gracz] = { org, login, sol, skrot: REJ.skrot(pass, sol), klucz_playbookow: crypto.createHash('sha256').update(klucz).digest('hex') }; });
+  if (!wlasne) console.log([`Gracz ${gracz} gotowy. Hasło pokazuję tylko raz.`, `  Centrum incydentu:  /lo/      ${gracz}`, `  SOAR:               /base/    ${login}`, `  SIEM:               ${org}   (indeksy ${org}-*)`, `  Hasło (wspólne):    ${pass}`].join('\n'));
 }
 
 async function n8n() {
@@ -114,25 +127,69 @@ async function n8n() {
   return async (metoda, s) => { const x = await fetch(URL_N8N + s, { method: metoda, headers: { cookie, 'content-type': 'application/json' }, body: metoda === 'POST' ? '{}' : undefined }); return x.status; };
 }
 
-async function usun(gracz) {
-  const g = gracze();
-  if (!/^[a-z][a-z0-9]{1,15}$/.test(gracz || '') || gracz === 'rezyser') throw new Error('Podaj nazwę gracza.');
+async function usun(gracz, zostawZgloszenie) {
+  if (!NAZWA(gracz)) throw new Error('Podaj nazwę gracza.');
   const org = `lo-${gracz}`, es = esAdmin(), adm = soarAdmin(), raport = [];
   const krok = async (co, f) => { try { await f(); raport.push(`  ok    ${co}`); } catch (e) { raport.push(`  BŁĄD  ${co}: ${e.message}`); } };
-  delete g[gracz]; zapiszGraczy(g);
+  await zmienGraczy(g => { delete g[gracz]; });
   fs.rmSync(path.join(DANE, 'sesje', `${gracz}.json`), { force: true });
+  if (!zostawZgloszenie) await krok('wyniki i zgłoszenie', async () => rejestr.usunGracza(gracz));
   await krok('playbooki', async () => { const n = await n8n(); for (const w of PB.workflowy(gracz, URL_GRY)) { if (await n('GET', `/rest/workflows/${w.id}`) !== 200) continue; await n('POST', `/rest/workflows/${w.id}/archive`); const s = await n('DELETE', `/rest/workflows/${w.id}`); if (![200, 204, 404].includes(s)) throw new Error(`${w.name}: ${s}`); } });
   await krok('konto w SOAR-ze', () => adm('DELETE', `/api/v1/user/${gracz}@lo.local/force?organisation=${org}`, undefined, { wolno: [404] }));
   await krok('organizacja w SOAR-ze', () => adm('DELETE', `/api/v1/organisation/${org}?force=true`, undefined, { wolno: [404] }));
   await krok('organizacja w Cortexie', () => json(`${URL_CORTEX}/organization/${org}`, kluczCortexa(), 'DELETE', undefined, [404]));
   await krok('indeksy w SIEM-ie', async () => { for (const co of ['siem', 'alerty']) await es('DELETE', `/${SIEM.indeks(gracz, co)}`, undefined, { wolno: [404] }); });
-  await krok('konto w SIEM-ie', () => es('DELETE', '/_logserver/accounts', { username: org }, { wolno: [404] }));
+  await krok('konto w SIEM-ie', () => es('DELETE', '/_logserver/accounts', { username: org }, { wolno: [404] }).catch(e => { if (!e.message.includes('user does not exist')) throw e; }));
   await krok('rola w SIEM-ie', () => es('DELETE', '/_logserver/constraints', { roles: org }, { wolno: [404] }));
   console.log([`Usunięto gracza ${gracz}:`, ...raport].join('\n'));
   if (raport.some(r => r.includes('BŁĄD'))) process.exitCode = 1;
 }
 
+function admin(nazwa) {
+  if (!NAZWA(nazwa) || Object.hasOwn(gracze(), nazwa) || rejestr.zgloszenie(nazwa)) throw new Error(`Podaj wolną nazwę. ${REJ.REGULA_NICKU}`);
+  const wl = fs.statSync(DANE);
+  if (!fs.existsSync(KLUCZ_REJ)) {
+    const { privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 3072, publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } });
+    fs.writeFileSync(KLUCZ_REJ, privateKey, { mode: 0o600 });
+  }
+  // Właścicielem jest serwer gry: przy ostrym umask roota inaczej nie mógłby go przeczytać.
+  REJ.zapisz(path.join(DANE, 'rejestracja.pub'), crypto.createPublicKey(fs.readFileSync(KLUCZ_REJ, 'utf8')).export({ type: 'spki', format: 'pem' }), wl, true);
+  const pass = haslo(), sol = crypto.randomBytes(16).toString('hex');
+  REJ.zapisz(path.join(DANE, 'admini.json'), { ...rejestr.admini(), [nazwa]: { sol, skrot: REJ.skrot(pass, sol) } }, wl);
+  console.log([`Prowadzący ${nazwa} gotowy. Hasło pokazuję tylko raz.`, '  Adres:   /lo/admin', `  Hasło:   ${pass}`].join('\n'));
+}
+
+// Konta zatwierdzone przez prowadzącego. Kilka naraz, bo każde czeka do minuty, aż SIEM wczyta rolę,
+// a to jedno wczytanie obsłuży wszystkich. Kto dojdzie w trakcie, dołącza bez czekania na resztę.
+async function kolejka() {
+  const wl = fs.statSync(DANE), trwa = new Map(), klucz = fs.readFileSync(KLUCZ_REJ, 'utf8');
+  const jeden = async nick => {
+    const z = rejestr.zgloszenie(nick);
+    // Istniejącego gracza nie ruszamy: sprzątanie po błędzie skasowałoby jego konto.
+    if (!z || Object.hasOwn(gracze(), nick)) { rejestr.zKolejki(nick); return; }
+    try {
+      const pass = crypto.privateDecrypt({ key: klucz, oaepHash: 'sha256' }, Buffer.from(z.haslo, 'base64')).toString();
+      if (!REJ.HASLO.test(pass)) throw new Error('hasło ma niedozwolone znaki');
+      await dodaj(nick, pass);
+      fs.rmSync(path.join(DANE, 'zgloszenia', `${nick}.json`), { force: true });
+      console.log(`${nick}: konto gotowe`);
+    } catch (e) {
+      console.error(`${nick}: ${e.message}`);
+      await usun(nick, true);
+      rejestr.ustaw(nick, { stan: 'blad' }, wl);
+    }
+    rejestr.zKolejki(nick);
+  };
+  for (;;) {
+    for (const n of rejestr.kolejka()) if (!trwa.has(n) && trwa.size < 5) trwa.set(n, jeden(n).finally(() => trwa.delete(n)));
+    if (!trwa.size) break;
+    await Promise.race([...trwa.values(), new Promise(ok => setTimeout(ok, 1000))]);
+  }
+  process.exitCode = 0;
+}
+
 function lista() {
+  for (const z of rejestr.zgloszenia()) console.log(`${z.nick.padEnd(16)} rejestracja: ${{ czeka: 'czeka na zatwierdzenie', zakladam: 'konto się zakłada', blad: 'błąd zakładania' }[z.stan]}`);
   for (const n of Object.keys(gracze())) {
     const f = path.join(DANE, 'sesje', `${n}.json`), m = fs.existsSync(f) && JSON.parse(fs.readFileSync(f, 'utf8'));
     console.log(`${n.padEnd(16)} ${m ? `${m.poziom}, start ${new Date(m.t0).toLocaleString('pl-PL', { timeZone: 'Europe/Warsaw' })}, wysłano logów ${m.wyslane.logi}, alertów ${m.wyslane.alerty}, ruchów ${m.ops.length}` : 'jeszcze nie grał(a)'}`);
@@ -140,5 +197,6 @@ function lista() {
 }
 
 const [, , co, kto] = process.argv;
-Promise.resolve({ instaluj, dodaj, usun, lista }[co]?.(kto) ?? (co in { instaluj, dodaj, usun, lista } ? null : console.log('lo-gra instaluj | dodaj <gracz> | usun <gracz> | lista')))
+const POLECENIA = { instaluj, dodaj, usun, lista, admin, kolejka };
+(async () => (Object.hasOwn(POLECENIA, co || '') ? POLECENIA[co](kto) : console.log('lo-gra instaluj | dodaj <gracz> | usun <gracz> | lista | admin <nazwa> | kolejka')))()
   .catch(e => { console.error(`Błąd: ${e.message}${co === "dodaj" && !e.message.includes("już jest") ? `\nZrobiona część została na maszynie. Sprzątnie ją: lo-gra usun ${kto}` : ""}`); process.exit(1); });

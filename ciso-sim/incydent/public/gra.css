@@ -36,8 +36,25 @@ code { font: .88rem/1.45 Consolas, "Cascadia Mono", ui-monospace, monospace; ove
 .tytulowa { max-width: 44rem; }
 .firma { color: var(--swiatlo); margin: 0 0 .2rem; font-weight: 600; }
 .wstep { font-size: 1.15rem; }
-#f-login { display: grid; gap: .9rem; max-width: 22rem; }
-#f-login button { justify-self: start; }
+.pola { display: grid; gap: .9rem; max-width: 24rem; }
+.pola > button { justify-self: start; }
+.pola p { margin: 0; }
+.pola small { display: block; color: var(--cichy); font-size: .9rem; }
+.uwaga-hasla { color: var(--swiatlo); font-size: .95rem; }
+button.link { border: 0; min-height: 0; padding: 0; text-decoration: underline; }
+button.link:hover:not(:disabled) { background: none; color: #c6f7e4; }
+#czekanie { background: var(--karta); border-radius: 10px; padding: 1.3rem; }
+
+/* ── Panel prowadzącego ── */
+.panel { max-width: 58rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+.panel header { padding: 0 0 1.5rem; }
+.panel header h1 { font-size: 2.2rem; margin: 0; }
+.panel section { margin-bottom: 2.5rem; }
+.panel .wiersz { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; padding: .7rem 0; border-top: 1px solid var(--linia); }
+.panel .wiersz b { font-size: 1.1rem; min-width: 10rem; }
+.panel .wiersz span { flex: 1 1 12rem; color: var(--cichy); }
+.panel .naglowek { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: .8rem; }
+.panel .naglowek h2 { margin: 0; }
 #poziomy { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 1rem; margin-top: 2rem; }
 .poziom { background: var(--karta); border-radius: 10px; padding: 1.3rem; display: flex; flex-direction: column; }
 .poziom p { flex: 1; color: var(--cichy); }
@@ -58,6 +75,7 @@ nav { display: flex; gap: 1.8rem; margin-left: auto; }
 nav div { display: grid; line-height: 1.35; }
 nav a, nav b { font-weight: 650; }
 nav span { user-select: all; }
+#koniec { margin-left: auto; }
 header .cichy { border-color: #5e9489; color: var(--tekst); }
 #godzina { height: 5px; background: var(--karta); }
 #godzina i { display: block; height: 100%; width: 0; background: var(--swiatlo); }
@@ -80,48 +98,77 @@ header .cichy { border-color: #5e9489; color: var(--tekst); }
 .zle { background: var(--alarm-tlo); }
 .zle .stan { color: #ffb5ac; }
 
-/* ── Praca ── */
-.kolumny { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 2rem; padding: 1.6rem 1.5rem 3rem; max-width: 87rem; margin: 0 auto; align-items: start; }
-#wiadomosci li { display: grid; grid-template-columns: 2.4rem 1fr; gap: 0 .7rem; padding: .75rem .8rem; margin-bottom: .5rem; background: var(--karta); border-radius: 10px; overflow-wrap: anywhere; }
-#wiadomosci .kolko { grid-row: span 2; width: 2.4rem; height: 2.4rem; border-radius: 50%; display: grid; place-items: center; background: var(--mur2); font: 650 1rem var(--szyld); }
-#wiadomosci .soar .kolko { background: var(--akcent); color: var(--na-akcencie); border-radius: 8px; }
-#wiadomosci .alarm { background: var(--alarm-tlo); }
-#wiadomosci .alarm .kolko { background: var(--czerwien); color: #fff; }
-#wiadomosci .kto { display: flex; justify-content: space-between; gap: .8rem; font-size: .92rem; color: var(--cichy); }
-#wiadomosci .kto b { color: var(--tekst); }
-#wiadomosci .alarm .kto { color: #ffc9c2; }
-.trwa li { background: var(--swiatlo); color: var(--na-swietle); border-radius: 8px; padding: .65rem .8rem .75rem; margin-bottom: .6rem; overflow-wrap: anywhere; }
+/* W trakcie gry szpital to wąski pasek: ma dać znać, gdy coś zgaśnie, a nie zajmować pół ekranu. */
+#szpital { padding: 1rem 1.5rem 0; background: none; border: 0; }
+#szpital .budynek { background: none; border: 0; gap: .5rem; max-width: 84rem; }
+#szpital .pokoj { flex-direction: row; align-items: center; border-radius: 8px; overflow: hidden; background: var(--karta); }
+#szpital .okno { flex: none; width: 3.4rem; height: 100%; min-height: 3.9rem; align-items: center; border: 0; }
+#szpital .okno svg { width: 2.7rem; height: 1.8rem; }
+#szpital .podpis { padding: .3rem .6rem; font-size: .88rem; line-height: 1.25; }
+#szpital .nazwa { font-size: .98rem; }
+#szpital .podpis small { font-size: .8rem; }
+#szpital .zle { background: var(--czerwien); }
+#szpital .zle small, #szpital .zle .stan { color: #fff; }
+
+/* ── Praca: jedna duża wiadomość, pod nią trzy pola, po jednym na to, co można zrobić ── */
+.scena { padding-bottom: 3rem; }
+.scena > * { max-width: 87rem; margin-inline: auto; }
+.rozmowy { padding: 1.4rem 1.5rem 0; }
+.rozmowy h2 { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+#wiadomosci { display: grid; grid-template-columns: 1.25fr 1fr; gap: 0 2.5rem; align-items: start; }
+#wiadomosci li:first-child { grid-row: span 2; align-self: stretch; background: var(--mur); border-radius: 12px; padding: 1.2rem 1.5rem 1.3rem; }
+#wiadomosci li:first-child p { font-size: 1.5rem; line-height: 1.35; margin: .3rem 0 0; text-wrap: pretty; }
+#wiadomosci li:first-child.alarm { background: var(--alarm-tlo); }
+#wiadomosci li:only-child { grid-column: 1 / -1; }
+.rozmowy li:not(#wiadomosci li:first-child) { padding: .5rem 0; border-bottom: 1px solid var(--linia); }
+.rozmowy p { margin: 0; overflow-wrap: anywhere; }
+.rozmowy .kto { display: flex; justify-content: space-between; gap: .8rem; color: var(--cichy); }
+.rozmowy .kto b { color: var(--akcent); }
+.rozmowy .alarm .kto b { color: var(--alarm); }
+.rozmowy .uwaga .kto b { color: var(--uwaga); }
+#starsze { border: 0; padding: .6rem 0 0; }
+.ruchy { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2rem; padding: 1.4rem 1.5rem 0; align-items: start; }
+.ruchy > section { background: var(--karta); border-radius: 12px; padding: 1.2rem 1.3rem .6rem; }
+.ruchy h2 { font-size: 1.5rem; margin: 0; }
+.opis { color: var(--cichy); margin: .2rem 0 1rem; }
+.ruchy details { border-color: var(--linia); }
+.trwa li { background: var(--swiatlo); color: var(--na-swietle); border-radius: 8px; padding: .65rem .8rem .75rem; margin-bottom: .8rem; overflow-wrap: anywhere; }
 .trwa div { display: flex; justify-content: space-between; gap: .8rem; }
 .trwa span { flex: none; font-weight: 650; font-variant-numeric: tabular-nums; }
-.trwa p { margin: .4rem 0 0; font-size: .92rem; }
 .trwa progress { appearance: none; display: block; width: 100%; height: .6rem; margin-top: .45rem; border: 0; border-radius: 99px; overflow: hidden; background: #c79a43; }
 .trwa progress::-webkit-progress-bar { background: #c79a43; }
 .trwa progress::-webkit-progress-value { background: var(--na-swietle); transition: width 1s linear; }
 .trwa progress::-moz-progress-bar { background: var(--na-swietle); }
-#decyzje li, #ksiazka li, #ustalenia li { border-top: 1px solid var(--linia); padding: .85rem 0; }
-#decyzje .gora, #ksiazka .gora { display: flex; justify-content: space-between; gap: .8rem; align-items: start; }
-#decyzje button, #ksiazka button { text-align: left; }
-#decyzje .ile, #ksiazka .ile { margin-left: auto; white-space: nowrap; color: var(--cichy); font-size: .92rem; padding-top: .6rem; }
-#decyzje p, #ksiazka p, .opis { color: var(--cichy); font-size: .95rem; margin: .4rem 0 0; }
-.opis { margin-bottom: .8rem; }
-#decyzje .zrobione { display: flex; justify-content: space-between; gap: .8rem; padding: .5rem 0; color: var(--cichy); }
-#decyzje .zrobione b { color: var(--dobrze); }
-#ksiazka ul { margin-top: .7rem; }
+#decyzje li, #ksiazka li { margin-bottom: 1rem; }
+#decyzje button, #ksiazka button { display: flex; justify-content: space-between; align-items: center; gap: .8rem; width: 100%; min-height: 3rem; text-align: left; }
+#decyzje button span, #ksiazka button span { flex: none; font-size: .92rem; }
+#decyzje p, #ksiazka p { color: var(--cichy); font-size: .95rem; margin: .4rem 0 0; }
+#ksiazka ul, #zalatwione ul { margin-top: .8rem; }
+#zalatwione li { display: flex; justify-content: space-between; gap: .8rem; padding: .3rem 0; color: var(--cichy); }
+#zalatwione b { font-weight: 500; }
 .nowe { flex: none; align-self: center; background: var(--swiatlo); color: var(--na-swietle); border-radius: 4px; padding: 0 .45rem; font-size: .85rem; font-weight: 650; }
-#ustalenia label { display: block; font-weight: 600; margin-bottom: .45rem; }
+p > .nowe { margin-right: .5rem; }
+#ustalenia summary { display: flex; justify-content: space-between; gap: .8rem; list-style: none; font-weight: 500; }
+#ustalenia summary::-webkit-details-marker { display: none; }
+#ustalenia details[open] summary { color: var(--tekst); font-size: 1.15rem; font-weight: 650; line-height: 1.35; margin-bottom: .7rem; }
 #ustalenia form { display: flex; gap: .5rem; }
 #ustalenia form button { flex: none; }
-#ustalenia .pomoc { border: 0; padding: .2rem 0; min-height: 2.2rem; font-size: .93rem; text-decoration: underline; text-align: left; }
+#ustalenia .pomoc { border: 0; padding: .2rem 0; min-height: 2.2rem; font-size: .95rem; text-decoration: underline; text-align: left; }
 #ustalenia .pomoc:hover:not(:disabled) { background: none; color: #c6f7e4; }
 #ustalenia .pomoc:disabled { text-decoration: none; }
-#ustalenia .ok { color: var(--dobrze); font-weight: 600; margin: 0; overflow-wrap: anywhere; }
+#ustalone { display: block; }
+#ustalone dt { border-top: 1px solid var(--linia); padding-top: .6rem; font-size: .92rem; }
+#ustalone dd { padding-bottom: .6rem; color: var(--dobrze); }
+.przycisk { display: flex; align-items: center; justify-content: center; min-height: 3rem; border-radius: 6px; background: var(--akcent); color: var(--na-akcencie); font-weight: 650; text-decoration: none; padding: .4rem .9rem; }
+.przycisk:hover { background: #b4f3dc; }
+#soar-login { color: var(--cichy); font-size: .95rem; margin: .5rem 0 1rem; overflow-wrap: anywhere; }
+#zadania li { display: flex; justify-content: space-between; gap: .8rem; border-top: 1px solid var(--linia); padding: .6rem 0; }
 details { border-top: 1px solid var(--linia); padding: .85rem 0; }
 summary { cursor: pointer; color: var(--akcent); font-weight: 600; }
 .polecenie { margin: .5rem 0 .8rem; background: #062122; border-radius: 8px; padding: .7rem .8rem; }
 .polecenie button { display: block; margin-top: .6rem; min-height: 2.2rem; padding: .2rem .8rem; }
 
 /* ── Samouczek ── */
-.uczy .rozmowy { order: 1; }   /* pola, w których się ćwiczy, muszą być widoczne bez przewijania */
 .uczy .uklad { display: grid; grid-template-columns: 23rem 1fr; align-items: start; }
 #przewodnik { position: sticky; top: 0; max-height: 100vh; overflow: auto; background: var(--swiatlo); color: var(--na-swietle); padding: 1.3rem 1.3rem 1.6rem; min-height: 100vh; }
 #przewodnik h2 { font-size: 1.5rem; }
@@ -168,8 +215,8 @@ dt { color: var(--cichy); } dd { margin: 0; font-weight: 600; overflow-wrap: any
 .pytania { margin-bottom: 1.6rem; }
 .prawda { margin-bottom: 2rem; }
 
-@media (max-width: 1180px) { .kolumny, .uczy .kolumny { grid-template-columns: 1fr 1fr; } .rozmowy { grid-column: 1 / -1; } #wiadomosci { max-height: 24rem; overflow: auto; } nav { margin-left: 0; } .gorawyniku { grid-template-columns: auto 1fr; } .gorawyniku dl { grid-column: 1 / -1; } }
-@media (min-width: 1181px) { .uczy .kolumny { grid-template-columns: 1fr 1fr; } .uczy .rozmowy { grid-column: 1 / -1; } .uczy .budynek { grid-template-columns: repeat(8, 1fr); } .uczy .nazwa { font-size: .98rem; } .uczy .okno svg { width: 5.6rem; } }
-@media (max-width: 860px) { .uczy .uklad, #poziomy { grid-template-columns: 1fr; } #przewodnik { position: static; max-height: none; min-height: 0; } }
-@media (max-width: 680px) { .kolumny, .uczy .kolumny, .dwie, .gorawyniku { grid-template-columns: 1fr; } header { padding-inline: 1rem; } .szpital { padding-inline: 1rem; } .kolumny, .dwie, .gorawyniku { padding-inline: 1rem; } .budynek { grid-template-columns: 1fr 1fr; } .pokoj:last-child:nth-child(odd) { grid-column: 1 / -1; } .zasady li { grid-template-columns: 1fr; gap: .1rem; } }
+@media (max-width: 1180px) { .gorawyniku { grid-template-columns: auto 1fr; } .gorawyniku dl { grid-column: 1 / -1; } .uczy .ruchy { grid-template-columns: 1fr; } }
+@media (min-width: 861px) { .uczy #szpital .budynek { grid-template-columns: repeat(4, 1fr); } }
+@media (max-width: 860px) { .uczy .uklad, #poziomy, .ruchy, #wiadomosci { grid-template-columns: 1fr; } #przewodnik { position: static; max-height: none; min-height: 0; } }
+@media (max-width: 680px) { .dwie, .gorawyniku { grid-template-columns: 1fr; } header, #szpital, .rozmowy, .ruchy { padding-inline: 1rem; } .szpital { padding-inline: 1rem; } .dwie, .gorawyniku { padding-inline: 1rem; } .budynek { grid-template-columns: 1fr 1fr; } .pokoj:last-child:nth-child(odd) { grid-column: 1 / -1; } .zasady li { grid-template-columns: 1fr; gap: .1rem; } #wiadomosci li:first-child p { font-size: 1.25rem; } }
 @media (prefers-reduced-motion: reduce) { *, .trwa progress::-webkit-progress-value { transition: none !important; } }

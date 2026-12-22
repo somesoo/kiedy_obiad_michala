@@ -4,7 +4,8 @@
 // zadań. W SIEM-ie nic nie pojawia się przed czasem, bo zdarzenia powstają dopiero, gdy zajdą.
 //
 // Słucha wyłącznie na 127.0.0.1. Z zewnątrz widać tylko /lo/ (nginx); /soar/ woła lokalny n8n.
-// Konta zakłada instalator (cli.js, root) — ten proces nie ma praw admina do SIEM-a ani SOAR-a.
+// Konta zakłada cli.js (root), także te zatwierdzone na stronie /lo/admin — ten proces nie ma praw
+// admina do SIEM-a ani SOAR-a, zostawia tylko zgodę w kolejce (rejestr.js).
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -13,6 +14,7 @@ const X = require('./silnik');
 const SIEM = require('./siem');
 const SOAR = require('./soar');
 const PB = require('./playbooki');
+const REJ = require('./rejestr');
 const scen = require('../scenariusze/S02-piatek.godzina');
 const samouczek = require('../scenariusze/S02-samouczek.godzina');
 const scenDla = poziom => (poziom === 'samouczek' ? samouczek : scen);
@@ -24,7 +26,7 @@ const soar = SOAR.klient({ url: env('LO_SOAR_URL'), klucz: env('LO_SOAR_KLUCZ') 
 const DIR = path.join(DANE, 'sesje');
 fs.mkdirSync(DIR, { recursive: true });
 
-const gracze = () => { try { return JSON.parse(fs.readFileSync(path.join(DANE, 'gracze.json'), 'utf8')); } catch (e) { if (e.code === 'ENOENT') return {}; throw e; } };
+const rejestr = REJ(DANE), { gracze, admini } = rejestr;
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 const rowne = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
@@ -47,7 +49,13 @@ async function nowaGra(gracz, poziom) {
   const G = gracze()[gracz];
   if (!['samouczek', ...X.POZIOMY].includes(poziom)) throw X.odmowa('wybierz poziom', 400);
   const stara = gry.get(gracz);
-  if (stara) { await stara.wysylka; gry.delete(gracz); }
+  if (stara) {
+    await stara.wysylka;
+    if (!stara.S.koniec) X.przesun(stara.S, teraz(stara.meta));
+    // Przerwana gra to też podejście, inaczej dałoby się powtarzać początek do skutku. Pomyłka przy wyborze poziomu się nie liczy.
+    if (stara.S.koniec || stara.S.t >= 2 || stara.S.ops.length) rejestr.zanotuj(stara.meta, stara.S);
+    gry.delete(gracz);
+  }
   await SIEM.przygotuj(es, gracz);
   await SOAR.archiwizuj(soar(G.org));
   const wzor = { samouczek: PB.szablonSamouczka, podstawowy: PB.szablonPodstawowy }[poziom];
@@ -75,7 +83,7 @@ function wyslij(g) {
   return g.wysylka;
 }
 const zaległe = g => { const w = g.meta.wyslane; return w.logi < g.S.logi.length || w.alerty < g.S.alerty.length || w.zadania < g.S.zadaniaSoar.length || w.wyniki < g.S.wyniki.length; };
-setInterval(() => { for (const g of gry.values()) { if (!g.S.koniec) X.przesun(g.S, teraz(g.meta)); if (zaległe(g)) wyslij(g); } }, 3000);
+setInterval(() => { for (const g of gry.values()) { if (!g.S.koniec) X.przesun(g.S, teraz(g.meta)); if (g.S.koniec && !g.zanotowana) { rejestr.zanotuj(g.meta, g.S); g.zanotowana = true; } if (zaległe(g)) wyslij(g); } }, 3000);
 
 function operacja(gracz, op) {
   const g = gry.get(gracz);
@@ -92,19 +100,20 @@ const CZAS_SESJI = 10 * 3600e3;
 function zaloguj(nick, haslo, ip) {
   const klucz = `${ip}|${nick}`, p = (proby.get(klucz) || []).filter(t => t > Date.now() - 5 * 60e3);
   if (p.length >= 8) throw X.odmowa('Za dużo prób. Poczekaj 5 minut.', 429);
-  const G = Object.hasOwn(gracze(), nick) ? gracze()[nick] : null;
+  const z = [admini(), gracze()].find(x => Object.hasOwn(x, nick)), admin = !!z && Object.hasOwn(admini(), nick), G = z ? z[nick] : rejestr.zgloszenie(nick);
   // Liczymy skrót także dla nieznanego gracza: czas odpowiedzi nie zdradza, kto istnieje.
   const h = crypto.scryptSync(haslo, G ? G.sol : 'brak', 32).toString('hex');
   if (!G || !rowne(h, G.skrot)) { proby.set(klucz, [...p, Date.now()]); throw X.odmowa('Zła nazwa albo hasło.', 401); }
   proby.delete(klucz);
+  if (!z) return { czeka: G.stan };   // hasło dobre, ale konto jeszcze nie istnieje
   const token = crypto.randomBytes(32).toString('base64url');
-  sesje.set(sha(token), { gracz: nick, do: Date.now() + CZAS_SESJI });
-  return token;
+  sesje.set(sha(token), { gracz: nick, admin, do: Date.now() + CZAS_SESJI });
+  return { token, admin };
 }
-function ktoTo(req) {
+function ktoTo(req, admin = false) {
   const m = /(?:^|;\s*)lo_sesja=([\w-]+)/.exec(req.headers.cookie || '');
   const s = m && sesje.get(sha(m[1]));
-  if (!s || s.do < Date.now() || !Object.hasOwn(gracze(), s.gracz)) throw X.odmowa('zaloguj się', 401);
+  if (!s || s.do < Date.now() || s.admin !== admin || !Object.hasOwn(admin ? admini() : gracze(), s.gracz)) throw X.odmowa('zaloguj się', 401);
   return s.gracz;
 }
 
@@ -114,12 +123,12 @@ const cialo = req => new Promise((ok, zle) => {
   req.on('end', () => { try { ok(d ? JSON.parse(d) : {}); } catch { zle(X.odmowa('to nie jest JSON', 400)); } });
   req.on('error', zle);
 });
-const PLIKI = { '/lo/': ['index.html', 'text/html'], '/lo/gra.js': ['gra.js', 'text/javascript'], '/lo/samouczek.js': ['samouczek.js', 'text/javascript'], '/lo/gra.css': ['gra.css', 'text/css'], '/lo/scena.svg': ['scena.svg', 'image/svg+xml'] };
+const PLIKI = { '/lo/': ['index.html', 'text/html'], '/lo/ranking': ['ranking.html', 'text/html'], '/lo/ranking.js': ['ranking.js', 'text/javascript'], '/lo/ranking.css': ['ranking.css', 'text/css'], '/lo/admin': ['admin.html', 'text/html'], '/lo/admin.js': ['admin.js', 'text/javascript'], '/lo/gra.js': ['gra.js', 'text/javascript'], '/lo/samouczek.js': ['samouczek.js', 'text/javascript'], '/lo/gra.css': ['gra.css', 'text/css'], '/lo/scena.svg': ['scena.svg', 'image/svg+xml'] };
 
 // `t` z silnika skacze co KROK (15 s), `zegar` to prawdziwy czas: bez niego odliczanie na ekranie cofałoby się.
 function stan(gracz) {
   const g = gry.get(gracz), G = gracze()[gracz];
-  const baza = { gracz, soar: { login: G.login, org: G.org }, siem: { konto: G.org, indeks: `${G.org}-*` }, scenariusz: { tytul: scen.tytul, firma: scen.firma, wstep: scen.wstep, poziomy: Object.entries(scen.poziomy).map(([id, p]) => ({ id, nazwa: p.nazwa, opis: p.opis })) } };
+  const baza = { gracz, soar: { login: G.login, org: G.org, adres: process.env.LO_SOAR_PUBLICZNY || '/base/' }, siem: { konto: G.org, indeks: `${G.org}-*`, adres: process.env.LO_SIEM_PUBLICZNY || null, gui: process.env.LO_SIEM_GUI || null }, scenariusz: { tytul: scen.tytul, firma: scen.firma, wstep: scen.wstep, poziomy: Object.entries(scen.poziomy).map(([id, p]) => ({ id, nazwa: p.nazwa, opis: p.opis })) } };
   if (!g) return { ...baza, gra: null };
   if (!g.S.koniec) X.przesun(g.S, teraz(g.meta));
   return { ...baza, gra: { ...X.widok(g.S), zegar: Math.min(teraz(g.meta), X.LIMIT), start: g.meta.t0, sprawa: g.meta.sprawa, opoznienie: Object.entries(g.blad || {}).filter(([, b]) => b).map(([k]) => k) } };
@@ -129,11 +138,29 @@ const TRASY = {
   'POST /lo/api/login': async (req, res) => {
     const { nick, haslo } = await cialo(req);
     if (typeof nick !== 'string' || typeof haslo !== 'string' || haslo.length > 200) throw X.odmowa('podaj nazwę i hasło', 400);
-    const token = zaloguj(nick.trim().toLowerCase(), haslo, req.headers['x-real-ip'] || '');
+    const { token, admin, czeka } = zaloguj(nick.trim().toLowerCase(), haslo, req.headers['x-real-ip'] || '');
+    if (czeka) return { czeka };
     res.setHeader('set-cookie', `lo_sesja=${token}; Path=/lo/; HttpOnly; Secure; SameSite=Strict; Max-Age=${CZAS_SESJI / 1000}`);
-    return { ok: true };
+    return { ok: true, admin };
   },
   'POST /lo/api/logout': async (req, res) => { const m = /lo_sesja=([\w-]+)/.exec(req.headers.cookie || ''); if (m) sesje.delete(sha(m[1])); res.setHeader('set-cookie', 'lo_sesja=; Path=/lo/; Max-Age=0'); return { ok: true }; },
+  'POST /lo/api/rejestracja': async req => {
+    const ip = req.headers['x-real-ip'] || '', ost = (rejestracje.get(ip) || []).filter(t => t > Date.now() - 3600e3);
+    if (ost.length >= 30) throw X.odmowa('Za dużo rejestracji z tego adresu. Spróbuj za godzinę.', 429);
+    const { nick, haslo } = await cialo(req);
+    rejestr.zglos(typeof nick === 'string' ? nick.trim().toLowerCase() : nick, haslo);
+    rejestracje.set(ip, [...ost, Date.now()]);
+    return { czeka: 'czeka' };
+  },
+  // Bez logowania, bo wisi na ekranie w sali: tylko nazwy, wyniki i czas, nic o przebiegu trwających gier.
+  'GET /lo/api/ranking': async () => {
+    const w = rejestr.wyniki();
+    return { teraz: Date.now(), poziomy: Object.entries(scen.poziomy).map(([id, p]) => ({ id, nazwa: p.nazwa, lista: REJ.ranking(w, id) })),
+      dyzur: [...gry.values()].filter(g => !g.S.koniec && g.meta.poziom !== 'samouczek').map(g => ({ nick: g.meta.gracz, poziom: scen.poziomy[g.meta.poziom].nazwa, zegar: Math.min(teraz(g.meta), X.LIMIT), limit: X.LIMIT })).sort((a, b) => b.zegar - a.zegar) };
+  },
+  'GET /lo/api/admin': async req => { ktoTo(req, true); return panel(); },
+  'POST /lo/api/admin/zatwierdz': async req => { ktoTo(req, true); for (const n of lista((await cialo(req)).nicki)) rejestr.zatwierdz(n); return panel(); },
+  'POST /lo/api/admin/odrzuc': async req => { ktoTo(req, true); for (const n of lista((await cialo(req)).nicki)) rejestr.odrzuc(n); return panel(); },
   'GET /lo/api/stan': async req => stan(ktoTo(req)),
   'POST /lo/api/start': async req => {
     const gracz = ktoTo(req), { poziom } = await cialo(req);
@@ -150,7 +177,12 @@ const TRASY = {
     return { ...r, stan: stan(gracz) };
   },
 };
-const startuje = new Set();
+const startuje = new Set(), rejestracje = new Map();
+const lista = n => { if (!Array.isArray(n) || !n.length || n.length > 60 || !n.every(x => typeof x === 'string' && REJ.NICK.test(x))) throw X.odmowa('podaj zgłoszenia', 400); return n; };
+const panel = () => ({
+  zgloszenia: rejestr.zgloszenia().map(({ nick, kiedy, stan, od }) => ({ nick, kiedy, stan: stan === 'zakladam' && Date.now() - od > 10 * 60e3 ? 'blad' : stan })),
+  gracze: Object.keys(gracze()).map(nick => { const g = gry.get(nick); return { nick, gra: g ? { poziom: g.meta.poziom, t: Math.floor(g.S.t), koniec: !!g.S.koniec, wynik: g.S.koniec?.wynik ?? null } : null }; }),
+});
 
 async function zSoara(req, id) {
   const klucz = /^Bearer (\S+)$/.exec(req.headers.authorization || '')?.[1];

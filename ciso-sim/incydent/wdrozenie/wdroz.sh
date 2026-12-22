@@ -13,7 +13,8 @@ tar xzf - -C /opt/lo-gra --no-same-owner
 ln -sf /opt/lo-gra/incydent/cli.js /usr/local/bin/lo-gra; chmod 755 /opt/lo-gra/incydent/cli.js
 [ -f /etc/lo-gra/lo-gra.env ] || lo-gra instaluj
 install -m 644 /opt/lo-gra/incydent/wdrozenie/lo-gra.service /etc/systemd/system/lo-gra.service
-systemctl daemon-reload; systemctl enable -q lo-gra; systemctl restart lo-gra
+install -m 644 /opt/lo-gra/incydent/wdrozenie/lo-gra-konta.{service,path} /etc/systemd/system/
+systemctl daemon-reload; systemctl enable -q lo-gra lo-gra-konta.path; systemctl restart lo-gra lo-gra-konta.path
 K=/etc/nginx/conf.d/automation-sites/lo-gra.conf
 if ! cmp -s /opt/lo-gra/incydent/wdrozenie/lo-gra.nginx.conf $K; then
   install -m 644 /opt/lo-gra/incydent/wdrozenie/lo-gra.nginx.conf $K

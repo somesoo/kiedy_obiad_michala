@@ -4,13 +4,13 @@
 // Krok bez `gotowe` to pokazanie miejsca na ekranie i przycisk „Dalej".
 // Nazwy przycisków SOAR-a: po polsku i po angielsku, bo język ustawia sobie każdy sam.
 const KROKI = [
-  { tytul: 'Szpital', cel: '#szpital', tresc: () => ['Każdy pokój to jeden system. Gdy świeci, działa. Gdy zgaśnie, jest odcięty, także przez Ciebie. Czerwony jest zaszyfrowany.'] },
-  { tytul: 'Co się dzieje', cel: '#s-rozmowy', tresc: () => ['Tu odzywają się ludzie, SIEM i SOAR. Najnowsze jest zawsze pierwsze. Właśnie przyszedł próbny alarm z sali szkoleń.'] },
+  { tytul: 'Szpital', cel: '#szpital', tresc: () => ['Każde okno to jeden system. Gdy świeci, działa. Gdy zgaśnie, jest odcięty, także przez Ciebie. Czerwony jest zaszyfrowany.'] },
+  { tytul: 'Co się dzieje', cel: '#s-rozmowy', tresc: () => ['Tu odzywają się ludzie, SIEM i SOAR. Najnowsze jest zawsze największe. Właśnie przyszedł próbny alarm z sali szkoleń.'] },
   { tytul: 'Zadzwoń', cel: '#s-decyzje', gotowe: g => g.decyzje.some(d => d.t !== null), tresc: g => ['Zanim coś odetniesz, zapytaj, komu to zaszkodzi. Kliknij „Zadzwoń do informatyka".', 'Telefon jest jeden: dopóki trwa rozmowa, nie zadzwonisz nigdzie indziej.', g.linia && czekam('Rozmowa trwa pół minuty…')] },
   { tytul: 'Znajdź ślad w SIEM-ie', cel: '#s-ustalenia', gotowe: g => g.ustalenia.every(u => u.ustalone), tresc: () => ['Sprawdź, kto zalogował się na komputer w sali szkoleń. Wpisz to zapytanie w SIEM-ie:', ...polecenia('host.name:"ZAL-SZK-01" AND event.code:"4624"'),
-    'Nazwa konta stoi w treści zdarzenia. Wpisz ją w „Co już wiesz" i kliknij „Sprawdź".'] },
-  { tytul: 'Zaznacz cel w SOAR-ze', gotowe: g => g.playbooki.length > 0, tresc: g => [
-    lista(['Otwórz ', g.sprawa ? odnosnik(`/base/#/case-observables/${g.sprawa}`, 'sprawę z ćwiczenia, zakładkę Observables') : 'sprawę z ćwiczenia w SOAR-ze, zakładkę Observables', '. SOAR poprosi o logowanie: nazwa stoi u góry ekranu, hasło jest to samo.'],
+    'Nazwa konta stoi w treści zdarzenia. Wpisz ją pod pytaniem i kliknij „Sprawdź".'] },
+  { tytul: 'Zaznacz cel w SOAR-ze', cel: '#s-dzialaj', gotowe: g => g.playbooki.length > 0, tresc: g => [
+    lista(['Otwórz ', g.sprawa ? odnosnik(`${stan.soar.adres}#/case-observables/${g.sprawa}`, 'sprawę z ćwiczenia, zakładkę Observables') : 'sprawę z ćwiczenia w SOAR-ze, zakładkę Observables', '. SOAR poprosi o logowanie: nazwa stoi w polu „Działaj w SOAR-ze", hasło jest to samo.'],
       ['Kliknij ', el('b', {}, 'ZAL-SZK-01'), ' i zaznacz gwiazdkę przy „Jest IOC" (Is IOC). To znaczy: na tym mają działać playbooki.'],
       ['Przejdź do zakładki ', el('b', {}, 'Zadania'), ' (Tasks). W wierszu „Izolacja hosta" kliknij zębatkę „Uruchom responder" (Run responder).'],
       ['Wybierz ', el('b', {}, 'RunWorkflow_1_1'), ' i potwierdź.']),
@@ -27,7 +27,7 @@ const lista = (...punkty) => el('ol', {}, ...punkty.map(p => el('li', {}, ...p))
 // Zapytanie do GUI i to samo przez API. Cudzysłowy w wersji curl znikają, bo inaczej każda powłoka
 // chciałaby innego ich zapisu; dla tych pól wynik jest ten sam.
 function polecenia(q) {
-  const konto = stan.siem.konto, adres = `http://${location.hostname}:9200/${konto}-siem/_search?size=10&pretty&sort=@timestamp:desc&filter_path=hits.hits._source.message,hits.hits._source.user`;
+  const konto = stan.siem.konto, adres = `${stan.siem.adres || `http://${location.hostname}:9200`}/${konto}-siem/_search?size=10&pretty&sort=@timestamp:desc&filter_path=hits.hits._source.message,hits.hits._source.user`;
   const pole = tekst => { const c = el('code', {}, tekst); return el('div', { className: 'polecenie' }, c, el('button', { type: 'button', onclick: () => kopiuj(tekst, c) }, 'Kopiuj')); };
   return [pole(q), el('details', {}, el('summary', {}, 'Nie masz okna SIEM-u? Zapytaj z terminala'), pole(`curl -u ${konto} -G "${adres}" --data-urlencode "q=${q.replaceAll('"', '')}"`), el('p', {}, 'Zapyta o hasło, to samo co do gry. W PowerShellu wpisz curl.exe zamiast curl.'))];
 }
