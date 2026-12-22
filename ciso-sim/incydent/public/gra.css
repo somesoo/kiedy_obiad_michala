@@ -192,6 +192,7 @@ summary { cursor: pointer; color: var(--akcent); font-weight: 600; }
 /* Prowadzenie w grze: jeden krok, więc bez listy z kropkami jak w samouczku */
 #przewodnik .ktory { margin: 0; font-weight: 600; }
 #przewodnik .po-co { font-size: 1.08rem; }
+#przewodnik .cena { font-size: .92rem; margin-bottom: .4rem; }
 #przewodnik .wskazowki > li { padding: .8rem 0; }
 #przewodnik .wskazowki > li::before, #przewodnik .wiersze li::before, #przewodnik .zrobione-kroki li::before { display: none; }
 #przewodnik .wskazowki details { padding: 0 0 .8rem; border: 0; }

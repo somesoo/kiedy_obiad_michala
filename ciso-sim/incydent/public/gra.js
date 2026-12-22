@@ -76,7 +76,7 @@ function ustalenia(lista) {
     if (u.ustalone && x.li.isConnected) { const byloOtwarte = x.li.open; x.li.remove(); x.li.open = false; if (byloOtwarte) { const n = $('#ustalenia details'); if (n) n.open = true; } }
     x.pomoc.hidden = !!stan.gra.krok;   // tu podpowiada przewodnik
     x.pomoc.disabled = u.cena === null || !!stan.gra.linia;
-    x.pomoc.textContent = u.cena === null ? 'Więcej podpowiedzi nie ma' : `Zapytaj starszego analityka (${ileMin(u.cena)})`;
+    x.pomoc.textContent = u.cena === null ? 'Więcej podpowiedzi nie ma' : `Zapytaj starszego analityka (${ileMin(u.cena)}${stan.gra.krok ? ', liczy się jak wskazówka' : ''})`;
   }
   $('#ustalone').replaceChildren(...lista.filter(u => u.ustalone).flatMap(u => [el('dt', {}, u.pytanie), el('dd', {}, u.odpowiedz)]));
 }
@@ -192,7 +192,8 @@ function wynik(s) {
   const ocena = z => (z.czesc === null ? ['', 'nie dotyczy'] : z.czesc >= 0.95 ? ['tak', 'udało się'] : z.czesc > 0.05 ? ['czesc', 'częściowo'] : ['nie', 'nie udało się']);
   $('#wynik').replaceChildren(
     el('div', { className: 'gorawyniku' }, el('div', { className: 'punkty' }, String(k.wynik), el('small', {}, ' / 100')),
-      el('div', {}, el('p', { className: 'firma' }, k.powod === 'czas' ? 'Koniec godziny' : `Faza ostra zamknięta o ${godzina(k.t)}`), el('h1', {}, k.wynik >= 80 ? 'Szpital działa' : k.wynik >= 50 ? 'Udało się, ale nie bez strat' : 'Ciężka noc')),
+      el('div', {}, el('p', { className: 'firma' }, k.powod === 'czas' ? 'Koniec godziny' : `Faza ostra zamknięta o ${godzina(k.t)}`), el('h1', {}, k.obrona >= 80 ? 'Szpital działa' : k.obrona >= 50 ? 'Udało się, ale nie bez strat' : 'Ciężka noc'),
+        k.samodzielnosc !== null && el('p', {}, k.samodzielnosc === 1 ? 'Bez wskazówek, więc cały wynik jest Twój.' : `Obrona szpitala: ${k.obrona} na 100. Wskazówki zostawiły z tego ${Math.round(k.samodzielnosc * 100)}%.`)),
       el('dl', {}, ...Object.entries(k.skutki).flatMap(([a, b]) => [el('dt', {}, a), el('dd', {}, b)]))),
     el('section', { className: 'szpital', 'aria-label': 'Szpital na koniec' }, el('ul', { className: 'budynek' }, ...pokoje(s.gra.uslugi))),
     el('div', { className: 'dwie' },

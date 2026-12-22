@@ -34,7 +34,7 @@ module.exports = { zagraj, prowadz };
 
 if (require.main === module) {
   const N = Number(process.argv[2]) || 20;
-  for (const co of [1, 1.5, 2, 2.5, 3, 4]) { const w = Array.from({ length: N }, (_, i) => prowadz(i + 1, co).S.koniec.wynik).sort((x, y) => x - y); console.log(`za przewodnikiem, krok co ${co} min: ${w[0]}–${w[N - 1]} (mediana ${w[N >> 1]})`); }
+  for (const co of [1, 1.5, 2, 2.5, 3, 4]) { const w = Array.from({ length: N }, (_, i) => prowadz(i + 1, co).S.koniec.obrona).sort((x, y) => x - y); console.log(`za przewodnikiem, krok co ${co} min: obrona ${w[0]}–${w[N - 1]} (mediana ${w[N >> 1]})`); }
   for (const poziom of X.POZIOMY) for (const a of Object.keys(scen.automaty)) {
     const w = []; let S;
     for (let i = 0; i < N; i++) { S = zagraj(poziom, a, i + 1); w.push(S.koniec.wynik); }

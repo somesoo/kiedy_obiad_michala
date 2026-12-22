@@ -116,7 +116,7 @@ można przejrzeć, przetestować i wycofać (`docs/18-…`).
   czerwień tylko dla szkody i alarmu. Decyzje, pytania i zadania są dawkowane (`gdy(S)` w scenariuszu, `odkryj` w silniku):
   pytanie nie wyprzedza zdarzenia, każde ma bezpiecznik czasowy, a decyzja spoza listy zostaje w „Innych możliwościach". Ekran gry: jedna duża wiadomość i trzy pola (SIEM, telefon, SOAR), w każdym jedna rzecz na wierzchu.
   Prowadzenie na podstawowym (`S02-prowadzenie.godzina.js`, `krokTeraz` w silniku): `po_co` nie zdradza odpowiedzi, wskazówki idą od kierunku do gotowej akcji, zapytania
-  muszą działać w SIEM-ie, a każdy krok da się przejść automatem `prowadz` (test). Nowe pytanie, playbook albo decyzja w scenariuszu = krok w prowadzeniu.
+  muszą działać w SIEM-ie, a każdy krok da się przejść automatem `prowadz` (test). Wynik = obrona × samodzielność: każda następna wskazówka kosztuje 2× więcej, same wskazówki = 0 (test); nowe źródło podpowiedzi musi wejść do `odsloniete`. Nowe pytanie, playbook albo decyzja w scenariuszu = krok w prowadzeniu.
   Rejestracja: serwer gry tylko zapisuje zgłoszenie (hasło zaszyfrowane kluczem roota) i zgodę z `/lo/admin`; konta zakłada `lo-gra kolejka` (systemd path) — nie przenoś praw admina do serwera. CSP zabrania stylów w HTML-u (`style=""`) i zasobów z zewnątrz. Zmiana playbooka albo szablonu wymaga `lo-gra usun` i `dodaj` dla istniejących graczy.
 
 ## Narzędzia

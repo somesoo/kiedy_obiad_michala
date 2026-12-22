@@ -37,7 +37,7 @@ function nowy(p, scen) {
     zadania: [], linia: null, wykonane: {}, playbooki: [],
     ustalenia: {}, podpowiedzi: {}, bledne: {}, blokadaOdp: 0,
     logi: [], alerty: [], wiadomosci: [], wyniki: [], ops: [],
-    odkryte: {}, zadaniaSoar: [], wskazowki: {}, pominiete: new Set(), celeSoar: [],
+    odkryte: {}, zadaniaSoar: [], wskazowki: {}, przerobione: new Set(), pominiete: new Set(), celeSoar: [],
     szkody: { opieka: 0, gb: 0 },
     rnd: { szum: strumien(p.seed, 'szum'), atak: strumien(p.seed, 'atak') },
   };
@@ -89,7 +89,9 @@ function zamknij(S, powod) {
   const t = S.t, nLogi = S.logi.length, nAlerty = S.alerty.length;
   while (S.t < LIMIT_CZEKANIA - 1e-9) krok(S);
   S.logi.length = nLogi; S.alerty.length = nAlerty;   // dalszy ciąg liczy się do wyniku, ale nie idzie do SIEM-a
-  S.koniec = { powod, t, gotowce: gotowce(S), ...ocen(S) };
+  const o = ocen(S), samodzielnosc = S.pz.prowadzenie ? samodzielnie(S) : null;
+  // `obrona` = jak wyszło szpitalowi, `wynik` = ile z tego jest zasługą gracza, a nie wskazówek.
+  S.koniec = { powod, t, gotowce: gotowce(S), ...o, obrona: o.wynik, samodzielnosc, wynik: samodzielnosc === null || o.wynik === null ? o.wynik : Math.round(o.wynik * samodzielnosc) };
 }
 
 function ocen(S) {
@@ -198,6 +200,18 @@ const krokTeraz = S => { const l = naTeraz(S); return l.find(k => !S.pominiete.h
 const wartosc = (S, x) => (typeof x === 'function' ? x(S) : x);
 const biezacy = (S, id) => { const k = naTeraz(S).find(x => x.id === id); if (!k) throw odmowa('ten krok nie jest już aktualny'); return k; };
 const gotowce = S => (S.pz.prowadzenie ? S.scen.prowadzenie.filter(k => S.wskazowki[k.id] >= k.wskazowki.length).length : null);
+// Cena wskazówek rośnie wykładniczo: każda następna w kroku kosztuje dwa razy tyle co poprzednia, a wszystkie
+// razem całą pulę kroku. Pierwszy kierunek jest prawie darmowy, gotowe rozwiązanie zabiera większość.
+const zostaje = (n, ile) => 1 - (2 ** n - 1) / (2 ** ile - 1);
+// Starszy analityk mówi to samo co wskazówki aż do zapytania włącznie, więc liczy się tak samo.
+// Inaczej telefon do niego byłby darmowym obejściem.
+const odsloniete = (S, k) => Math.max(S.wskazowki[k.id] || 0, k.pole === 'siem' ? Math.min(S.podpowiedzi[k.id] || 0, k.wskazowki.length - 2) : 0);
+// Średnia z kroków, które gracz zrobił albo podejrzał. Kroków nietkniętych nie ma w mianowniku: karze za nie już
+// obrona, a tu podnosiłyby wynik komuś, kto tylko klika wskazówki i kończy przed czasem.
+function samodzielnie(S) {
+  const l = S.scen.prowadzenie.filter(k => S.przerobione.has(k.id) || odsloniete(S, k));
+  return l.length ? l.reduce((a, k) => a + zostaje(odsloniete(S, k), k.wskazowki.length), 0) / l.length : 1;
+}
 function wskazowka(S, id) {
   const k = biezacy(S, id), n = S.wskazowki[id] || 0;
   if (n >= k.wskazowki.length) throw odmowa('dokładniej już się nie da');
@@ -218,8 +232,8 @@ function widokKroku(S) {
   const k = krokTeraz(S), zrobione = S.scen.prowadzenie.filter(x => (!x.kiedy || x.kiedy(S)) && x.gotowe(S)).map(x => x.tytul);
   // Nic na teraz: albo to już wszystko, albo następny krok dopiero nadejdzie.
   if (!k) return { id: null, zrobione, wszystko: S.scen.prowadzenie.every(x => (x.kiedy && !x.kiedy(S)) || x.gotowe(S)) };
-  const n = S.wskazowki[k.id] || 0;
-  return { id: k.id, tytul: k.tytul, po_co: k.po_co, pole: k.pole, ile: k.wskazowki.length, zrobione, mozna_pominac: naTeraz(S).length > 1,
+  const n = S.wskazowki[k.id] || 0, m = odsloniete(S, k), ile = k.wskazowki.length;
+  return { id: k.id, zostaje: zostaje(m, ile), po_nastepnej: n < ile ? zostaje(Math.max(m, n + 1), ile) : null, tytul: k.tytul, po_co: k.po_co, pole: k.pole, ile: k.wskazowki.length, zrobione, mozna_pominac: naTeraz(S).length > 1,
     wskazowki: k.wskazowki.slice(0, n).map(w => { const a = w.akcja?.(S); return { tekst: wartosc(S, w.tekst), zapytanie: wartosc(S, w.zapytanie) ?? null, logi: (w.logi?.(S) || []).map(l => ({ t: l.t, tekst: l.message })),
       akcja: a ? { ...a, zrobione: a.op === 'przygotuj' && w.cele(S).every(c => S.celeSoar.some(x => x.krok === k.id && x.cel === c)) } : null }; }) };
 }
@@ -239,6 +253,8 @@ function wykonaj(S, op) {
   if (!wez(OP, op.op)) throw odmowa(`nieznana operacja ${op.op}`, 400);
   const r = OP[op.op](S, op);
   S.ops.push({ ...op, k: S.k });
+  // Od razu, nie na końcu: warunek `kiedy` potrafi po zrobieniu kroku zgasnąć (cofnięta zmiana w zasadach grup).
+  if (S.pz.prowadzenie) for (const x of S.scen.prowadzenie) if ((!x.kiedy || x.kiedy(S)) && x.gotowe(S)) S.przerobione.add(x.id);
   if (!S.koniec) odkryj(S);
   return r;
 }

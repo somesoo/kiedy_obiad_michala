@@ -37,8 +37,9 @@ Ten sam incydent, ta sama prawda. Różni się to, ile podaje się na tacy.
 | Tempo napastnika | wolniejsze (×1,25 czasu) | szybsze (×0,9), mocniej przyspiesza po spłoszeniu |
 | Podpowiedź | 0,5 / 1 / 1,5 min | 2 / 3 / 5 min |
 
-Liczby żyją w `poziomy` w pliku scenariusza. Podpowiedź kosztuje czas, a nie punkty: starszy
-analityk zajmuje telefon, więc w tej chwili nie zadzwonisz do dyrektora (`docs/21-…`, 21.3).
+Liczby żyją w `poziomy` w pliku scenariusza. Podpowiedź kosztuje czas: starszy
+analityk zajmuje telefon, więc w tej chwili nie zadzwonisz do dyrektora (`docs/21-…`, 21.3). Na podstawowym zabiera też
+punkty jak wskazówka przewodnika, bo mówi to samo i inaczej byłby darmowym obejściem.
 
 ### Prowadzenie za rękę (tylko poziom podstawowy)
 
@@ -52,10 +53,21 @@ Każde kliknięcie odsłania dokładniejszą wskazówkę:
    jako IOC, a gracz uruchamia zadanie sam, bo akcje techniczne nadal idą tylko przez SOAR.
 
 Kolejność kroków to praktyka reagowania: najpierw rozpoznanie i uprzedzenie ludzi, potem odcięcie wszystkiego naraz.
-Krok zalicza skutek, więc można działać po swojemu, a krok odłożyć na później. Wskazówki nie zajmują telefonu i nie
-odejmują punktów, ale zegar płynie. Ranking pokazuje, ile gotowych rozwiązań ktoś odsłonił, i przy remisie wygrywa
-ten, kto użył ich mniej. Kto odsłania wszystko i na krok potrzebuje 1,5 minuty, kończy ze 100 punktami, a przy
-4 minutach z 93 (`incydent/proba.js`). Treść: `scenariusze/S02-prowadzenie.godzina.js`.
+Krok zalicza skutek, więc można działać po swojemu, a krok odłożyć na później. Wskazówki nie zajmują telefonu, ale zegar płynie.
+
+**Cena wskazówek rośnie wykładniczo.** Wynik = obrona szpitala × samodzielność. Każdy krok ma pulę 100%, każda następna
+wskazówka kosztuje dwa razy tyle co poprzednia, a wszystkie razem całą pulę:
+
+| Odsłonięte | krok z 4 wskazówkami | z 3 | z 2 |
+|---|---|---|---|
+| 1 | zostaje 93% | 86% | 67% |
+| 2 | 80% | 57% | 0% |
+| 3 | 53% | 0% | – |
+| 4 | 0% | – | – |
+
+Samodzielność to średnia z kroków, które gracz zrobił albo podejrzał. Kto tylko klika wskazówki do końca, ma więc 0, także
+gdy skończy przed czasem, choć szpital uratuje (obrona 100 przy 1,5 minuty na krok, 93 przy 4 minutach; `incydent/proba.js`).
+Ekran pokazuje cenę przed kliknięciem, a ekran końcowy obie liczby osobno. Na zaawansowanym wynik = obrona. Treść: `scenariusze/S02-prowadzenie.godzina.js`.
 
 „Ściąga" w polu SIEM (serwery, kody zdarzeń, źródła logów) jest na obu poziomach.
 

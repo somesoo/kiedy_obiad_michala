@@ -254,7 +254,8 @@ test('prowadzenie: od pierwszego alertu do końca, nawet powoli, a odcinanie dop
   const { prowadz } = require('../incydent/proba');
   for (const z of ZIARNA) for (const co of [1, 1.5, 4]) {
     const { S, kroki } = prowadz(z, co), ids = kroki.filter(k => !k.odmowa).map(k => k.id);
-    assert.ok(S.koniec.wynik >= 88, `${z}/${co}: ${S.koniec.wynik}`);
+    assert.ok(S.koniec.obrona >= 88, `${z}/${co}: ${S.koniec.obrona}`);
+    assert.equal(S.koniec.wynik, 0, 'same wskazówki nie dają punktów');
     assert.equal(new Set(ids).size, ids.length, `krok się powtarza: ${ids}`);
     for (const [a, b] of [['konto', 'stacja'], ['furtka', 'blokada'], ['blokada', 'izolacja'], ['papier', 'izolacja']]) assert.ok(ids.indexOf(a) >= 0 && ids.indexOf(a) < ids.indexOf(b), `${a} przed ${b}: ${ids}`);
   }
@@ -280,6 +281,19 @@ test('prowadzenie: krok bez wskazówek nie zdradza odpowiedzi, a wskazówki maj�
     }
     assert.deepEqual(X.widok(X.odtworz({ poziom: 'podstawowy', seed: z }, scen, S.ops, S.t)), X.widok(S));
   }
+});
+test('cena wskazówek: każda następna dwa razy droższa, analityk nie jest obejściem, a bez wskazówek nic nie ubywa', () => {
+  const S = nowa(), cena = [];
+  let p = X.widok(S).krok; assert.equal(p.zostaje, 1);
+  while (p.po_nastepnej !== null) { cena.push(p.zostaje - p.po_nastepnej); X.wykonaj(S, { op: 'wskazowka', id: p.id }); p = X.widok(S).krok; }
+  for (let i = 1; i < cena.length; i++) assert.ok(Math.abs(cena[i] / cena[i - 1] - 2) < 1e-9);
+  assert.equal(p.zostaje, 0);
+  X.wykonaj(S, { op: 'koniec' }); assert.equal(S.koniec.wynik, 0, 'wczesny koniec nie ratuje punktów');
+
+  const A = nowa(); X.przesun(A, 1); X.wykonaj(A, { op: 'podpowiedz', id: 'konto' });
+  assert.ok(X.widok(A).krok.zostaje < 1);
+  const { zagraj } = require('../incydent/proba');
+  for (const poziom of X.POZIOMY) { const k = zagraj(poziom, 'wzorcowo', 1).koniec; assert.equal(k.wynik, k.obrona); }
 });
 test('prowadzenie: cele „za mnie" dodaje do sprawy albo tylko oznacza, bez powtórek', async () => {
   const SOAR = require('../incydent/soar.js'), o = [{ _id: '~1', data: 'ZAL-FS01', dataType: 'hostname', ioc: false }], ruchy = [];

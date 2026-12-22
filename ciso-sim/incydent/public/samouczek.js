@@ -83,12 +83,14 @@ function prowadzenie(p, g) {
   const wsk = w => el('li', {}, el('p', {}, w.tekst), ...(w.zapytanie ? polecenia(w.zapytanie) : []),
     w.logi.length > 0 && el('ul', { className: 'wiersze' }, ...w.logi.map(l => el('li', {}, el('b', {}, kiedyLog(l.t)), ' ', l.tekst))), akcja(w.akcja));
   const zostalo = k.id ? k.ile - k.wskazowki.length : 0;
+  const procent = x => `${Math.round(x * 100)}%`;
   const przycisk = !k.id || !zostalo ? null : el('button', { className: k.wskazowki.length ? '' : 'glowny', onclick: () => ruch({ op: 'wskazowka', id: k.id }) }, zostalo === 1 ? 'Pokaż gotowe rozwiązanie' : k.wskazowki.length ? 'Pokaż dokładniej' : 'Jak to zrobić?');
   p.replaceChildren(...[el('p', { className: 'ktory' }, k.zrobione.length ? `Za Tobą: ${k.zrobione.length}` : 'Pierwszy krok'),
     el('h2', {}, k.id ? k.tytul : k.wszystko ? 'Zrobione wszystko, co trzeba' : 'Chwila oddechu'),
     el('p', { className: 'po-co' }, k.id ? k.po_co : k.wszystko ? 'Popatrz jeszcze chwilę, czy nikt nie próbuje wrócić. Jeśli jest spokój, kliknij „Zakończ fazę ostrą" i zobacz, co naprawdę się stało.' : 'Na teraz nie ma nic pilnego. Kolejny krok pojawi się tu sam.'),
     k.id && el('ol', { className: 'wskazowki', 'aria-live': 'polite' }, ...k.wskazowki.map(wsk)),
     k.id && k.pole === 'soar' && k.wskazowki.length > 0 && el('p', {}, odnosnik(`${stan.soar.adres}${g.sprawa ? `#/case-tasks/${g.sprawa}` : ''}`, 'Otwórz zadania w SOAR-ze'), ' (nowa karta)'),
+    k.id && el('p', { className: 'cena' }, k.po_nastepnej === null ? `Punkty za ten krok: ${procent(k.zostaje)}.` : `Punkty za ten krok: ${procent(k.zostaje)}. Po następnej wskazówce: ${procent(k.po_nastepnej)}.`),
     przycisk, k.mozna_pominac && el('button', { className: 'link', onclick: () => ruch({ op: 'pomin', id: k.id }) }, 'Zostaw to na później'),
     k.zrobione.length > 0 && el('details', { className: 'zrobione-kroki', open: zrobioneOtwarte }, el('summary', {}, 'Co już zrobione'), el('ul', {}, ...k.zrobione.map(t => el('li', {}, t))))].filter(Boolean));
   wskaz(k.id ? POLA[k.pole] : null, nowy);

@@ -428,7 +428,7 @@ module.exports = {
   id: 'S02', tytul: 'Piątek, 23:47', firma: 'Szpital w Zalesiu', hosty: HOSTY,
   wstep: 'Masz nocny dyżur bezpieczeństwa w szpitalu. Minutę temu SIEM zgłosił nietypową usługę na serwerze plików. Na SOR-ze są pacjenci, dyrektor śpi, a na dyżurze nie ma nikogo poza Tobą. Ustal, co się dzieje, i zatrzymaj to, zanim stanie szpital.',
   poziomy: {
-    podstawowy: { nazwa: 'Podstawowy', opis: 'Przewodnik prowadzi krok po kroku. Każda wskazówka jest dokładniejsza, a ostatnia to gotowa akcja. Dobry na pierwszy raz.',
+    podstawowy: { nazwa: 'Podstawowy', opis: 'Przewodnik prowadzi krok po kroku. Każda wskazówka jest dokładniejsza, a ostatnia to gotowa akcja, ale każda następna zabiera dwa razy więcej punktów. Same wskazówki dają 0. Dobry na pierwszy raz.',
       tempo: 1.25, przyspieszenie: 5, powrot: 6, alert_furtki: true, sprawa: true, prowadzenie: true, szum: 0.5, szablon: 'LO-dyzur-podstawowy', cena_podpowiedzi: [0.5, 1, 1.5] },
     zaawansowany: { nazwa: 'Zaawansowany', opis: 'Surowe alerty, w tym fałszywe. Sprawę zakładasz sam, wskazówek prawie nie ma, a napastnik działa szybciej.',
       tempo: 0.9, przyspieszenie: 9, powrot: 3, alert_furtki: false, sprawa: false, cena_podpowiedzi: [2, 3, 5] },
