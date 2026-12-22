@@ -35,7 +35,7 @@ const godzina = t => { const m = (23 * 60 + 47 + Math.floor(t)) % 1440; return `
 const ileMin = m => (m < 1 ? 'pół minuty' : `ok. ${String(m).replace('.', ',')} min`);
 
 async function ruch(dane) {
-  try { const r = await api('POST', 'ruch', dane); if (r.tekst && !['podpowiedz', 'koniec'].includes(dane.op)) dymek(r.tekst); przyjmij(r.stan); return r; }
+  try { const r = await api('POST', 'ruch', dane); if (r.tekst && !['podpowiedz', 'koniec', 'wskazowka'].includes(dane.op)) dymek(r.tekst); przyjmij(r.stan); return r; }
   catch (e) { dymek(e.message); return null; }
 }
 
@@ -74,10 +74,18 @@ function ustalenia(lista) {
     const x = pytania.get(u.id);
     x.znak.hidden = !swieze(u.od);
     if (u.ustalone && x.li.isConnected) { const byloOtwarte = x.li.open; x.li.remove(); x.li.open = false; if (byloOtwarte) { const n = $('#ustalenia details'); if (n) n.open = true; } }
+    x.pomoc.hidden = !!stan.gra.krok;   // tu podpowiada przewodnik
     x.pomoc.disabled = u.cena === null || !!stan.gra.linia;
     x.pomoc.textContent = u.cena === null ? 'Więcej podpowiedzi nie ma' : `Zapytaj starszego analityka (${ileMin(u.cena)})`;
   }
   $('#ustalone').replaceChildren(...lista.filter(u => u.ustalone).flatMap(u => [el('dt', {}, u.pytanie), el('dd', {}, u.odpowiedz)]));
+}
+
+// Przewodnik otwiera pytanie, o którym właśnie mówi, chyba że gracz coś już pisze w innym.
+function otworzPytanie(id) {
+  const x = pytania?.get(id);
+  if (!x || [...pytania.values()].some(y => y.li.open && y.pole.value)) return;
+  for (const y of pytania.values()) y.li.open = y === x;
 }
 
 const STANY = { 'działa': '', zaszyfrowany: 'zle' };
@@ -97,8 +105,11 @@ function gra(s) {
     $('#soar-login').textContent = `Zaloguj się jako ${s.soar.login}, hasło to samo.`;
     $('#poziom').textContent = uczy ? 'Ćwiczenie' : `Poziom: ${s.scenariusz.poziomy.find(p => p.id === g.poziom).nazwa.toLowerCase()}`;
     $('#koniec').textContent = uczy ? 'Przerwij samouczek' : 'Zakończ fazę ostrą';
+    const tabela = (naglowek, wiersze) => el('table', {}, el('caption', {}, naglowek), ...wiersze.map(w => el('tr', {}, ...w.map((x, i) => el(i ? 'td' : 'th', {}, x)))));
+    $('#sciaga div').replaceChildren(tabela('Serwery', s.scenariusz.sciaga.serwery.map(([h, ip, r]) => [h, `${ip}, ${r}`])), tabela('Kody zdarzeń (event.code)', s.scenariusz.sciaga.kody), tabela('Skąd są logi (event.dataset)', s.scenariusz.sciaga.zrodla), el('p', {}, 'Nasze adresy zaczynają się od 10.20. Czyj to adres, sprawdzisz w polu host.ip.'));
     $('#siem-pomoc div').replaceChildren(el('p', {}, ...(s.siem.gui ? [el('a', { href: s.siem.gui, target: '_blank', rel: 'noopener' }, 'Otwórz SIEM'), '. '] : []), `Konto ${s.siem.konto}, hasło to samo, indeks ${s.siem.indeks}.`), el('p', {}, 'Przykład: kto logował się na serwer plików. Zmień zapytanie na swoje.'), ...polecenia('host.name:"ZAL-FS01" AND event.code:"4624"'));
   }
+  $('#sciaga').hidden = uczy;
   zegarOd = performance.now() - g.zegar * 60000; paski(g.trwa); tik();
   $('#opoznienie').hidden = !g.opoznienie.length;
   $('#opoznienie').textContent = g.opoznienie.length ? `${g.opoznienie.map(k => k.toUpperCase()).join(' i ')} chwilowo nie odpowiada. Nic nie zginie: dane dojdą, gdy wróci.` : '';

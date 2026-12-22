@@ -60,7 +60,7 @@ async function nowaGra(gracz, poziom) {
   await SOAR.archiwizuj(soar(G.org));
   const wzor = { samouczek: PB.szablonSamouczka, podstawowy: PB.szablonPodstawowy }[poziom];
   if (wzor) await soar(G.org)('POST', '/api/v1/caseTemplate', wzor(gracz), { wolno: [400] });
-  const meta = { id: crypto.randomBytes(5).toString('hex'), gracz, login: G.login, org: G.org, poziom, seed: crypto.randomBytes(6).toString('hex'), t0: Date.now(), ops: [], wyslane: { logi: 0, alerty: 0, zadania: 0, wyniki: 0 }, sprawa: null };
+  const meta = { id: crypto.randomBytes(5).toString('hex'), gracz, login: G.login, org: G.org, poziom, seed: crypto.randomBytes(6).toString('hex'), t0: Date.now(), ops: [], wyslane: { logi: 0, alerty: 0, zadania: 0, cele: 0, wyniki: 0 }, sprawa: null };
   const g = { meta, S: X.nowy({ poziom, seed: meta.seed }, scenDla(poziom)) };
   gry.set(gracz, g); zapisz(g);
   await wyslij(g);
@@ -77,12 +77,14 @@ function wyslij(g) {
     kanal('soar', async () => {
       while (w.alerty < S.alerty.length) { const a = S.alerty[w.alerty]; await SIEM.wyslij(es, meta, 'alerty', [SIEM.alertDoSiem(a)]); await SOAR.alert(api, meta, a, S.pz); w.alerty++; }
       while (meta.sprawa && w.zadania < S.zadaniaSoar.length) { await SOAR.zadanie(api, meta.sprawa, PB.zadanie(meta.gracz, S.zadaniaSoar[w.zadania].id)); w.zadania++; }
+      // `?? 0`: sesje sprzed tej zmiany nie mają tego kursora.
+      while (meta.sprawa && (w.cele ?? 0) < S.celeSoar.length) { await SOAR.oznacz(api, meta.sprawa, S.celeSoar[w.cele ?? 0]); w.cele = (w.cele ?? 0) + 1; }
       while (w.wyniki < S.wyniki.length) { const r = S.wyniki[w.wyniki]; if (r.zrodlo) await SOAR.wpis(api, r.zrodlo, `${r.ok ? '✅' : '⚠️'} **T+${Math.floor(r.t)} min** ${r.tekst}`); w.wyniki++; }
     }),
   ]).then(() => { g.wysylka = null; if (gry.get(meta.gracz) === g) zapisz(g); });
   return g.wysylka;
 }
-const zaległe = g => { const w = g.meta.wyslane; return w.logi < g.S.logi.length || w.alerty < g.S.alerty.length || w.zadania < g.S.zadaniaSoar.length || w.wyniki < g.S.wyniki.length; };
+const zaległe = g => { const w = g.meta.wyslane; return w.logi < g.S.logi.length || w.alerty < g.S.alerty.length || w.zadania < g.S.zadaniaSoar.length || (w.cele ?? 0) < g.S.celeSoar.length || w.wyniki < g.S.wyniki.length; };
 setInterval(() => { for (const g of gry.values()) { if (!g.S.koniec) X.przesun(g.S, teraz(g.meta)); if (g.S.koniec && !g.zanotowana) { rejestr.zanotuj(g.meta, g.S); g.zanotowana = true; } if (zaległe(g)) wyslij(g); } }, 3000);
 
 function operacja(gracz, op) {
@@ -128,7 +130,7 @@ const PLIKI = { '/lo/': ['index.html', 'text/html'], '/lo/ranking': ['ranking.ht
 // `t` z silnika skacze co KROK (15 s), `zegar` to prawdziwy czas: bez niego odliczanie na ekranie cofałoby się.
 function stan(gracz) {
   const g = gry.get(gracz), G = gracze()[gracz];
-  const baza = { gracz, soar: { login: G.login, org: G.org, adres: process.env.LO_SOAR_PUBLICZNY || '/base/' }, siem: { konto: G.org, indeks: `${G.org}-*`, adres: process.env.LO_SIEM_PUBLICZNY || null, gui: process.env.LO_SIEM_GUI || null }, scenariusz: { tytul: scen.tytul, firma: scen.firma, wstep: scen.wstep, poziomy: Object.entries(scen.poziomy).map(([id, p]) => ({ id, nazwa: p.nazwa, opis: p.opis })) } };
+  const baza = { gracz, soar: { login: G.login, org: G.org, adres: process.env.LO_SOAR_PUBLICZNY || '/base/' }, siem: { konto: G.org, indeks: `${G.org}-*`, adres: process.env.LO_SIEM_PUBLICZNY || null, gui: process.env.LO_SIEM_GUI || null }, scenariusz: { tytul: scen.tytul, firma: scen.firma, wstep: scen.wstep, sciaga: scen.sciaga, poziomy: Object.entries(scen.poziomy).map(([id, p]) => ({ id, nazwa: p.nazwa, opis: p.opis })) } };
   if (!g) return { ...baza, gra: null };
   if (!g.S.koniec) X.przesun(g.S, teraz(g.meta));
   return { ...baza, gra: { ...X.widok(g.S), zegar: Math.min(teraz(g.meta), X.LIMIT), start: g.meta.t0, sprawa: g.meta.sprawa, opoznienie: Object.entries(g.blad || {}).filter(([, b]) => b).map(([k]) => k) } };
@@ -172,7 +174,7 @@ const TRASY = {
   'POST /lo/api/ruch': async req => {
     const gracz = ktoTo(req), { op, id, odpowiedz } = await cialo(req);
     // Playbooków stąd nie ma: akcje techniczne robi się w SOAR-ze.
-    if (!['decyzja', 'ustalenie', 'podpowiedz', 'koniec'].includes(op)) throw X.odmowa('nieznany ruch', 400);
+    if (!['decyzja', 'ustalenie', 'podpowiedz', 'wskazowka', 'przygotuj', 'pomin', 'koniec'].includes(op)) throw X.odmowa('nieznany ruch', 400);
     const r = operacja(gracz, { op, ...(id !== undefined ? { id: String(id) } : {}), ...(odpowiedz !== undefined ? { odpowiedz } : {}) });
     return { ...r, stan: stan(gracz) };
   },

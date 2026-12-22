@@ -68,7 +68,7 @@ module.exports = dane => {
     const f = path.join(k.wyniki, `${meta.id}.json`);
     if (fs.existsSync(f)) return;
     fs.mkdirSync(k.wyniki, { recursive: true });
-    zapisz(f, { gracz: meta.gracz, poziom: meta.poziom, start: meta.t0, kiedy: meta.t0 + (S.koniec ? S.koniec.t : S.t) * 60000, wynik: S.koniec ? S.koniec.wynik : null });
+    zapisz(f, { gracz: meta.gracz, poziom: meta.poziom, start: meta.t0, kiedy: meta.t0 + (S.koniec ? S.koniec.t : S.t) * 60000, wynik: S.koniec ? S.koniec.wynik : null, gotowce: S.koniec?.gotowce ?? null });
   }
   const usunGracza = nick => {
     for (const f of wKatalogu(k.wyniki)) if (f.endsWith('.json') && czytaj(path.join(k.wyniki, f), {}).gracz === nick) fs.rmSync(path.join(k.wyniki, f), { force: true });
@@ -78,17 +78,18 @@ module.exports = dane => {
     wyniki: () => jsony(k.wyniki), kolejka: () => wKatalogu(k.kolejka).filter(n => NICK.test(n)), zKolejki: nick => fs.rmSync(path.join(k.kolejka, nick), { force: true }) };
 };
 
-// Ranking jednego poziomu. Liczy się najlepszy wynik, a pierwsze podejście widać obok i rozstrzyga
-// remisy: za drugim razem gracz zna już fabułę. Gra przerwana (wynik null) liczy się jako próba.
+// Ranking jednego poziomu. Liczy się najlepszy wynik, a pierwsze podejście widać obok. Remis
+// wygrywa ten, kto użył mniej gotowych rozwiązań, potem lepsze pierwsze podejście: za drugim razem gracz zna już fabułę. Gra przerwana (wynik null) liczy się jako próba.
 function ranking(wyniki, poziom) {
   const wg = new Map();
   for (const w of [...wyniki].sort((a, b) => a.start - b.start)) if (w.poziom === poziom) wg.set(w.gracz, [...(wg.get(w.gracz) || []), w]);
   const lista = [...wg].map(([nick, w]) => {
     const pelne = w.filter(x => x.wynik !== null);
     if (!pelne.length) return null;
-    return { nick, najlepszy: Math.max(...pelne.map(x => x.wynik)), pierwszy: w[0].wynik, proby: w.length, kiedy: Math.max(...pelne.map(x => x.kiedy)) };
-  }).filter(Boolean).sort((a, b) => b.najlepszy - a.najlepszy || (b.pierwszy ?? -1) - (a.pierwszy ?? -1) || a.kiedy - b.kiedy);
-  lista.forEach((x, i) => { const p = lista[i - 1]; x.miejsce = p && p.najlepszy === x.najlepszy && p.pierwszy === x.pierwszy ? p.miejsce : i + 1; });
+    const top = pelne.reduce((a, x) => (x.wynik > a.wynik || (x.wynik === a.wynik && (x.gotowce ?? 0) < (a.gotowce ?? 0)) ? x : a));
+    return { nick, najlepszy: top.wynik, gotowce: top.gotowce ?? null, pierwszy: w[0].wynik, proby: w.length, kiedy: Math.max(...pelne.map(x => x.kiedy)) };
+  }).filter(Boolean).sort((a, b) => b.najlepszy - a.najlepszy || (a.gotowce ?? 0) - (b.gotowce ?? 0) || (b.pierwszy ?? -1) - (a.pierwszy ?? -1) || a.kiedy - b.kiedy);
+  lista.forEach((x, i) => { const p = lista[i - 1]; x.miejsce = p && p.najlepszy === x.najlepszy && p.gotowce === x.gotowce && p.pierwszy === x.pierwszy ? p.miejsce : i + 1; });
   return lista;
 }
 Object.assign(module.exports, { NICK, REGULA_NICKU, REGULA_HASLA, HASLO, skrot, ranking, zapisz });

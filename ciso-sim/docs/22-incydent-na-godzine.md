@@ -40,6 +40,25 @@ Ten sam incydent, ta sama prawda. Różni się to, ile podaje się na tacy.
 Liczby żyją w `poziomy` w pliku scenariusza. Podpowiedź kosztuje czas, a nie punkty: starszy
 analityk zajmuje telefon, więc w tej chwili nie zadzwonisz do dyrektora (`docs/21-…`, 21.3).
 
+### Prowadzenie za rękę (tylko poziom podstawowy)
+
+Z boku ekranu, tam gdzie w samouczku, jest zawsze **jeden bieżący krok**: co się stało, dlaczego to ważne i co zrobić.
+Każde kliknięcie odsłania dokładniejszą wskazówkę:
+
+1. **kierunek**: czego i gdzie szukać;
+2. **zapytanie** do wklejenia w SIEM-ie;
+3. **prawdziwe wiersze logów** gracza, które powinny wyjść;
+4. **gotowa akcja**: przycisk, który wpisuje odpowiedź albo dzwoni. Przy SOAR-ze gra wpisuje cele do sprawy i zaznacza je
+   jako IOC, a gracz uruchamia zadanie sam, bo akcje techniczne nadal idą tylko przez SOAR.
+
+Kolejność kroków to praktyka reagowania: najpierw rozpoznanie i uprzedzenie ludzi, potem odcięcie wszystkiego naraz.
+Krok zalicza skutek, więc można działać po swojemu, a krok odłożyć na później. Wskazówki nie zajmują telefonu i nie
+odejmują punktów, ale zegar płynie. Ranking pokazuje, ile gotowych rozwiązań ktoś odsłonił, i przy remisie wygrywa
+ten, kto użył ich mniej. Kto odsłania wszystko i na krok potrzebuje 1,5 minuty, kończy ze 100 punktami, a przy
+4 minutach z 93 (`incydent/proba.js`). Treść: `scenariusze/S02-prowadzenie.godzina.js`.
+
+„Ściąga" w polu SIEM (serwery, kody zdarzeń, źródła logów) jest na obu poziomach.
+
 ### Co i kiedy się pojawia
 
 Na starcie są jeden alert, jedno pytanie i dwa telefony. Reszta dochodzi z trzech powodów:
@@ -106,7 +125,7 @@ lo-gra usun ala       # kasuje wszystko, co dotyczy tego gracza
   zatwierdzaj **przed** spotkaniem albo podczas wprowadzenia. Gdy konto się nie założy, przyczyna jest w
   `journalctl -u lo-gra-konta`, a w panelu jest „Spróbuj ponownie".
 - **Ranking:** `/lo/ranking` otwórz na ekranie w sali (F11). Nie wymaga logowania, więc widzi go każdy w sieci. Pokazuje
-  najlepszy wynik, liczbę podejść i wynik pierwszego, bo za drugim razem gracz zna fabułę. Przerwana gra liczy się jako
+  najlepszy wynik, liczbę podejść i wynik pierwszego, bo za drugim razem gracz zna fabułę, a na podstawowym także liczbę gotowych rozwiązań. Przerwana gra liczy się jako
   podejście, samouczek nie. `lo-gra usun` kasuje też wyniki gracza.
 - `lo-gra dodaj` nadal działa, gdy chcesz założyć konto ręcznie. Logserver wczytuje nowe role co około minutę i instalator na to czeka.
 - Nowa gra czyści logi gracza i zamyka jego poprzednią sprawę. Za każdym razem inne są konta,

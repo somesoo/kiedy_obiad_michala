@@ -13,6 +13,7 @@
 
 const X = require('../incydent/silnik');
 const { log, alert, wiadomosc, wynik, zrobione, wybierz } = X;
+const PROWADZENIE = require('./S02-prowadzenie.godzina');
 
 const DOMENA = 'ZALESIE';
 const OSOBY = ['m.wrona', 'k.sikora', 'e.pawlak', 'j.lis', 'a.gajda', 'b.maj'];
@@ -387,7 +388,7 @@ const USTALENIA = {
     podpowiedzi: ['Który nasz serwer wysyła dziś najwięcej w świat i dokąd?', 'Zapora: ruch z 10.20.1.20, posortowany po network.bytes. Pomiń ruch do naszych adresów 10.20.*.', () => 'source.ip:"10.20.1.20" AND NOT destination.ip:"10.20.0.0/16"'] },
   uslugowe: { gdy: S => S.maSvc, pytanie: 'Które konto usługowe przejęto na serwerze kopii?', sprawdz: rowne('svc'), po: 'Zgadza się. To konto ma prawa administratora domeny.',
     podpowiedzi: ['Czym loguje się nocna kopia? I czy to konto robi dziś coś innego niż zwykle?', 'Logowania na ZAL-BCK01 z typem 5 (usługa).', () => 'host.name:"ZAL-BCK01" AND winlog.logon.type:5'] },
-  furtka: { gdy: S => !!S.ustalenia.zalacznik || ['pracownik', 'dostawca'].some(id => zrobione(S, id) !== null) || S.vendor || S.t >= 10, pytanie: 'Jakim jeszcze kontem ktoś obcy wchodził dziś z zewnątrz?', sprawdz: rowne('dostawca'), po: 'Zgadza się. To drugie wejście: bez zamknięcia go napastnik wróci.',
+  furtka: { gdy: S => (S.pz.prowadzenie && !!S.ustalenia.stacja) || !!S.ustalenia.zalacznik || ['pracownik', 'dostawca'].some(id => zrobione(S, id) !== null) || S.vendor || S.t >= 10, pytanie: 'Jakim jeszcze kontem ktoś obcy wchodził dziś z zewnątrz?', sprawdz: rowne('dostawca'), po: 'Zgadza się. To drugie wejście: bez zamknięcia go napastnik wróci.',
     podpowiedzi: ['Kto w ogóle może wejść do nas z internetu? Czy wszyscy wchodzili dziś ze swoich zwykłych adresów?', 'Logi VPN z ostatnich trzech dni. Porównaj adresy tego samego konta.', () => 'event.dataset:"zapora.vpn"'] },
 };
 
@@ -427,8 +428,8 @@ module.exports = {
   id: 'S02', tytul: 'Piątek, 23:47', firma: 'Szpital w Zalesiu', hosty: HOSTY,
   wstep: 'Masz nocny dyżur bezpieczeństwa w szpitalu. Minutę temu SIEM zgłosił nietypową usługę na serwerze plików. Na SOR-ze są pacjenci, dyrektor śpi, a na dyżurze nie ma nikogo poza Tobą. Ustal, co się dzieje, i zatrzymaj to, zanim stanie szpital.',
   poziomy: {
-    podstawowy: { nazwa: 'Podstawowy', opis: 'Alerty same trafiają do jednej sprawy, zadania dochodzą po kolei, a napastnik daje Ci trochę więcej czasu.',
-      tempo: 1.25, przyspieszenie: 5, powrot: 6, alert_furtki: true, sprawa: true, szum: 0.5, szablon: 'LO-dyzur-podstawowy', cena_podpowiedzi: [0.5, 1, 1.5] },
+    podstawowy: { nazwa: 'Podstawowy', opis: 'Przewodnik prowadzi krok po kroku. Każda wskazówka jest dokładniejsza, a ostatnia to gotowa akcja. Dobry na pierwszy raz.',
+      tempo: 1.25, przyspieszenie: 5, powrot: 6, alert_furtki: true, sprawa: true, prowadzenie: true, szum: 0.5, szablon: 'LO-dyzur-podstawowy', cena_podpowiedzi: [0.5, 1, 1.5] },
     zaawansowany: { nazwa: 'Zaawansowany', opis: 'Surowe alerty, w tym fałszywe. Sprawę zakładasz sam, wskazówek prawie nie ma, a napastnik działa szybciej.',
       tempo: 0.9, przyspieszenie: 9, powrot: 3, alert_furtki: false, sprawa: false, cena_podpowiedzi: [2, 3, 5] },
   },
@@ -476,7 +477,13 @@ module.exports = {
     raz('dfir', S.dfirT && S.t >= S.dfirT, 'Zespół reagowania', S.konta.has(S.dane.dostawca) ? 'Przejrzeliśmy logi. Konto serwisu HIS macie już wyłączone, dobrze. Sprawdźcie jeszcze, czy nic nie zostało na serwerze kopii.' : 'Przejrzeliśmy logi. Zanim uznacie, że to koniec, popatrzcie, kto i skąd wchodził dziś przez VPN.', 'odpowiedz');
     if (!S.pz.sprawa) for (const f of FALSZYWE) { S.falsz ??= new Set(); if (!S.falsz.has(f.id) && S.t >= f.t) { S.falsz.add(f.id); f.logi?.(S); alert(S, f); } }
   },
-  playbooki: PLAYBOOKI, zadania: ZADANIA, decyzje: DECYZJE, ustalenia: USTALENIA, zasady: ZASADY, uslugi,
+  playbooki: PLAYBOOKI, zadania: ZADANIA, decyzje: DECYZJE, ustalenia: USTALENIA, zasady: ZASADY, prowadzenie: PROWADZENIE, uslugi,
+  // Ściąga dla obu poziomów: to wie każdy na dyżurze. Stacji celowo nie ma, bo „czyj to adres" jest pytaniem gry.
+  sciaga: {
+    serwery: Object.entries(HOSTY).map(([host, h]) => [host, h.ip, h.rola]),
+    kody: [['4624', 'udane logowanie (typ 3: przez sieć, 5: usługa, 10: zdalny pulpit)'], ['4625', 'nieudane logowanie'], ['7045', 'zainstalowano usługę'], ['5136', 'zmiana w domenie, np. zasady grup'], ['5145', 'dostęp do udziału z plikami']],
+    zrodla: [['windows.security', 'logowania i zmiany w Windows'], ['edr.process', 'uruchomione programy'], ['zapora.traffic', 'połączenia sieciowe'], ['zapora.vpn', 'wejścia z internetu przez VPN'], ['poczta.gateway', 'maile']],
+  },
   skutki: S => ({
     'Dane wyniesione': gb(S.szkody.gb), 'Zaszyfrowane systemy': [...S.zaszyfrowane.keys()].join(', ') || 'żadne', 'Odtworzone z kopii': [...S.odtworzone.keys()].join(', ') || (S.zaszyfrowane.size ? 'nic' : 'nie było potrzeby'),
     'Kopie zapasowe': S.kopie ? 'ocalały' : 'skasowane', 'Napastnik na koniec': wyparty(S) ? 'wyparty' : 'nadal w sieci', 'Zakłócenie opieki': S.szkody.opieka < 5 ? 'małe' : S.szkody.opieka < 20 ? 'odczuwalne' : 'poważne',

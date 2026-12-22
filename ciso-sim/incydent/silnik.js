@@ -37,7 +37,7 @@ function nowy(p, scen) {
     zadania: [], linia: null, wykonane: {}, playbooki: [],
     ustalenia: {}, podpowiedzi: {}, bledne: {}, blokadaOdp: 0,
     logi: [], alerty: [], wiadomosci: [], wyniki: [], ops: [],
-    odkryte: {}, zadaniaSoar: [],
+    odkryte: {}, zadaniaSoar: [], wskazowki: {}, pominiete: new Set(), celeSoar: [],
     szkody: { opieka: 0, gb: 0 },
     rnd: { szum: strumien(p.seed, 'szum'), atak: strumien(p.seed, 'atak') },
   };
@@ -89,7 +89,7 @@ function zamknij(S, powod) {
   const t = S.t, nLogi = S.logi.length, nAlerty = S.alerty.length;
   while (S.t < LIMIT_CZEKANIA - 1e-9) krok(S);
   S.logi.length = nLogi; S.alerty.length = nAlerty;   // dalszy ciąg liczy się do wyniku, ale nie idzie do SIEM-a
-  S.koniec = { powod, t, ...ocen(S) };
+  S.koniec = { powod, t, gotowce: gotowce(S), ...ocen(S) };
 }
 
 function ocen(S) {
@@ -191,7 +191,43 @@ function podpowiedz(S, id) {
   return { tekst };
 }
 
+// ── PROWADZENIE ZA RĘKĘ (poziom z `prowadzenie`; treść: scenariusze/*-prowadzenie.godzina.js) ──
+// Bieżący krok to pierwszy, który ma sens i nie jest zrobiony. Pominięte wracają na koniec.
+const naTeraz = S => (S.pz.prowadzenie ? S.scen.prowadzenie.filter(k => (!k.kiedy || k.kiedy(S)) && (!k.wymaga || k.wymaga(S)) && !k.gotowe(S)) : []);
+const krokTeraz = S => { const l = naTeraz(S); return l.find(k => !S.pominiete.has(k.id)) || l[0] || null; };
+const wartosc = (S, x) => (typeof x === 'function' ? x(S) : x);
+const biezacy = (S, id) => { const k = naTeraz(S).find(x => x.id === id); if (!k) throw odmowa('ten krok nie jest już aktualny'); return k; };
+const gotowce = S => (S.pz.prowadzenie ? S.scen.prowadzenie.filter(k => S.wskazowki[k.id] >= k.wskazowki.length).length : null);
+function wskazowka(S, id) {
+  const k = biezacy(S, id), n = S.wskazowki[id] || 0;
+  if (n >= k.wskazowki.length) throw odmowa('dokładniej już się nie da');
+  S.wskazowki[id] = n + 1;
+  return { tekst: null };
+}
+// Bot wpisze cele do sprawy i oznaczy je jako IOC. Uruchomienie zostaje graczowi, w SOAR-ze.
+function przygotuj(S, id) {
+  const k = biezacy(S, id), w = k.wskazowki.at(-1);
+  if (!w.cele || (S.wskazowki[id] || 0) < k.wskazowki.length) throw odmowa('najpierw odsłoń wskazówki do końca');
+  const nowe = w.cele(S).filter(c => !S.celeSoar.some(x => x.krok === id && x.cel === c));
+  if (!nowe.length) throw odmowa('Cele są już zaznaczone. Uruchom zadanie w SOAR-ze.');
+  S.celeSoar.push(...nowe.map(cel => ({ krok: id, typ: w.akcja(S).typ, cel })));
+  return { tekst: 'Zaznaczam cele w sprawie. Za kilka sekund możesz uruchomić zadanie.' };
+}
+function widokKroku(S) {
+  if (!S.pz.prowadzenie) return null;
+  const k = krokTeraz(S), zrobione = S.scen.prowadzenie.filter(x => (!x.kiedy || x.kiedy(S)) && x.gotowe(S)).map(x => x.tytul);
+  // Nic na teraz: albo to już wszystko, albo następny krok dopiero nadejdzie.
+  if (!k) return { id: null, zrobione, wszystko: S.scen.prowadzenie.every(x => (x.kiedy && !x.kiedy(S)) || x.gotowe(S)) };
+  const n = S.wskazowki[k.id] || 0;
+  return { id: k.id, tytul: k.tytul, po_co: k.po_co, pole: k.pole, ile: k.wskazowki.length, zrobione, mozna_pominac: naTeraz(S).length > 1,
+    wskazowki: k.wskazowki.slice(0, n).map(w => { const a = w.akcja?.(S); return { tekst: wartosc(S, w.tekst), zapytanie: wartosc(S, w.zapytanie) ?? null, logi: (w.logi?.(S) || []).map(l => ({ t: l.t, tekst: l.message })),
+      akcja: a ? { ...a, zrobione: a.op === 'przygotuj' && w.cele(S).every(c => S.celeSoar.some(x => x.krok === k.id && x.cel === c)) } : null }; }) };
+}
+
 const OP = {
+  wskazowka: (S, o) => wskazowka(S, o.id),
+  przygotuj: (S, o) => przygotuj(S, o.id),
+  pomin: (S, o) => { S.pominiete.delete(biezacy(S, o.id).id); S.pominiete.add(o.id); return { tekst: 'Krok wróci na końcu.' }; },
   decyzja: (S, o) => decyzja(S, o.id),
   playbook: (S, o) => playbook(S, o.id, o.cele, o.zrodlo),
   ustalenie: (S, o) => ustalenie(S, o.id, o.odpowiedz),
@@ -233,8 +269,8 @@ function widok(S) {
     playbooki: S.wyniki.map(({ t, playbook: id, tekst, ok }) => ({ t, nazwa: S.scen.playbooki[id].nazwa, tekst, ok })),
     zadania: S.zadaniaSoar.map(z => ({ t: z.t, nazwa: S.scen.zadania[z.id].nazwa || S.scen.playbooki[z.id].nazwa })),
     liczniki: { logi: S.logi.length, alerty: S.alerty.length },
-    koniec: S.koniec,
+    koniec: S.koniec, krok: S.koniec ? null : widokKroku(S),
   };
 }
 
-module.exports = { KROK, LIMIT: LIMIT_CZEKANIA, POZIOMY, nowy, przesun, wykonaj, odtworz, widok, log, alert, wiadomosc, wynik, zrobione, strumien, wybierz, odmowa };
+module.exports = { krokTeraz, KROK, LIMIT: LIMIT_CZEKANIA, POZIOMY, nowy, przesun, wykonaj, odtworz, widok, log, alert, wiadomosc, wynik, zrobione, strumien, wybierz, odmowa };

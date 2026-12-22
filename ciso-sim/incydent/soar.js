@@ -48,6 +48,14 @@ async function zadanie(api, sprawa, z) {
   if (!(await zeSprawy(api, sprawa, 'tasks')).some(x => x.title === z.title)) await api('POST', `/api/case/${sprawa}/task`, z);
 }
 
+// Cel ze wskazówki „zaznacz za mnie": jest w sprawie, więc tylko oznaczamy jako IOC, albo dodajemy.
+const TYP_SOAR = { konto: 'other', hostname: 'hostname', ip: 'ip' };
+async function oznacz(api, sprawa, { typ, cel }) {
+  const jest = (await zeSprawy(api, sprawa, 'observables')).find(x => x.data === cel && TYPY[typ].includes(x.dataType));
+  if (!jest) await api('POST', `/api/v1/case/${sprawa}/observable`, { dataType: TYP_SOAR[typ], data: [cel], ioc: true, tags: typ === 'konto' ? ['konto'] : [], message: 'cel z przewodnika' });
+  else if (!jest.ioc) await api('PATCH', `/api/v1/observable/${jest._id}`, { ioc: true });
+}
+
 // Cele playbooka: obserwable sprawy oznaczone przez gracza jako IOC, właściwego typu.
 async function cele(api, sprawa, typ) {
   if (!typ) return [];
@@ -65,4 +73,4 @@ async function archiwizuj(api) {
   for (const a of alerty) await api('POST', `/api/v1/alert/${a._id}/read`, {});
 }
 
-module.exports = { klient, zapytanie, zeSprawy, alert, zadanie, cele, wpis, archiwizuj, szablon };
+module.exports = { klient, zapytanie, zeSprawy, alert, zadanie, oznacz, cele, wpis, archiwizuj, szablon };

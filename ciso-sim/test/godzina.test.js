@@ -249,3 +249,41 @@ test('ranking: najlepszy wynik, remis rozstrzyga pierwsze podejście, przerwana 
   const r = ranking([w('a', 1, 40), w('a', 2, 80), w('b', 1, 80), w('c', 1, null), w('c', 3, 90), w('d', 1, null), w('e', 1, 99, 'zaawansowany')], 'podstawowy');
   assert.deepEqual(r.map(x => [x.miejsce, x.nick, x.najlepszy, x.pierwszy, x.proby]), [[1, 'c', 90, null, 2], [2, 'b', 80, 80, 1], [3, 'a', 80, 40, 2]]);
 });
+
+test('prowadzenie: od pierwszego alertu do końca, nawet powoli, a odcinanie dopiero po rozpoznaniu', () => {
+  const { prowadz } = require('../incydent/proba');
+  for (const z of ZIARNA) for (const co of [1, 1.5, 4]) {
+    const { S, kroki } = prowadz(z, co), ids = kroki.filter(k => !k.odmowa).map(k => k.id);
+    assert.ok(S.koniec.wynik >= 88, `${z}/${co}: ${S.koniec.wynik}`);
+    assert.equal(new Set(ids).size, ids.length, `krok się powtarza: ${ids}`);
+    for (const [a, b] of [['konto', 'stacja'], ['furtka', 'blokada'], ['blokada', 'izolacja'], ['papier', 'izolacja']]) assert.ok(ids.indexOf(a) >= 0 && ids.indexOf(a) < ids.indexOf(b), `${a} przed ${b}: ${ids}`);
+  }
+  assert.equal(X.widok(nowa('zaawansowany')).krok, null);
+});
+test('prowadzenie: krok bez wskazówek nie zdradza odpowiedzi, a wskazówki mają dowód w logach', () => {
+  const TAJNE = { konto: 'adm', stacja: 'stacja', furtka: 'dostawca', wyciek: 'c2b', uslugowe: 'svc', zalacznik: 'zalacznik' };
+  for (const z of ZIARNA) {
+    const S = nowa('podstawowy', z);
+    for (let t = 0.5; t < 40; t += 1.5) {
+      X.przesun(S, t); const k = X.krokTeraz(S); if (!k) continue;
+      if (!S.wskazowki[k.id]) {
+        const w = JSON.stringify(X.widok(S).krok);
+        for (const [u, d] of Object.entries(TAJNE)) if (!S.ustalenia[u]) assert.ok(!w.includes(S.dane[d]), `${k.id} zdradza ${d}`);
+        assert.throws(() => X.wykonaj(S, { op: 'przygotuj', id: k.id }), e => e.odmowa);
+        for (let i = 0; i < k.wskazowki.length; i++) X.wykonaj(S, { op: 'wskazowka', id: k.id });
+      }
+      assert.throws(() => X.wykonaj(S, { op: 'wskazowka', id: k.id }), e => e.odmowa);
+      const p = X.widok(S).krok; assert.equal(p.id, k.id);
+      for (const [i, x] of k.wskazowki.entries()) if (x.logi) assert.ok(p.wskazowki[i].logi.length, `${k.id}: brak wierszy`);
+      const a = p.wskazowki.at(-1).akcja;
+      try { X.wykonaj(S, a && a.op !== 'przygotuj' ? { op: a.op, id: a.id, odpowiedz: a.odpowiedz } : { op: 'pomin', id: k.id }); } catch (e) { if (!e.odmowa) throw e; }
+    }
+    assert.deepEqual(X.widok(X.odtworz({ poziom: 'podstawowy', seed: z }, scen, S.ops, S.t)), X.widok(S));
+  }
+});
+test('prowadzenie: cele „za mnie" dodaje do sprawy albo tylko oznacza, bez powtórek', async () => {
+  const SOAR = require('../incydent/soar.js'), o = [{ _id: '~1', data: 'ZAL-FS01', dataType: 'hostname', ioc: false }], ruchy = [];
+  const api = async (m, p, b) => { if (p.startsWith('/api/v1/query')) return o; ruchy.push(`${m} ${p}`); if (m === 'PATCH') o[0].ioc = true; else o.push({ _id: '~2', data: b.data[0], dataType: b.dataType, ioc: b.ioc }); };
+  for (let i = 0; i < 2; i++) { await SOAR.oznacz(api, '~9', { typ: 'hostname', cel: 'ZAL-FS01' }); await SOAR.oznacz(api, '~9', { typ: 'konto', cel: 'adm.x' }); }
+  assert.deepEqual(ruchy, ['PATCH /api/v1/observable/~1', 'POST /api/v1/case/~9/observable']);
+});

@@ -17,7 +17,7 @@ function tablice() {
   $('#tablice').replaceChildren(...(zapelnione.length ? zapelnione : [null]).map(p => p === null ? el('section', { className: 'pusto' }, el('h2', {}, 'Jeszcze nikt nie skończył dyżuru'), el('p', {}, 'Pierwszy wynik pojawi się tutaj.'))
     : el('section', {}, el('h2', {}, `Poziom ${p.nazwa.toLowerCase()}`), el('ol', {}, ...p.lista.map(w => el('li', { className: w.miejsce === 1 ? 'pierwszy' : '' },
       el('span', { className: 'miejsce' }, String(w.miejsce)),
-      el('div', { className: 'kto' }, el('b', {}, w.nick), stan.teraz - w.kiedy < 3 * 60e3 ? el('span', { className: 'nowe' }, 'przed chwilą') : '', el('small', {}, w.proby === 1 ? 'pierwsze podejście' : `${proby(w.proby)}, pierwsze: ${w.pierwszy ?? 'przerwane'}`)),
+      el('div', { className: 'kto' }, el('b', {}, w.nick), stan.teraz - w.kiedy < 3 * 60e3 ? el('span', { className: 'nowe' }, 'przed chwilą') : '', el('small', {}, w.proby === 1 ? 'pierwsze podejście' : `${proby(w.proby)}, pierwsze: ${w.pierwszy ?? 'przerwane'}`, w.gotowce === null ? '' : ` · gotowe rozwiązania: ${w.gotowce}`)),
       el('strong', {}, String(w.najlepszy))))), el('p', { className: 'reszta' }))));
   // Na ścianie nikt nie przewija: pokazujemy tylu, ilu się mieści, a resztę liczbą.
   if (matchMedia('(min-width: 900px)').matches) for (const s of document.querySelectorAll('#tablice section:not(.pusto)')) {
