@@ -290,6 +290,25 @@ maszyny i **trzy** konta naraz, odłączyć kopie, zabezpieczyć dowody, zawiado
 
 </details>
 
+### Próba wydajności przed zajęciami
+
+`incydent/symulacja.js` wpuszcza na prawdziwe środowisko 50 testowych graczy (30 łatwych, 20 trudnych). Szukają śladów w logach, dzwonią i uruchamiają
+zadania przez SOAR na swoich kontach, więc obciążają całą drogę SOAR → Cortex → n8n → gra. Uruchamiaj z innej maszyny niż gra. Trwa 25 minut.
+
+```bash
+export LO_SYM_GRA=https://<maszyna> LO_SYM_HASLO=<hasło kont testowych>
+export LO_SYM_ADMIN=<prowadzący> LO_SYM_ADMIN_HASLO=<hasło>   # zatwierdza konta i dodaje gry przy powtórce
+export LO_SYM_SIEM=https://<siem>:9200                        # opcjonalnie: zapytania wprost do SIEM-u
+export NODE_EXTRA_CA_CERTS=<plik.pem>                         # tylko przy własnym certyfikacie
+node incydent/symulacja.js konta                              # raz, trwa kilkanaście minut
+node incydent/symulacja.js graj --latwe=5 --trudne=5          # najpierw mała próba
+node incydent/symulacja.js graj                               # 50 graczy, starty w ciągu 5 minut
+node incydent/symulacja.js usun                               # wypisze polecenie kasujące konta
+```
+
+W 21. minucie 20 osób klika „Izolacja hosta" w tej samej chwili. Najważniejszy wiersz raportu to „kliknięcie w SOAR-ze → gra": do 15 s jest dobrze, ponad minutę
+albo choć jedno zgubione zadanie znaczy, że Cortex albo n8n nie nadążają. Konta testowe zajmują miejsca w licencji i widać je w rankingu, dopóki ich nie skasujesz.
+
 ### SIEM na osobnej maszynie
 
 Gra stoi na maszynie z SOAR-em, bo n8n i Cortex słuchają tylko lokalnie. SIEM może być gdzie indziej. Na maszynie
