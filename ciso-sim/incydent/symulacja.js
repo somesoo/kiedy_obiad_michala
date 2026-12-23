@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// ── SYMULACJA GRACZY na prawdziwym środowisku (docs/22-…, 22.4) ──
+// ── SYMULACJA GRACZY na prawdziwym środowisku (instrukcja: SYMULACJA.md) ──
 //   node incydent/symulacja.js konta    zakłada konta sym01, sym02… i czeka, aż będą gotowe
 //   node incydent/symulacja.js graj     gra nimi naraz i mierzy, czy SOAR, Cortex, n8n i SIEM nadążają
 //   node incydent/symulacja.js usun     wypisuje polecenie, które skasuje te konta na maszynie z grą
