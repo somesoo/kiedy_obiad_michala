@@ -83,7 +83,7 @@ function prowadzenie(p, g) {
   const k = g.krok, odcisk = JSON.stringify([g.start, k, !!g.linia, g.sprawa]);
   if (odcisk === narysowany) return;
   narysowany = odcisk;
-  const nowy = ostatniKrok !== `${g.start}${k.id}`, zrobioneOtwarte = !!p.querySelector('.zrobione-kroki')?.open;
+  const nowy = ostatniKrok !== `${g.start}${k.id}`;
   ostatniKrok = `${g.start}${k.id}`;
   const akcja = a => {
     if (!a) return null;
@@ -103,7 +103,7 @@ function prowadzenie(p, g) {
     k.id && el('ol', { className: 'wskazowki', 'aria-live': 'polite' }, ...k.wskazowki.map(wsk)),
     k.id && el('p', { className: 'cena' }, k.po_nastepnej === null ? `Punkty za ten krok: ${procent(k.zostaje)}.` : `Punkty za ten krok: ${procent(k.zostaje)}. Po następnej wskazówce: ${procent(k.po_nastepnej)}.${k.czas_nastepnej && !k.laduje ? ` Poczekasz na nią ${Math.round(k.czas_nastepnej * 60)} s.` : ''}`),
     przycisk, k.mozna_pominac && el('button', { className: 'link', onclick: () => ruch({ op: 'pomin', id: k.id }) }, 'Zostaw to na później'),
-    k.zrobione.length > 0 && el('details', { className: 'zrobione-kroki', open: zrobioneOtwarte }, el('summary', {}, 'Co już zrobione'), el('ul', {}, ...k.zrobione.map(t => el('li', {}, t))))].filter(Boolean));
+    historia].filter(Boolean));
   tikWskazowki();
   wskaz(k.id ? POLA[k.pole] : null, nowy);
   if (nowy) p.scrollTop = 0; else p.querySelector('.wskazowki > li:last-child')?.scrollIntoView({ block: 'nearest' });

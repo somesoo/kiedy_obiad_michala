@@ -63,8 +63,15 @@ function odkryj(S) {
 const odkryte = (S, rodzaj, id) => S.odkryte[`${rodzaj}:${id}`] ?? null;
 
 // Relacja = okienko na środku ekranu: co się właśnie udało, co się zmieniło i (na podstawowym) co zauważył
-// napastnik. To skutek, który już zaszedł, a nie ocena wyboru. Treść daje scenariusz; bez treści okienka nie ma.
-const relacja = (S, r) => { if (r) S.relacje.push({ n: S.relacje.length, t: S.t, rodzaj: 'dobrze', co: [], napastnik: null, dalej: null, ...r }); };
+// napastnik. To skutek, który już zaszedł, a nie ocena wyboru. Te same wpisy są historią kroków.
+//   nazwa  co zrobiono (wiersz historii)      kroki  kroki przewodnika, które to zamyka
+//   cicho  tylko historia, bez okienka        rodzaj dobrze | czesc | start (ruszyło, skutku jeszcze nie ma)
+const relacja = (S, r, kroki = []) => { if (r) S.relacje.push({ n: S.relacje.length, t: S.t, rodzaj: 'dobrze', nazwa: r.tytul, co: [], napastnik: null, zostalo: null, dalej: null, cicho: false, ...r,
+  kroki: kroki.map(k => ({ tytul: k.tytul, zostaje: zostaje(odsloniete(S, k), k.wskazowki.length) })) }); };
+const krokiGdy = (S, f) => (S.pz.prowadzenie ? S.scen.prowadzenie.filter(f) : []);
+// Krok SOAR-owy jest zlecony od razu, ale wykonany dopiero, gdy skończy się ostatni z jego celów.
+const skonczoneKroki = (S, pb, cele) => krokiGdy(S, k => { const w = k.wskazowki.find(x => x.cele), c = w ? w.cele(S) : [null];
+  return k.pb === pb && S.przerobione.has(k.id) && cele.some(x => c.includes(x)) && !S.zadania.some(z => z.skutek === 'playbook' && z.id === pb && c.includes(z.cel)); });
 
 // Pomocnicy scenariusza: wszystko, co „wychodzi" z gry, idzie przez te cztery listy. Listy tylko
 // rosną — kursor wysyłki (SIEM, SOAR) to po prostu indeks.
@@ -85,7 +92,7 @@ function krok(S) {
   // Po tiku, bo dopiero w nim napastnik zauważa stratę. Cele skończone naraz to jedno działanie i jedno okienko.
   const skonczone = new Map();
   for (const z of gotowe) if (z.skutek === 'playbook') skonczone.set(z.id, [...(skonczone.get(z.id) || []), z.cel]);
-  for (const [id, cele] of skonczone) relacja(S, S.scen.poPlaybooku?.(S, id, cele));
+  for (const [id, cele] of skonczone) { const r = S.scen.poPlaybooku?.(S, id, cele); relacja(S, r && { ...r, nazwa: S.scen.playbooki[id].nazwa }, skonczoneKroki(S, id, cele)); }
   doladuj(S);
   odkryj(S);
 }
@@ -147,8 +154,8 @@ function zakonczDecyzje(S, id) {
   S.wykonane[id].t = S.t;
   const tekst = S.scen.decyzje[id].skutek(S);
   if (tekst) wiadomosc(S, S.scen.decyzje[id].kto || 'Ty', tekst, 'odpowiedz');
-  const po = S.scen.decyzje[id].po;
-  if (po) relacja(S, { tytul: 'Załatwione', co: [po] });
+  const { po, nazwa } = S.scen.decyzje[id];
+  relacja(S, { tytul: 'Załatwione', nazwa, co: [po || tekst].filter(Boolean), cicho: !po }, krokiGdy(S, k => k.pole === 'telefon' && k.id === id.split('_')[0]));
 }
 const zrobione = (S, id) => S.wykonane[id]?.t ?? null;
 
@@ -179,6 +186,8 @@ function playbook(S, id, cele, zrodlo) {
     S.zadania.push({ skutek: 'playbook', id, cel, od: S.t, do: S.t + pb.min, zrodlo });
     start.push(cel);
   }
+  // Gracz kliknął to w innej karcie, więc po powrocie ma zobaczyć, że się udało, a nie tylko że przewodnik poszedł dalej.
+  if (start.length) relacja(S, { rodzaj: 'start', tytul: 'Zadanie ruszyło', nazwa: pb.nazwa, playbook: id, co: [`${pb.nazwa}${start[0] ? `: ${start.join(', ')}` : ''}. Wynik za około ${String(pb.min).replace('.', ',')} min.`] });
   return { ok: start.length > 0, tekst: start.length ? `Uruchomiono: ${pb.nazwa}${start[0] ? ` → ${start.join(', ')}` : ''}. Wynik za ok. ${pb.min} min w dzienniku zadania.` : 'Nic nie uruchomiono, powody w dzienniku zadania.' };
 }
 
@@ -189,7 +198,7 @@ function ustalenie(S, id, odpowiedz) {
   if (S.ustalenia[id]) throw odmowa('już ustalone');
   if (typeof odpowiedz !== 'string' || !odpowiedz.trim() || odpowiedz.length > 200) throw odmowa('odpowiedź: krótki tekst', 400);
   if (S.t < S.blokadaOdp) throw odmowa('Sprawdzasz jeszcze poprzedni, fałszywy trop. Spróbuj za chwilę.');
-  if (u.sprawdz(S, odpowiedz.trim())) { S.ustalenia[id] = { t: S.t, odpowiedz: odpowiedz.trim(), podpowiedzi: S.podpowiedzi[id] || 0 }; relacja(S, { tytul: 'Zgadza się!', co: [`${wartosc(S, u.pytanie)} ${odpowiedz.trim()}`, u.po].filter(Boolean) }); return { zgadza: true, tekst: u.po || 'Zgadza się.' }; }
+  if (u.sprawdz(S, odpowiedz.trim())) { S.ustalenia[id] = { t: S.t, odpowiedz: odpowiedz.trim(), podpowiedzi: S.podpowiedzi[id] || 0 }; relacja(S, { tytul: 'Zgadza się!', nazwa: wartosc(S, u.pytanie), co: [`${wartosc(S, u.pytanie)} ${odpowiedz.trim()}`, u.po].filter(Boolean) }, krokiGdy(S, k => k.pole === 'siem' && k.id === id)); return { zgadza: true, tekst: u.po || 'Zgadza się.' }; }
   // Zła odpowiedź kosztuje minutę: bez tego zgadywanie adresów byłoby darmowe.
   S.bledne[id] = (S.bledne[id] || 0) + 1;
   S.blokadaOdp = S.t + 1;
@@ -337,7 +346,8 @@ function widok(S) {
       cena: S.pz.cena_podpowiedzi[S.podpowiedzi[id] || 0] ?? null })),
     playbooki: S.wyniki.map(({ t, playbook: id, tekst, ok }) => ({ t, nazwa: S.scen.playbooki[id].nazwa, tekst, ok })),
     zadania: S.zadaniaSoar.map(z => ({ t: z.t, nazwa: S.scen.zadania[z.id].nazwa || S.scen.playbooki[z.id].nazwa })),
-    relacje: S.koniec ? [] : S.relacje,
+    relacje: S.koniec ? S.relacje.filter(r => r.t <= S.koniec.t) : S.relacje,   // reszta godziny toczyła się już bez gracza
+    odlozone: S.koniec ? [] : naTeraz(S).filter(k => S.pominiete.has(k.id) && k !== krokTeraz(S)).map(k => k.tytul),
     liczniki: { logi: S.logi.length, alerty: S.alerty.length },
     koniec: S.koniec, krok: S.koniec ? null : widokKroku(S),
   };

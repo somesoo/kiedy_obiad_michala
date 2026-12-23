@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
+<meta name="wersja" content="__WERSJA__">
 <title>Piątek, 23:47 – Centrum incydentu</title>
 <link rel="stylesheet" href="gra.css">
 <link rel="stylesheet" href="procedura.css">
@@ -101,13 +102,14 @@
           <ul id="t-playbook" class="trwa"></ul><button id="do-soara" class="przycisk"></button><p id="soar-login"></p>
           <ul id="zadania"></ul><p><button type="button" class="link" id="pomoc-soar">Ściąga: jak uruchomić zadanie</button></p></section>
       </div>
+      <section id="historia-tu" hidden></section>
       <section id="tasma" aria-label="Logi na żywo"><header><h2>Logi na żywo</h2><p id="tasma-ile"></p><button type="button" class="link" id="tasma-siem">Szukaj w nich</button></header><ol></ol></section>
     </div>
   </div>
 </div>
 
 <main id="wynik" hidden></main>
-<section id="okienko" role="status" aria-live="polite" hidden><div></div><button type="button">Dalej</button></section>
+<div id="okienko" hidden><section role="status" aria-live="polite"><span class="znak" aria-hidden="true"></span><div></div><button type="button">Dalej</button></section></div>
 <div id="dymek" role="status" aria-live="polite"></div>
 <dialog id="pytanie"><p></p><div><button value="nie">Wróć</button><button value="tak" class="glowny">Tak</button></div></dialog>
 <dialog id="haslo-soar"><form><p>Podaj hasło do gry, a SOAR otworzy się już zalogowany.</p><input name="haslo" type="password" autocomplete="current-password" aria-label="Hasło" required><p class="blad" role="alert"></p><div><button type="button" id="soar-nie">Wróć</button><button class="glowny">Otwórz SOAR</button></div></form></dialog>

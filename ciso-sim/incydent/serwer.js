@@ -135,6 +135,10 @@ const cialo = req => new Promise((ok, zle) => {
   req.on('end', () => { try { ok(d ? JSON.parse(d) : {}); } catch { zle(X.odmowa('to nie jest JSON', 400)); } });
   req.on('error', zle);
 });
+// Wersja ekranu. Po wdrożeniu otwarta karta pytała tylko o hasło i dalej działała na starym kodzie, więc nowości nie
+// było widać. Strona dostaje wersję w <meta>, a każda odpowiedź w nagłówku: gdy się różnią, karta wczytuje się od nowa.
+const PUBLIC = path.join(__dirname, 'public');
+const WERSJA = sha(fs.readdirSync(PUBLIC).filter(f => /\.(js|css|html|svg)$/.test(f)).sort().map(f => sha(fs.readFileSync(path.join(PUBLIC, f)))).join()).slice(0, 12);
 const PLIKI = { '/lo/': ['index.html', 'text/html'], '/lo/ranking': ['ranking.html', 'text/html'], '/lo/ranking.js': ['ranking.js', 'text/javascript'], '/lo/ranking.css': ['ranking.css', 'text/css'], '/lo/admin': ['admin.html', 'text/html'], '/lo/admin.js': ['admin.js', 'text/javascript'], '/lo/gra.js': ['gra.js', 'text/javascript'], '/lo/samouczek.js': ['samouczek.js', 'text/javascript'], '/lo/gra.css': ['gra.css', 'text/css'], '/lo/siem': ['siem.html', 'text/html'], '/lo/siem.js': ['siem.js', 'text/javascript'], '/lo/siem.css': ['siem.css', 'text/css'], '/lo/procedura': ['procedura.html', 'text/html'], '/lo/procedura.js': ['procedura.js', 'text/javascript'], '/lo/procedura.css': ['procedura.css', 'text/css'], '/lo/logo.png': ['logo.png', 'image/png'], '/lo/sciagi.js': ['sciagi.js', 'text/javascript'], '/lo/okna.js': ['okna.js', 'text/javascript'], '/lo/scena.svg': ['scena.svg', 'image/svg+xml'], ...Object.fromEntries(['szyld-300', 'szyld-700', 'tekst-400', 'tekst-600'].map(k => [`/lo/kroje/${k}.woff`, [`kroje/${k}.woff`, 'font/woff']])) };
 
 // Taśma z logami na ekranie gry: to samo, co właśnie poszło do SIEM-a, bez pytania SIEM-a co 3 sekundy za każdego gracza.
@@ -225,12 +229,14 @@ async function zSoara(req, id) {
 http.createServer(async (req, res) => {
   const url = req.url.split('?')[0];
   res.setHeader('cache-control', 'no-store');
+  res.setHeader('x-lo-wersja', WERSJA);
   try {
     if (req.method === 'GET' && PLIKI[url]) {
       const [f, typ] = PLIKI[url];
       res.setHeader('content-type', `${typ}; charset=utf-8`);
       res.setHeader('content-security-policy', "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
-      return res.end(fs.readFileSync(path.join(__dirname, 'public', f)));
+      const tresc = fs.readFileSync(path.join(PUBLIC, f));
+      return res.end(f === 'index.html' ? tresc.toString().replace('__WERSJA__', WERSJA) : tresc);
     }
     const pb = /^\/soar\/playbook\/([a-z-]+)$/.exec(url);
     const f = pb && req.method === 'POST' ? () => zSoara(req, pb[1]) : TRASY[`${req.method} ${url}`];

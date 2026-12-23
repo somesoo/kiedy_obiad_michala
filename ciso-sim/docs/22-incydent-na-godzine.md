@@ -99,7 +99,14 @@ jednym zdaniem. Zegar jeszcze stoi. Treść: `wprowadzenie` i `na_start` w scena
 **Okienko na środku** pojawia się, gdy skutek naprawdę zajdzie: dobra odpowiedź, zakończona rozmowa, wynik z SOAR-a. Zielone znaczy
 „załatwione". Złote pojawia się na podstawowym, gdy napastnikowi coś jeszcze zostało, np. po odcięciu jednego z dwóch komputerów, i mówi,
 **co się zmieniło, co zauważył napastnik i co mu zostało**. Zdania biorą się ze stanu silnika (`poPlaybooku`). Na zaawansowanym jest tylko sam skutek,
-bo ustalenie, ile wejść zostało, należy tam do gracza. Okienko nie blokuje gry; krótkie znika po 7 s.
+bo ustalenie, ile wejść zostało, należy tam do gracza. Okienko
+zostaje, dopóki gracz go nie zamknie (przycisk, Esc albo kliknięcie obok): wersja znikająca po 7 s ginęła, gdy ktoś patrzył w SIEM na drugim ekranie.
+Samo znika tylko „Zadanie ruszyło" po uruchomieniu czegoś w SOAR-ze.
+
+**Historia kroków** to te same wpisy, od najnowszego, z godziną i punktami; każdy da się rozwinąć. Na podstawowym jest pod bieżącym krokiem
+w przewodniku, na zaawansowanym pod trzema polami, a po grze przy wyniku.
+
+**Po wdrożeniu otwarta karta sama wczytuje nową wersję** (`x-lo-wersja` w odpowiedziach, `<meta name="wersja">` w stronie).
 
 ### Co i kiedy się pojawia
 

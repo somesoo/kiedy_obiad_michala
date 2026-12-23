@@ -411,7 +411,7 @@ test('procedura: nazwy zadań jak w SOAR-ze, wszystkie playbooki, nic z tego ata
 });
 test('okienko: połowa roboty mówi, co zostało i co zauważył napastnik, całość jest zielona', () => {
   for (const z of ZIARNA) {
-    const S = nowa('podstawowy', z), pb = (id, ...cele) => { const n = S.relacje.length; X.wykonaj(S, { op: 'playbook', id, cele }); X.przesun(S, S.t + 2.25); assert.equal(S.relacje.length, n + 1, 'cele uruchomione razem to jedno okienko'); return S.relacje.at(-1); };
+    const S = nowa('podstawowy', z), pb = (id, ...cele) => { const n = S.relacje.length; X.wykonaj(S, { op: 'playbook', id, cele }); assert.equal(S.relacje.at(-1).rodzaj, 'start'); X.przesun(S, S.t + 2.25); assert.equal(S.relacje.length, n + 2, 'cele uruchomione razem to jedno okienko'); return S.relacje.at(-1); };
     X.przesun(S, 1);
     let r = pb('blokada-konta', S.dane.adm); assert.equal(r.rodzaj, 'czesc'); assert.match(r.zostalo, /VPN/);
     r = pb('blokada-konta', 't.kos'); assert.match(r.napastnik, /^Nic\./); assert.equal(r.rodzaj, 'czesc');
@@ -421,7 +421,7 @@ test('okienko: połowa roboty mówi, co zostało i co zauważył napastnik, cał
     r = pb('izolacja-hosta', S.dane.stacja); assert.equal(r.rodzaj, 'dobrze'); assert.equal(r.zostalo, null);
   }
   const Z = nowa('zaawansowany'); X.przesun(Z, 1); X.wykonaj(Z, { op: 'playbook', id: 'izolacja-hosta', cele: ['ZAL-FS01'] }); X.przesun(Z, 3);
-  assert.equal(Z.relacje[0].napastnik, null); assert.ok(!Z.relacje[0].zostalo, 'na zaawansowanym gracz sam ustala, ile wejść zostało');
+  assert.equal(Z.relacje[1].napastnik, null); assert.ok(!Z.relacje[1].zostalo, 'na zaawansowanym gracz sam ustala, ile wejść zostało');
 });
 test('wprowadzenie i nazwy komputerów: historia nie zdradza ataku, a drugi krok to jedno zapytanie i jeden wpis', () => {
   const html = require('fs').readFileSync(require('path').join(__dirname, '../incydent/public/index.html'), 'utf8');
@@ -434,4 +434,19 @@ test('wprowadzenie i nazwy komputerów: historia nie zdradza ataku, a drugi krok
     assert.ok(new Set(S.logi.filter(l => l.source?.domain).map(l => l.source.domain)).size > 5, 'nazwę mają wszystkie logowania, nie tylko obce');
     assert.ok(!nowa('zaawansowany', z).logi.some(l => l.source?.domain));
   }
+});
+test('historia: każdy krok przewodnika zostawia dokładnie jeden wpis, dopiero po skutku, a koniec gry jej nie kasuje', () => {
+  const { prowadz } = require('../incydent/proba');
+  for (const z of ZIARNA.slice(0, 5)) {
+    const { S, kroki } = prowadz(z, 1.5), wpisy = X.widok(S).relacje.flatMap(r => r.kroki.map(k => k.tytul));
+    assert.equal(new Set(wpisy).size, wpisy.length, 'krok powtórzony');
+    for (const k of kroki.filter(k => !k.odmowa)) assert.ok(wpisy.includes(scen.prowadzenie.find(x => x.id === k.id).tytul), `${z}: brak ${k.id}`);
+    assert.ok(S.relacje.every(r => r.nazwa && r.co.length));
+  }
+  const S = nowa(); X.przesun(S, 1);
+  X.wykonaj(S, { op: 'playbook', id: 'odlacz-kopie', cele: [] });
+  assert.ok(!S.relacje.some(r => r.kroki.length), 'zlecone to jeszcze nie wykonane');
+  X.przesun(S, 3); assert.deepEqual(S.relacje.at(-1).kroki, [{ tytul: 'Ochroń kopie zapasowe', zostaje: 1 }]);
+  X.wykonaj(S, { op: 'pomin', id: 'konto' }); assert.deepEqual(X.widok(S).odlozone, ['Sprawdź, czyim kontem ktoś wszedł']);
+  X.wykonaj(S, { op: 'koniec' }); assert.ok(X.widok(S).relacje.every(r => r.t <= 3));
 });

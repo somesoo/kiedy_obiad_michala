@@ -41,10 +41,11 @@ module.exports = {
         wynik(S, z.id, `${h} odcięty od sieci. Tak samo zadziała to w grze.`, true, z.zrodlo);
       } },
   },
-  decyzje: { informatyk: { nazwa: 'Zadzwoń do informatyka', opis: 'Zapytaj, czy ktoś teraz używa komputera w sali szkoleń.', min: 0.5, kto: 'Informatyk',
+  decyzje: { informatyk: { nazwa: 'Zadzwoń do informatyka', opis: 'Zapytaj, czy ktoś teraz używa komputera w sali szkoleń.', min: 0.5, kto: 'Informatyk', po: 'Wiesz już, że nikomu nie zaszkodzisz. W grze też najpierw pytaj, potem odcinaj.',
     skutek: () => 'Sala jest zamknięta od szesnastej, nikogo tam nie ma. Możesz go odciąć, nikomu nie zaszkodzisz.' } },
   ustalenia: { konto: { pytanie: `Jakie konto zalogowało się na ${KOMPUTER}?`, sprawdz: (S, o) => o.toLowerCase().split('\\').pop() === S.dane.konto, po: 'Zgadza się. W grze odpowiadasz dokładnie tak samo.',
     podpowiedzi: ['Wklej w SIEM-ie zapytanie z przewodnika. Wynik będzie jeden.', S => `W polu user.name stoi ${S.dane.konto}.`] } },
+  poPlaybooku: (S, id, cele) => ({ tytul: 'Dobrze zrobione!', co: [`${cele[0]} jest odcięty od sieci. Takie okienko zobaczysz w grze po każdym wykonanym zadaniu.`] }),
   zasady: [], skutki: () => ({}), debrief: () => ({ prawda: [], pytania: [] }),
   KOMPUTER,
 };

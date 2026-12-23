@@ -8,9 +8,12 @@ const el = (tag, cechy = {}, ...dzieci) => {
   return e;
 };
 let stan = null, widok = null, zegarOd = 0;
+const WERSJA = $('meta[name=wersja]').content;
 
 async function api(metoda, sciezka, dane) {
   const r = await fetch(`api/${sciezka}`, { method: metoda, headers: dane ? { 'content-type': 'application/json' } : {}, body: dane && JSON.stringify(dane) });
+  const w = r.headers.get('x-lo-wersja');
+  if (w && w !== WERSJA) { location.reload(); return new Promise(() => {}); }   // wdrożono nową wersję: stan gry jest na serwerze, nic nie ginie
   const j = await r.json().catch(() => ({ blad: 'Serwer gry nie odpowiada.' }));
   if (!r.ok) throw Object.assign(new Error(j.blad), { kod: r.status });
   return j;
@@ -110,35 +113,61 @@ const pokoje = uslugi => uslugi.map(u => {
 });
 
 // ── OKIENKO NA ŚRODKU: co się udało, co się zmieniło i co zauważył napastnik ──
-// Nie blokuje gry i nie zabiera fokusu, bo zegar płynie, a gracz może właśnie coś wpisywać. Samo znika tylko wtedy,
-// gdy jest krótkie: wiadomość o tym, co zauważył napastnik, trzeba zdążyć przeczytać. Reszta czeka w kolejce.
+// Zostaje, dopóki gracz go nie zamknie: SIEM i SOAR są w innych oknach, więc znikające samo łatwo przegapić. Samo
+// znika tylko „zadanie ruszyło". Fokusu nie zabiera, bo ktoś może właśnie coś wpisywać.
 let relacjeDo = 0, okienka = [], okienkoT;
 function noweOkienka(g) {
-  okienka.push(...g.relacje.slice(relacjeDo)); relacjeDo = Math.max(relacjeDo, g.relacje.length);
-  if ($('#okienko').hidden) pokazOkienko(); else ileOkienek();
+  const nowe = g.relacje.slice(relacjeDo).filter(r => !r.cicho); relacjeDo = Math.max(relacjeDo, g.relacje.length);
+  // Wynik już jest, więc zapowiedź „ruszyło" nic nie wnosi.
+  okienka = [...okienka, ...nowe].filter((r, i, l) => r.rodzaj !== 'start' || !l.slice(i + 1).some(x => x.rodzaj !== 'start' && x.nazwa === r.nazwa));
+  if ($('#okienko').hidden || (nowe.length && $('#okienko').className === 'start')) pokazOkienko(); else ileOkienek();
 }
 const ileOkienek = () => { $('#okienko button').textContent = okienka.length ? `Dalej (jeszcze ${okienka.length})` : 'Dalej'; };
+const akapity = (tytul, l) => (l.length ? [tytul && el('h3', {}, tytul), ...l.map(t => el('p', {}, t))] : []).filter(Boolean);
+const trescRelacji = r => [...akapity(r.napastnik ? 'Co się zmieniło' : null, r.co), ...akapity('Co zauważył napastnik', [r.napastnik, r.zostalo].filter(Boolean))];
 function pokazOkienko() {
   clearTimeout(okienkoT);
   const o = $('#okienko'), r = okienka.shift();
   o.hidden = !r;
   if (!r) return;
   o.className = r.rodzaj;
-  const akapity = (tytul, l) => (l.length ? [tytul && el('h3', {}, tytul), ...l.map(t => el('p', {}, t))] : []);
-  o.querySelector('div').replaceChildren(el('h2', {}, r.tytul), ...[...akapity(r.napastnik ? 'Co się zmieniło' : null, r.co), ...akapity('Co zauważył napastnik', [r.napastnik, r.zostalo].filter(Boolean)), ...akapity(r.dalej ? 'Co dalej' : null, r.dalej ? [r.dalej] : [])].filter(Boolean));
+  o.querySelector('.znak').textContent = { dobrze: '✓', czesc: '!', start: '…' }[r.rodzaj];
+  const k = stan.gra?.krok, zamkniete = r.kroki.length > 0, dalej = r.dalej || (zamkniete && k?.id && k.tytul);
+  o.querySelector('div').replaceChildren(el('h2', {}, zamkniete && r.rodzaj === 'dobrze' ? 'Zadanie wykonane!' : r.tytul), ...r.kroki.map(x => el('p', { className: 'ktore' }, x.tytul)), ...trescRelacji(r), ...akapity(r.dalej ? 'Co dalej' : 'Następny krok', dalej ? [dalej] : []));
   ileOkienek();
-  if (!r.napastnik && !r.zostalo && r.rodzaj === 'dobrze') okienkoT = setTimeout(pokazOkienko, 7000);
+  if (r.rodzaj === 'start') okienkoT = setTimeout(pokazOkienko, 5000);
 }
 function zamknijOkienka() { okienka = []; clearTimeout(okienkoT); $('#okienko').hidden = true; }
-$('#okienko button').onclick = pokazOkienko;
+$('#okienko').onclick = e => { if (e.target === $('#okienko') || e.target.tagName === 'BUTTON') pokazOkienko(); };
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#okienko').hidden && !document.querySelector('dialog[open]')) pokazOkienko(); });
+
+// ── HISTORIA KROKÓW: te same wpisy co w okienkach, od najnowszego, każdy da się rozwinąć ──
+// Jeden węzeł na całą grę: przewodnik rysuje się od nowa i tylko go sobie dokłada, więc rozwinięte wiersze zostają.
+const historia = el('section', { id: 'historia' });
+let historiaOdcisk = '';
+const wierszHistorii = r => {
+  const punkty = r.kroki.length ? `punkty: ${Math.round(100 * r.kroki.reduce((a, k) => a + k.zostaje, 0) / r.kroki.length)}%` : null;
+  const d = el('details', { className: r.rodzaj }, el('summary', {}, el('span', { className: 'znak', 'aria-hidden': 'true' }, r.rodzaj === 'czesc' ? '!' : '✓'), el('b', {}, r.kroki.map(k => k.tytul).join(', ') || r.nazwa), el('time', {}, stan.gra.poziom === 'samouczek' ? '' : godzina(r.t))),
+    ...trescRelacji(r), punkty && el('p', { className: 'punkty-kroku' }, punkty));
+  d.dataset.n = r.n; return d;
+};
+const wpisyHistorii = g => g.relacje.filter(r => r.rodzaj !== 'start').reverse();
+function rysujHistorie(g) {
+  const o = JSON.stringify([g.relacje.length, g.trwa.map(x => x.co), g.odlozone, stan.gra.start]);
+  if (o === historiaOdcisk) return;
+  historiaOdcisk = o;
+  const otwarte = new Set([...historia.querySelectorAll('details[open]')].map(d => d.dataset.n)), wpisy = wpisyHistorii(g).map(wierszHistorii);
+  for (const d of wpisy) d.open = otwarte.has(d.dataset.n);
+  const trwa = g.trwa.filter(x => x.rodzaj !== 'trop').map(x => el('p', { className: 'w-toku' }, el('span', { className: 'znak', 'aria-hidden': 'true' }, '…'), el('b', {}, x.co[0].toUpperCase() + x.co.slice(1)), 'trwa'));
+  historia.replaceChildren(el('h2', {}, `Historia kroków${wpisy.length ? ` (${wpisy.length})` : ''}`), ...trwa, ...wpisy, ...(g.odlozone.length ? [el('p', { className: 'odlozone' }, `Na później: ${g.odlozone.join(', ')}`)] : []), ...(trwa.length || wpisy.length ? [] : [el('p', { className: 'odlozone' }, 'Tu pojawi się wszystko, co zrobisz.')]));
+}
 
 let odcisk = '', ileZadan = -1;
 function gra(s) {
   const g = s.gra;
   const uczy = g.poziom === 'samouczek';
   if (pokaz('gra')) {
-    odcisk = ''; ileZadan = -1; sprawdzSoar();
+    odcisk = ''; ileZadan = -1; historiaOdcisk = ''; historia.replaceChildren(); sprawdzSoar();
     relacjeDo = g.relacje.length;   // po odświeżeniu strony nie pokazujemy starych okienek od nowa
     $('#soar-login').textContent = soarTuz() ? 'Otworzy się w nowej karcie, już zalogowany.' : `Zaloguj się jako ${s.soar.login}, hasło to samo.`;
     $('#poziom').textContent = uczy ? 'Ćwiczenie' : `Poziom: ${s.scenariusz.poziomy.find(p => p.id === g.poziom).nazwa.toLowerCase()}`;
@@ -153,6 +182,9 @@ function gra(s) {
   $('#opoznienie').textContent = g.opoznienie.length ? `${g.opoznienie.map(k => k.toUpperCase()).join(' i ')} chwilowo nie odpowiada. Nic nie zginie: dane dojdą, gdy wróci.` : '';
   ustalenia(g.ustalenia);
   przewodnik(g);
+  rysujHistorie(g);
+  $('#historia-tu').hidden = !!g.krok || uczy;
+  if (!g.krok && !uczy && historia.parentNode !== $('#historia-tu')) $('#historia-tu').append(historia);
   wskazPole(g);
   noweOkienka(g);
   // Reszta przerysowuje się tylko przy zmianie, żeby nie gubić fokusu i zaznaczenia.
@@ -256,7 +288,7 @@ function wynik(s) {
     el('section', { className: 'szpital', 'aria-label': 'Szpital na koniec' }, el('ul', { className: 'budynek' }, ...pokoje(s.gra.uslugi))),
     el('div', { className: 'dwie' },
       el('section', {}, el('h2', {}, 'Co zadecydowało'), el('ul', { className: 'zasady' }, ...k.zasady.filter(z => z.czesc !== null).map(z => { const [kl, tx] = ocena(z); return el('li', { className: kl }, el('span', { className: 'ocena' }, tx), el('div', {}, el('b', {}, z.tytul), el('p', {}, z.dlaczego))); }))),
-      el('section', {}, el('h2', {}, 'Co naprawdę się stało'), el('ol', { className: 'prawda' }, ...k.debrief.prawda.map(x => el('li', {}, x))),
+      el('section', {}, el('h2', {}, 'Twoje kroki'), el('div', { className: 'historia' }, ...wpisyHistorii(s.gra).reverse().map(wierszHistorii)), el('h2', {}, 'Co naprawdę się stało'), el('ol', { className: 'prawda' }, ...k.debrief.prawda.map(x => el('li', {}, x))),
         el('h2', {}, 'Do rozmowy w zespole'), el('ul', { className: 'pytania' }, ...k.debrief.pytania.map(x => el('li', {}, x))),
         el('button', { className: 'glowny', onclick: () => { nowa = true; przyjmij(stan); } }, 'Zagraj jeszcze raz'))));
 }
