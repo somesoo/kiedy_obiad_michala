@@ -48,7 +48,8 @@ function poczekalnia(s) {
   pokaz('poczekalnia');
   $('#poziomy').replaceChildren(el('section', { className: 'poziom nauka' }, el('h2', {}, 'Pierwszy raz? Samouczek'), el('p', {}, 'Próbny alarm na prawdziwych narzędziach: jeden telefon, jedno zapytanie w SIEM-ie, jedno zadanie w SOAR-ze. Bez zegara i bez oceny.'),
     el('button', { onclick: () => zacznij('samouczek') }, 'Przećwicz narzędzia')), ...s.scenariusz.poziomy.map(p => el('section', { className: 'poziom' }, el('h2', {}, p.nazwa), el('p', {}, p.opis),
-    el('button', { className: 'glowny', onclick: () => wprowadzenie(p) }, 'Zacznij dyżur'))));
+    p.zostalo ? el('button', { className: 'glowny', onclick: () => wprowadzenie(p) }, 'Zacznij dyżur') : el('p', {}, el('b', {}, 'Ta gra jest już za Tobą.'), ' Kolejną może przyznać osoba prowadząca.'))),
+    ...(s.gra?.koniec && s.gra.poziom !== 'samouczek' ? [el('section', { className: 'poziom' }, el('h2', {}, 'Twoja ostatnia gra'), el('p', {}, 'Wynik, przebieg i to, co naprawdę się stało.'), el('button', { onclick: () => { nowa = false; przyjmij(stan); } }, 'Zobacz wynik'))] : []));
 }
 // Historia przed startem: zegar jeszcze stoi, więc można ją spokojnie przeczytać albo opowiedzieć w sali.
 function wprowadzenie(p) {
@@ -59,12 +60,12 @@ function wprowadzenie(p) {
   $('#narzedzia').replaceChildren(...w.narzedzia.map(n => el('li', {}, el('h3', {}, n.nazwa, el('span', {}, n.jak)), el('p', {}, n.tekst))));
   $('#o-rozmowach').hidden = !p.rozmowy;
   if (p.rozmowy) { $('#o-rozmowach h2').textContent = p.rozmowy.tytul; $('#o-rozmowach dl').replaceChildren(...p.rozmowy.punkty.map(([a, b]) => el('div', {}, el('dt', {}, a), el('dd', {}, b)))); }
-  $('#na-start').textContent = p.na_start;
+  $('#na-start').textContent = `${p.na_start} ${p.zostalo === 1 ? 'Na tym poziomie masz jedno podejście.' : `Na tym poziomie zostały Ci podejścia: ${p.zostalo}.`}`;
   const b = $('#zaczynam'); b.disabled = false; b.textContent = 'Zaczynam dyżur'; b.onclick = () => zacznij(p.id);
 }
 $('#do-poziomow').onclick = () => poczekalnia(stan);
 async function zacznij(poziom) {
-  if (stan.gra && stan.gra.poziom !== 'samouczek' && !await zapytaj('Nowa gra czyści Twoje logi w SIEM-ie i zamyka poprzednią sprawę w SOAR-ze. Zacząć?')) return;
+  if (stan.gra && stan.gra.poziom !== 'samouczek' && !await zapytaj('Nowa gra skasuje logi poprzedniej z SIEM-u, więc najpierw je przejrzyj. Sprawa w SOAR-ze zostanie. Zacząć?')) return;
   // Od razu po kliknięciu, przed pierwszym żądaniem: później przeglądarka nie pozwoli otworzyć okienka.
   if (stan.scenariusz.poziomy.find(p => p.id === poziom)?.rozmowy) otworzTelefon();
   const p = document.querySelectorAll('#poziomy button, #zaczynam'); p.forEach(b => { b.disabled = true; b.textContent = 'Przygotowuję szpital…'; });
@@ -291,7 +292,7 @@ function tik() {
 setInterval(tik, 1000);
 
 const ulamek = x => String(x).replace('.', ',');
-const nowaGra = () => el('button', { onclick: () => { nowa = true; przyjmij(stan); } }, 'Zagraj jeszcze raz');
+const nowaGra = () => el('button', { onclick: () => { nowa = true; przyjmij(stan); } }, 'Wróć do wyboru poziomu');
 function wynik(s) {
   if (!pokaz('wynik')) return;
   zamknijTelefon();
@@ -302,7 +303,9 @@ function wynik(s) {
       el('div', {}, el('p', { className: 'firma' }, k.powod === 'czas' ? 'Minęła godzina, dyżur zakończony' : `Dyżur zakończony o ${godzina(k.t)}`), el('h1', {}, k.obrona >= 80 ? 'Szpital działa' : k.obrona >= 50 ? 'Udało się, ale nie bez strat' : 'Ciężka noc'),
         k.samodzielnosc !== null && el('p', {}, k.samodzielnosc === 1 ? 'Bez wskazówek, więc cały wynik jest Twój.' : `Obrona szpitala: ${k.obrona} na 100. Po odliczeniu wskazówek zostaje z tego ${Math.round(k.samodzielnosc * 100)}%.`),
         k.punkty && el('p', {}, `Bezpieczeństwo szpitala: ${Math.round(k.punkty.obrona)} z ${k.punkty.z.obrona}. Śledztwo: ${Math.round(k.punkty.sledztwo)} z ${k.punkty.z.sledztwo}.${k.punkty.kary ? ` Kary: −${ulamek(k.punkty.kary)}.` : ''}${k.punkty.podpowiedzi ? ` Podpowiedzi: −${ulamek(k.punkty.podpowiedzi)}.` : ''}`),
-        el('div', { className: 'co-dalej' }, el('a', { className: 'przycisk glowny', href: `ranking#${encodeURIComponent(s.gracz)}` }, 'Przejdź do rankingu'), nowaGra())),
+        el('div', { className: 'co-dalej' }, el('a', { className: 'przycisk glowny', href: `ranking#${encodeURIComponent(s.gracz)}` }, 'Przejdź do rankingu'), nowaGra()),
+        el('p', {}, 'Twoje logi i sprawa zostają do przejrzenia, tylko do odczytu, aż zaczniesz następną grę.'),
+        el('div', { className: 'co-dalej' }, el('button', { type: 'button', onclick: () => otworzSiem() }, 'Przejrzyj logi w SIEM-ie'), el('button', { type: 'button', onclick: () => otworzSoar() }, 'Przejrzyj sprawę w SOAR-ze'))),
       el('dl', {}, ...Object.entries(k.skutki).flatMap(([a, b]) => [el('dt', {}, a), el('dd', {}, b)]))),
     el('section', { className: 'szpital', 'aria-label': 'Szpital na koniec' }, el('ul', { className: 'budynek' }, ...pokoje(s.gra.uslugi))),
     el('div', { className: 'dwie' },

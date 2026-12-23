@@ -26,7 +26,7 @@ function zapisz(plik, dane, wlasciciel, surowe = false) {
 const skrot = (haslo, sol) => crypto.scryptSync(haslo, sol, 32).toString('hex');
 
 module.exports = dane => {
-  const k = {}; for (const n of ['zgloszenia', 'kolejka', 'wyniki']) k[n] = path.join(dane, n);
+  const k = {}; for (const n of ['zgloszenia', 'kolejka', 'wyniki', 'dodatkowe']) k[n] = path.join(dane, n);
   const plik = nick => path.join(k.zgloszenia, `${nick}.json`);
   const wKatalogu = d => { try { return fs.readdirSync(d); } catch (e) { if (e.code === 'ENOENT') return []; throw e; } };
   const jsony = d => wKatalogu(d).filter(f => f.endsWith('.json')).map(f => czytaj(path.join(d, f), null)).filter(Boolean);
@@ -73,10 +73,23 @@ module.exports = dane => {
   }
   const usunGracza = nick => {
     for (const f of wKatalogu(k.wyniki)) if (f.endsWith('.json') && czytaj(path.join(k.wyniki, f), {}).gracz === nick) fs.rmSync(path.join(k.wyniki, f), { force: true });
-    for (const f of [plik(nick), path.join(k.kolejka, nick)]) fs.rmSync(f, { force: true });
+    for (const f of [plik(nick), path.join(k.kolejka, nick), path.join(k.dodatkowe, `${nick}.json`)]) fs.rmSync(f, { force: true });
   };
-  return { gracze, admini, zgloszenie, stanKonta, zgloszenia: () => jsony(k.zgloszenia).sort((a, b) => a.kiedy - b.kiedy), ustaw, zglos, zatwierdz, odrzuc, zanotuj, usunGracza,
-    wyniki: () => jsony(k.wyniki), kolejka: () => wKatalogu(k.kolejka).filter(n => NICK.test(n)), zKolejki: nick => fs.rmSync(path.join(k.kolejka, nick), { force: true }) };
+  // Plik wyniku nigdy się nie zmienia, więc czytamy go raz. Ranking na ekranie w sali odpytuje je bez przerwy.
+  const znane = new Map();
+  const wyniki = () => {
+    const f = wKatalogu(k.wyniki).filter(x => x.endsWith('.json')), sa = new Set(f);
+    for (const x of znane.keys()) if (!sa.has(x)) znane.delete(x);
+    for (const x of f) if (!znane.has(x)) { const w = czytaj(path.join(k.wyniki, x), null); if (w) znane.set(x, w); }
+    return [...znane.values()];
+  };
+  // Ile gier na danym poziomie zostało. Domyślnie `limit`, a więcej tylko z ręki prowadzącego. Liczą się te same podejścia co
+  // w rankingu, więc przerwana gra też, a samouczek i pomyłka przy wyborze poziomu nie.
+  const dodatkowe = nick => (NICK.test(nick) ? czytaj(path.join(k.dodatkowe, `${nick}.json`), {}) : {});
+  const zostalo = (nick, poziom, limit) => Math.max(0, limit + (dodatkowe(nick)[poziom] || 0) - wyniki().filter(w => w.gracz === nick && w.poziom === poziom).length);
+  function dodajGre(nick, poziom) { fs.mkdirSync(k.dodatkowe, { recursive: true }); const d = dodatkowe(nick); zapisz(path.join(k.dodatkowe, `${nick}.json`), { ...d, [poziom]: (d[poziom] || 0) + 1 }); }
+  return { zostalo, dodajGre, gracze, admini, zgloszenie, stanKonta, zgloszenia: () => jsony(k.zgloszenia).sort((a, b) => a.kiedy - b.kiedy), ustaw, zglos, zatwierdz, odrzuc, zanotuj, usunGracza,
+    wyniki, kolejka: () => wKatalogu(k.kolejka).filter(n => NICK.test(n)), zKolejki: nick => fs.rmSync(path.join(k.kolejka, nick), { force: true }) };
 };
 
 // Ranking jednego poziomu. Liczy się najlepszy wynik, a pierwsze podejście widać obok. Remis

@@ -9,7 +9,7 @@ async function api(metoda, sciezka, dane) {
   return j;
 }
 const STANY = { zakladam: 'Zakładam konto, zwykle 1–2 minuty', blad: 'Nie udało się. Szczegóły na maszynie: journalctl -u lo-gra-konta' };
-const ruch = async (co, nicki) => { try { rysuj(await api('POST', `admin/${co}`, { nicki })); } catch (e) { $('#info').textContent = e.message; } };
+const ruch = async (co, nicki, wiecej = {}) => { try { rysuj(await api('POST', `admin/${co}`, { nicki, ...wiecej })); } catch (e) { $('#info').textContent = e.message; } };
 function rysuj(s) {
   $('#tresc').hidden = $('#wyloguj').hidden = false; $('#info').textContent = '';
   const o = JSON.stringify(s); if (o === odcisk) return; odcisk = o;
@@ -19,7 +19,9 @@ function rysuj(s) {
     el('span', {}, STANY[z.stan] || `Zgłoszenie z ${new Date(z.kiedy).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })}`),
     ...(z.stan === 'zakladam' ? [] : [el('button', { className: 'glowny', onclick: () => ruch('zatwierdz', [z.nick]) }, z.stan === 'blad' ? 'Spróbuj ponownie' : 'Zatwierdź'), el('button', { onclick: () => ruch('odrzuc', [z.nick]) }, 'Odrzuć')]))));
   if (!s.zgloszenia.length) $('#zgloszenia').append(el('p', {}, 'Nikt nie czeka. Nowe zgłoszenia pojawią się tu same.'));
-  $('#gracze').replaceChildren(...s.gracze.map(g => el('div', { className: 'wiersz' }, el('b', {}, g.nick), el('span', {}, !g.gra ? 'Jeszcze nie grał(a)' : g.gra.poziom === 'samouczek' ? (g.gra.koniec ? 'Po samouczku' : 'W samouczku') : g.gra.koniec ? `Poziom ${g.gra.poziom}, wynik ${g.gra.wynik}` : `Gra, poziom ${g.gra.poziom}, minuta ${g.gra.t} z 60`))));
+  $('#gracze').replaceChildren(...s.gracze.map(g => el('div', { className: 'wiersz' }, el('b', {}, g.nick), el('span', {}, !g.gra ? 'Jeszcze nie grał(a)' : g.gra.poziom === 'samouczek' ? (g.gra.koniec ? 'Po samouczku' : 'W samouczku') : g.gra.koniec ? `Poziom ${g.gra.poziom}, wynik ${g.gra.wynik}` : `Gra, poziom ${g.gra.poziom}, minuta ${g.gra.t} z 60`),
+    el('span', {}, `Zostało gier: podstawowy ${g.zostalo.podstawowy}, zaawansowany ${g.zostalo.zaawansowany}`),
+    ...[['podstawowy', '+1 podstawowy'], ['zaawansowany', '+1 zaawansowany']].map(([poziom, nazwa]) => el('button', { onclick: () => ruch('gra', [g.nick], { poziom }) }, nazwa)))));
   if (!s.gracze.length) $('#gracze').append(el('p', {}, 'Nie ma jeszcze żadnego gracza.'));
 }
 async function odswiez() {

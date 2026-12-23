@@ -80,11 +80,15 @@ const wpis = (api, zadanie, tekst) => api('POST', `/api/v1/task/${zadanie}/log`,
 
 // Nowa gra: poprzednie sprawy zamykamy (to notatki gracza, nie kasujemy ich), a niepodjęte alerty
 // poprzednich sesji oznaczamy jako przeczytane, żeby nie mieszały się z nowymi.
-async function archiwizuj(api) {
+async function archiwizuj(api, summary = 'Poprzednia gra') {
   const sprawy = await zapytanie(api, { _name: 'listCase' }, { _name: 'filter', _field: 'status', _value: 'Open' });
-  for (const c of sprawy) await api('PATCH', `/api/v1/case/${c._id}`, { status: 'Resolved', resolutionStatus: 'Other', impactStatus: 'NotApplicable', summary: 'Poprzednia gra', tags: [...new Set([...(c.tags || []), 'lo-archiwum'])] });
+  for (const c of sprawy) await api('PATCH', `/api/v1/case/${c._id}`, { status: 'Resolved', resolutionStatus: 'Other', impactStatus: 'NotApplicable', summary, tags: [...new Set([...(c.tags || []), 'lo-archiwum'])] });
   const alerty = await zapytanie(api, { _name: 'listAlert' }, { _name: 'filter', _field: 'read', _value: false });
   for (const a of alerty) await api('POST', `/api/v1/alert/${a._id}/read`, {});
 }
 
-module.exports = { klient, zapytanie, zeSprawy, alert, zadanie, oznacz, uruchom, cele, wpis, archiwizuj, szablon };
+// Po grze gracz dostaje w swojej organizacji profil tylko do odczytu, a przy następnej znów analityka.
+const dostep = (api, G, profile) => api('PATCH', `/api/v1/user/${G.login}`, { organisation: G.org, profile });
+async function tylkoOdczyt(api, G, podsumowanie) { await archiwizuj(api, podsumowanie); await dostep(api, G, 'read-only'); }
+
+module.exports = { dostep, tylkoOdczyt, klient, zapytanie, zeSprawy, alert, zadanie, oznacz, uruchom, cele, wpis, archiwizuj, szablon };

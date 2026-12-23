@@ -48,6 +48,15 @@ async function przygotuj(es, gracz, osobne = false) {
   await Promise.all([...(osobne ? INDEKSY : ['siem']), 'alerty'].map(co => es('PUT', `/${indeks(gracz, co)}`, SZABLON.template)));
 }
 
+// Koniec gry: gracz może przeglądać swoje logi, ale nikt, także gra, już w nich nic nie zmieni. Blokada dotyczy zapisu
+// dokumentów, a nie samego indeksu, więc nowa gra nadal może go skasować. Odświeżanie przestaje być potrzebne.
+async function tylkoOdczyt(es, gracz, osobne = false) {
+  for (const co of [...(osobne ? INDEKSY : ['siem']), 'alerty']) {
+    await es('POST', `/${indeks(gracz, co)}/_refresh`);
+    await es('PUT', `/${indeks(gracz, co)}/_settings`, { index: { refresh_interval: '-1', blocks: { write: true } } });
+  }
+}
+
 // `_id` wynika z sesji i numeru, więc ponowiona wysyłka (restart, zerwane połączenie) nie robi duplikatów.
 async function wyslij(es, sesja, co, wpisy) {
   for (let i = 0; i < wpisy.length; i += 2000) {
@@ -73,4 +82,4 @@ async function szukaj(es, gracz, q, minuty, zrodlo = null, osobne = false) {
 }
 const alertDoSiem = a => ({ t: a.t, n: a.n, event: { kind: 'alert', module: 'reguly', dataset: 'reguly.alert', severity: a.waga }, rule: { name: a.tytul }, message: a.opis });
 
-module.exports = { klient, przygotuj, wyslij, szukaj, ZRODLA, INDEKSY, WSZYSTKIE, gdzie, alertDoSiem, indeks, dokument, SZABLON };
+module.exports = { klient, przygotuj, tylkoOdczyt, wyslij, szukaj, ZRODLA, INDEKSY, WSZYSTKIE, gdzie, alertDoSiem, indeks, dokument, SZABLON };

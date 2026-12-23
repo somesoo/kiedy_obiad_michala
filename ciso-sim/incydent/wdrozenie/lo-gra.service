@@ -8,10 +8,10 @@ User=lo-gra
 Group=lo-gra
 EnvironmentFile=/etc/lo-gra/lo-gra.env
 WorkingDirectory=/opt/lo-gra
-ExecStart=/usr/bin/node --max-old-space-size=160 /opt/lo-gra/incydent/serwer.js
+ExecStart=/usr/bin/node --max-old-space-size=256 /opt/lo-gra/incydent/serwer.js
 Restart=on-failure
 RestartSec=5
-MemoryMax=300M
+MemoryMax=450M
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes

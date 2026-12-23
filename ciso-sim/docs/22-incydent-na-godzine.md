@@ -251,14 +251,20 @@ lo-gra usun ala       # kasuje wszystko, co dotyczy tego gracza
   `journalctl -u lo-gra-konta`, a w panelu jest „Spróbuj ponownie".
 - **Rejestracja bez zatwierdzania:** `LO_AUTO_ZGODA=1` w `/etc/lo-gra/lo-gra.env` i `systemctl restart lo-gra`. Gracz widzi od razu
   „Tworzę Twoje konto" z paskiem. Włączaj tylko w zamkniętej sieci, bo każda rejestracja zakłada konta w SIEM-ie i SOAR-ze
-  (limit: 30 na godzinę z jednego adresu). Naraz tworzy się 10 kont, reszta czeka w kolejce. Nieudane konto ponawia się w `/lo/admin`.
+  (limit: 100 na godzinę z jednego adresu, bo cała sala wychodzi zwykle spod jednego). Naraz tworzy się 10 kont, reszta czeka w kolejce. Nieudane konto ponawia się w `/lo/admin`.
 - **Ranking:** `/lo/ranking` otwórz na ekranie w sali (F11). Nie wymaga logowania, więc widzi go każdy w sieci. Pokazuje
   najlepszy wynik, liczbę podejść i wynik pierwszego, bo za drugim razem gracz zna fabułę, a na podstawowym także liczbę gotowych rozwiązań. Przerwana gra liczy się jako
   podejście, samouczek nie. `lo-gra usun` kasuje też wyniki gracza.
 - `lo-gra dodaj` nadal działa, gdy chcesz założyć konto ręcznie. Logserver wczytuje nowe role co około minutę i instalator na to czeka.
 - Nowa gra czyści logi gracza i zamyka jego poprzednią sprawę. Za każdym razem inne są konta,
   stacja, adresy i nazwy plików, więc odpowiedzi nie da się przekazać dalej.
-- Licencja SOAR-a obejmuje 10 **jednoczesnych** zalogowań. Kont może być więcej.
+- **Jedna gra na poziom.** Konto ma jedno podejście na podstawowym i jedno na zaawansowanym, a samouczek bez ograniczeń. Dodatkowe daje prowadzący
+  w `/lo/admin` („+1 podstawowy", „+1 zaawansowany"). Przerwana gra się liczy, a pomyłka przy wyborze poziomu (do 2 minut i bez żadnego ruchu) nie.
+  Domyślną liczbę zmienia `LO_LIMIT_GIER` w pliku środowiska.
+- **Po grze** gracz ogląda swoje logi i sprawę tylko do odczytu: indeksy dostają blokadę zapisu, a jego konto w SOAR-ze profil `read-only`.
+  Następna gra przywraca profil analityka i kasuje logi poprzedniej z SIEM-u (zamknięta sprawa w SOAR-ze zostaje).
+- **Ilu graczy naraz:** cel to 30 na podstawowym i 20 na zaawansowanym. Sama gra zajmuje wtedy ok. 80 MB i 8% rdzenia (pomiar z atrapą SIEM-u i SOAR-a).
+  Licencje SIEM-u i SOAR-a muszą pozwalać na tyle **jednoczesnych** zalogowań. Starty idą po 8 naraz, reszta czeka chwilę w kolejce.
 - Restart usługi w trakcie gry jest bezpieczny: sesja odtwarza się z listy ruchów, a dane dochodzą.
   Zegar jednak płynie dalej. Trzeba się ponownie zalogować do `/lo/`.
 - Dobry plan: 10 min wprowadzenia, 60 min gry, 20 min rozmowy na pytaniach z ekranu wyniku.
@@ -337,6 +343,8 @@ SOAR, zadanie → RunWorkflow → n8n (router gracza → playbook)
 
 - **Silnik jest deterministyczny**: ziarno + lista ruchów = ta sama gra. Zdarzenia powstają dopiero,
   gdy zajdą, więc w SIEM-ie nie da się podejrzeć przyszłości.
+- **W pamięci jest tylko to, co potrzebne.** Wysłany log jest zapominany (zostaje 200 ostatnich i te, z których korzystają wskazówki: `pamietaj`
+  w scenariuszu). Zakończona gra leży na dysku razem z ekranem wyniku, więc restart jej nie wczytuje. Logi idą porcjami po 1000, najwyżej cztery naraz.
 - **Kursory wysyłki rosną po udanym zapisie**, a dokumenty mają stałe identyfikatory. Awaria SIEM-a
   albo SOAR-a niczego nie gubi i nie dubluje.
 - **Rozdzielenie graczy**: osobna organizacja w SOAR-ze, osobna rola w SIEM-ie, osobny klucz

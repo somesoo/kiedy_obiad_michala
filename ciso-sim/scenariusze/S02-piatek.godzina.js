@@ -706,7 +706,10 @@ module.exports = {
     raz('dfir', S.dfirT && S.t >= S.dfirT, 'Zespół reagowania', S.pz.wersje && S.wejscia.every(w => zamkniete(S, w)) ? 'Przejrzeliśmy logi. Obce wejścia przez VPN macie już zamknięte, dobrze. Sprawdźcie jeszcze, czy nic nie zostało na serwerze kopii.' : !S.pz.wersje && S.konta.has(S.dane.dostawca) ? 'Przejrzeliśmy logi. Konto serwisu HIS macie już wyłączone, dobrze. Sprawdźcie jeszcze, czy nic nie zostało na serwerze kopii.' : 'Przejrzeliśmy logi. Zanim uznacie, że to koniec, popatrzcie, kto i skąd wchodził dziś przez VPN.', 'odpowiedz');
     if (!S.pz.sprawa) for (const f of FALSZYWE) { S.falsz ??= new Set(); if (!S.falsz.has(f.id) && S.t >= f.t && (!f.gdy || f.gdy(S))) { S.falsz.add(f.id); const x = typeof f.alert === 'function' ? { ...f, ...f.alert(S) } : f; f.logi?.(S); alert(S, x); } }
   },
-  playbooki: PLAYBOOKI, zadania: ZADANIA, decyzje: DECYZJE, ustalenia: USTALENIA, zasady: ZASADY, poPlaybooku, prowadzenie: PROWADZENIE, dzwonki: ROZMOWY.DZWONKI, sztab: ROZMOWY.SZTAB, czat: ROZMOWY.CZAT, uslugi,
+  playbooki: PLAYBOOKI, zadania: ZADANIA, decyzje: DECYZJE, ustalenia: USTALENIA, zasady: ZASADY, poPlaybooku, prowadzenie: PROWADZENIE,
+  // Logi, z których korzystają wskazówki (pole `logi` w prowadzeniu). Reszty serwer nie trzyma w pamięci. Test porównuje obie wersje.
+  pamietaj: (S, l) => [S.dane.adm, S.dane.svc, S.dane.dostawca].includes(l.user?.name) || l.destination?.ip === S.dane.c2b || l.email?.from.address === S.dane.nadawca || l.process?.name === 'wscript.exe' || ['7045', '5136'].includes(l.event.code),
+  dzwonki: ROZMOWY.DZWONKI, sztab: ROZMOWY.SZTAB, czat: ROZMOWY.CZAT, uslugi,
   // Ściąga dla obu poziomów: to wie każdy na dyżurze. Stacji celowo nie ma, bo „czyj to adres" jest pytaniem gry.
   sciaga: {
     dyzur: DYZUR, kody_trudne: [['6416', 'podłączono urządzenie, np. pendrive'], ['4725', 'wyłączono konto']],

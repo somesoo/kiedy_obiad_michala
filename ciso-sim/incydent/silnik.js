@@ -77,6 +77,14 @@ const skonczoneKroki = (S, pb, cele) => krokiGdy(S, k => { const w = k.wskazowki
 // Pomocnicy scenariusza: wszystko, co „wychodzi" z gry, idzie przez te cztery listy. Listy tylko
 // rosną — kursor wysyłki (SIEM, SOAR) to po prostu indeks.
 const log = (S, t, pola) => { S.logi.push({ t, n: S.logi.length, ...pola }); };
+// Log wysłany do SIEM-a nie jest już grze potrzebny: ekran bierze ostatnie wpisy, a wskazówki tylko te z `pamietaj`.
+// Zostają dziury, a nie krótsza lista, bo długość jest numerem następnego wpisu i kursorem wysyłki.
+const OSTATNIE = 200;
+function zapomnij(S, wyslane) {
+  const f = S.pz.prowadzenie && !S.koniec ? S.scen.pamietaj : null, od = S.zapomniane || 0, doTad = Math.min(wyslane, S.logi.length) - OSTATNIE;
+  for (let i = od; i < doTad; i++) if (!f?.(S, S.logi[i])) delete S.logi[i];
+  S.zapomniane = Math.max(od, doTad);
+}
 const alert = (S, a) => { S.alerty.push({ t: S.t, n: S.alerty.length, ...a }); };
 const wiadomosc = (S, od, tekst, rodzaj = 'info') => { S.wiadomosci.push({ t: S.t, od, tekst, rodzaj }); };
 const wynik = (S, playbook, tekst, ok, zrodlo) => { S.wyniki.push({ t: S.t, n: S.wyniki.length, playbook, tekst, ok, zrodlo: zrodlo || null }); };
@@ -471,4 +479,4 @@ function widok(S) {
   };
 }
 
-module.exports = { krokTeraz, KROK, LIMIT: LIMIT_CZEKANIA, POZIOMY, nowy, przesun, wykonaj, odtworz, widok, log, alert, wiadomosc, wynik, zrobione, kara, telefon, sciaga, losujWersje, strumien, wybierz, odmowa };
+module.exports = { zapomnij, krokTeraz, KROK, LIMIT: LIMIT_CZEKANIA, POZIOMY, nowy, przesun, wykonaj, odtworz, widok, log, alert, wiadomosc, wynik, zrobione, kara, telefon, sciaga, losujWersje, strumien, wybierz, odmowa };

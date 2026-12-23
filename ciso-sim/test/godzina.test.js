@@ -307,6 +307,19 @@ test('rozmowy: odtwarzają się, nie zdradzają odpowiedzi ani racji, a wstęp m
   }
   const z = scen.poziomy.zaawansowany; assert.ok(z.rozmowy.punkty.length); assert.doesNotMatch(JSON.stringify([z.rozmowy.tytul, ...z.rozmowy.punkty, z.opis, z.na_start]), /punkt|pkt/i); assert.ok(!scen.poziomy.podstawowy.rozmowy);
 });
+test('zapominanie logów: gra, ekran i wskazówki bez zmian, a w pamięci zostaje garstka', () => {
+  const okrojony = S => { X.zapomnij(S, S.logi.length); return S; }, ile = S => S.logi.filter(() => true).length;
+  for (const z of ZIARNA.slice(0, 6)) {
+    const A = X.nowy({ poziom: 'podstawowy', seed: z, czas_wskazowki: 0 }, scen), B = X.nowy({ poziom: 'podstawowy', seed: z, czas_wskazowki: 0 }, scen);
+    for (let t = 1; t < 60; t++) {
+      for (const S of [A, B]) X.przesun(S, t); okrojony(B);
+      for (const k of scen.prowadzenie) for (const w of k.wskazowki) assert.deepEqual(w.logi?.(B), w.logi?.(A), `${k.id}, minuta ${t}`);
+    }
+    X.przesun(A, 60); X.przesun(B, 60); assert.deepEqual(X.widok(B), X.widok(A)); assert.equal(B.logi.length, A.logi.length);
+    assert.ok(ile(B) < 600, `podstawowy: ${ile(B)}`);
+    const C = trudna('vpn', z); for (let t = 5; t < 60; t += 5) { X.przesun(C, t); okrojony(C); } assert.ok(ile(C) < 700, `zaawansowany: ${ile(C)}`);
+  }
+});
 test('cofnięcie blokady bierze ze sprawy tylko cele bez znacznika IOC', async () => {
   const SOAR = require('../incydent/soar.js'), o = [['t.kos', 'other', false], ['ZAL-FS01', 'hostname', true], ['192.0.2.9', 'ip', false], ['x.dll', 'filename', false], ['a', 'other', true], ['a', 'other', false]].map(([data, dataType, ioc]) => ({ data, dataType, ioc }));
   const api = async () => o;
