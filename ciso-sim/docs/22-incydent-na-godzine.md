@@ -75,6 +75,19 @@ i zawiadomienia. Osobnego raportu gracz nie pisze (decyzja właściciela): dowod
 **Napastnik wraca.** Gdy straci jedno wejście, po 1,5 minuty wchodzi przez VPN na innym koncie i zostaje na kolejnym komputerze.
 Wyprzedzi go ten, kto najpierw zablokuje konta, bo tej straty od razu nie widzi. SOAR nie ma sztucznych limitów: można działać naraz.
 
+**Ludzie przerywają** (`S02-rozmowy.godzina.js`). Nie ma za to osobnych punktów: ceną jest zajęty telefon i skutki. SIEM i SOAR działają cały czas.
+
+- **Telefony przychodzące:** najwyżej 6 na godzinę, jeden naraz, tylko przy wolnej linii. Dzwoni 45 s. Dźwięku nie ma, a w cudzym SIEM-ie i SOAR-ze nic nie narysujemy, więc telefon ma własne
+  **okienko zawsze na wierzchu** (obraz w obrazie, Chrome i Edge, wymaga HTTPS), z przyciskami. Otwiera je kliknięcie „Zaczynam dyżur", a zamknięte
+  wraca przyciskiem „Pokaż telefon na wierzchu". Do tego miga tytuł i ikona karty gry (`budzik.js`), a w grze jest czerwony pasek z ramką.
+  W Firefoksie i Safari zamiast okienka jest powiadomienie systemowe.
+  Można odebrać, odrzucić albo raz odłożyć na 5 minut. Ważne sprawy wracają drugi raz, a potem człowiek robi po swojemu: wyłącza komputer z dowodami,
+  wstrzymuje przyjęcia albo zwołuje sztab wcześniej. Dziennikarz i drukarka tylko zabierają czas.
+- **Kto dzwoni pierwszy, temu nie przerywają.** Rozmowa z dyrektorem trwa 1–3 minuty, tym krócej, im więcej ustalono.
+- **Sztab** około 20. minuty: 4 minuty bez telefonu albo zastępca. Zastępca wystarcza od czterech ustaleń, inaczej dyrektor dzwoni jeszcze raz.
+- **Czat zespołu:** raz trafna obserwacja, raz błędna rada. Kto miał rację, widać dopiero w podsumowaniu.
+- **Przed startem** gracz czyta, że bez rozmów nie wygra i czego się spodziewać. Liczb punktów tam nie ma (decyzja właściciela).
+
 **Fałszywe tropy** wyglądają jak prawdziwe, ale da się je wyjaśnić: kopia zdalna wysyła ponad 20 GB co noc na ten sam adres,
 a informatyk co wieczór instaluje agenta z domu (można do niego zadzwonić).
 

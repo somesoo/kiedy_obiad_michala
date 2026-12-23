@@ -70,6 +70,7 @@
   <ol id="sceny"></ol>
   <h2>Masz trzy narzędzia</h2>
   <ul id="narzedzia"></ul>
+  <section id="o-rozmowach" hidden><h2></h2><dl></dl></section>
   <div class="start"><p id="na-start"></p><p>Zegar ruszy, gdy klikniesz.</p><div><button type="button" class="glowny" id="zaczynam">Zaczynam dyżur</button><button type="button" id="do-poziomow">Wróć do wyboru poziomu</button></div></div>
 </main>
 
@@ -87,13 +88,15 @@
     <div class="scena">
       <section class="szpital" id="szpital" aria-label="Stan systemów szpitala"><ul id="uslugi" class="budynek"></ul></section>
       <section id="s-rozmowy" class="rozmowy"><h2>Co się dzieje</h2><ol id="wiadomosci" aria-live="polite"></ol>
-        <details id="starsze"><summary></summary><ol></ol></details></section>
+        <details id="starsze"><summary></summary><ol></ol></details>
+        <details id="czat" open hidden><summary></summary><ol aria-live="polite"></ol></details></section>
       <div class="ruchy">
         <section id="s-ustalenia"><h2>Szukaj w SIEM-ie</h2><p class="opis">Znajdź odpowiedź w logach i wpisz ją tutaj.</p>
           <button id="do-siem" class="przycisk">Otwórz SIEM</button>
           <ul id="t-trop" class="trwa"></ul><div id="ustalenia"></div><dl id="ustalone"></dl>
           <p><button type="button" class="link" id="pomoc-siem">Ściąga: gotowe zapytania</button></p></section>
         <section id="s-decyzje"><h2>Zadzwoń i zdecyduj</h2><p class="opis">Telefon jest jeden, więc jedna rzecz naraz.</p>
+          <button type="button" id="telefon-okno" hidden>Pokaż telefon na wierzchu</button>
           <ul id="t-telefon" class="trwa"></ul><ul id="decyzje"></ul>
           <details id="ksiazka"><summary></summary><ul></ul></details>
           <details id="zalatwione"><summary></summary><ul></ul></details>
@@ -115,6 +118,7 @@
 <dialog id="haslo-soar"><form><p>Podaj hasło do gry, a SOAR otworzy się już zalogowany.</p><input name="haslo" type="password" autocomplete="current-password" aria-label="Hasło" required><p class="blad" role="alert"></p><div><button type="button" id="soar-nie">Wróć</button><button class="glowny">Otwórz SOAR</button></div></form></dialog>
 <script src="okna.js"></script>
 <script src="sciagi.js"></script>
+<script src="telefon.js"></script>
 <script src="samouczek.js"></script>
 <script src="gra.js"></script>
 </body>

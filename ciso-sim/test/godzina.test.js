@@ -257,6 +257,56 @@ test('podpowiedzi na zaawansowanym kosztują punkty raz, a treści płatnych zap
   assert.ok(!X.sciaga(nowa()).playbooki.some(p => p.tylko)); assert.equal(X.sciaga(nowa()).dyzur, null);
   assert.ok(X.sciaga(S).dyzur.length && X.sciaga(S).kody.some(([k]) => k === '6416'));
 });
+// ── LUDZIE PRZERYWAJĄ: telefony, sztab, czat ──
+const doDzwonka = (S, id, max = 58) => { while (S.t < max && S.tel.dzwoni?.id !== id) { X.przesun(S, S.t + 0.25); if (S.tel.dzwoni && S.tel.dzwoni.id !== id) X.wykonaj(S, { op: 'odrzuc', id: S.tel.dzwoni.id }); } return S.tel.dzwoni?.id === id; };
+test('telefony: jeden naraz, z przerwami, najwyżej sześć, a na podstawowym cisza', () => {
+  for (const w of WERSJE) for (const z of ZIARNA) {
+    const S = trudna(w, z), start = [];
+    for (let t = 0.25; t < 60; t += 0.25) { X.przesun(S, t); const d = S.tel.dzwoni; if (d && d.t !== start.at(-1)) { start.push(d.t); assert.ok(!S.linia); } }
+    assert.ok(start.length >= 3 && start.length <= 6, `${w} ${z}: ${start.length}`); assert.ok(start[0] >= 4);
+    for (let i = 1; i < start.length; i++) assert.ok(start[i] - start[i - 1] >= 3, 'za gęsto');
+    assert.ok(S.czat.length >= 5); for (let i = 1; i < S.czat.length; i++) assert.ok(S.czat[i].t - S.czat[i - 1].t >= 1.5);
+  }
+  const P = nowa(); X.przesun(P, 59); assert.equal(P.tel.ile, 0); assert.equal(P.czat.length, 0); assert.equal(P.sztab, null); assert.equal(X.widok(P).telefon, null);
+});
+test('telefon: odebranie zajmuje linię, ale nie SOAR, oddzwonić można raz, a obcej rozmowy odebrać się nie da', () => {
+  const S = trudna('vpn'); assert.ok(doDzwonka(S, 'dyrektor'));
+  assert.throws(() => X.wykonaj(S, { op: 'odbierz', id: 'constructor' }), e => e.odmowa);
+  X.wykonaj(S, { op: 'oddzwon', id: 'dyrektor' }); const t = S.t; assert.ok(doDzwonka(S, 'dyrektor')); assert.ok(S.t >= t + 5);
+  assert.throws(() => X.wykonaj(S, { op: 'oddzwon', id: 'dyrektor' }), e => e.odmowa);
+  X.wykonaj(S, { op: 'odbierz', id: 'dyrektor' }); assert.equal(S.linia.do - S.linia.od, 3);
+  assert.throws(() => X.wykonaj(S, { op: 'decyzja', id: 'csirt' }), e => e.odmowa); assert.throws(() => X.wykonaj(S, { op: 'podpowiedz', id: 'konto' }), e => e.odmowa);
+  assert.equal(X.wykonaj(S, pb('izolacja-hosta', S.dane.stacja)).ok, true, 'SOAR działa w trakcie rozmowy');
+  X.przesun(S, S.t + 3); assert.notEqual(S.wykonane.dyrektor.t, null); assert.ok(X.widok(S).relacje.some(r => r.nazwa === 'Telefon: Dyrektor'));
+});
+test('dzwoń pierwszy: uprzedzeni nie przerywają, a zignorowani robią po swojemu', () => {
+  const S = trudna('zalacznik'); X.przesun(S, 1); X.wykonaj(S, { op: 'decyzja', id: 'dyrektor' }); X.przesun(S, 3.25); X.wykonaj(S, { op: 'decyzja', id: 'papier' });
+  for (const [t, id, o] of [[6.5, 'konto', S.dane.adm], [7, 'stacja', S.dane.stacja]]) { X.przesun(S, t); X.wykonaj(S, { op: 'ustalenie', id, odpowiedz: o }); }
+  X.wykonaj(S, { op: 'decyzja', id: 'pracownik' }); X.przesun(S, 59);
+  for (const id of ['dyrektor', 'oddzial', 'stacja']) assert.ok(!S.tel.byly[id], id);
+  const Z = trudna('zalacznik'); X.przesun(Z, 1); X.wykonaj(Z, { op: 'ustalenie', id: 'konto', odpowiedz: Z.dane.adm }); X.przesun(Z, 2); X.wykonaj(Z, { op: 'ustalenie', id: 'stacja', odpowiedz: Z.dane.stacja });
+  X.przesun(Z, 45); assert.equal(Z.tel.byly.stacja, 2, 'najpierw dzwoni drugi raz'); assert.ok(Z.wylaczone.has(Z.dane.stacja));
+  assert.equal(X.wykonaj(Z, pb('zabezpiecz-dowody', Z.dane.stacja)).ok, false, 'pamięć przepadła');
+  assert.ok(Z.sztab.t < 20 || Z.tel.byly.dyrektor === 2);
+});
+test('sztab: spotkanie zajmuje telefon, zastępca wystarcza tylko z wiedzą, a brak decyzji to zastępca', () => {
+  const doSztabu = S => { while (S.sztab?.stan !== 'zaproszenie') X.przesun(S, S.t + 0.25); return S; };
+  const A = doSztabu(trudna('pendrive')); assert.ok(X.widok(A).telefon.sztab); X.wykonaj(A, { op: 'sztab', id: 'ide' });
+  assert.throws(() => X.wykonaj(A, { op: 'decyzja', id: 'csirt' }), e => e.odmowa); X.przesun(A, A.t + 4); assert.equal(A.sztab.stan, 'byl'); assert.throws(() => X.wykonaj(A, { op: 'sztab', id: 'ide' }), e => e.odmowa);
+  X.przesun(A, 59); assert.ok(!A.tel.byly.dyrektor_po_sztabie);
+  const B = doSztabu(trudna('pendrive')); X.przesun(B, B.t + 2.25); assert.equal(B.sztab.stan, 'zastepca'); assert.equal(B.sztab.malo, true);
+  const C = trudna('pendrive'); graj(C, scen.automaty.wzorcowo(C)); assert.equal(C.sztab.malo, false); assert.ok(!C.tel.byly.dyrektor_po_sztabie); assert.equal(C.koniec.wynik, 100, 'kto dzwoni sam, nie musi odbierać');
+});
+test('rozmowy: odtwarzają się, nie zdradzają odpowiedzi ani racji, a wstęp mówi, że są ważne, bez liczb punktów', () => {
+  for (const w of WERSJE) {
+    const S = trudna(w, 'gada');
+    for (let t = 0.5; t < 50; t += 0.5) { X.przesun(S, t); const d = X.widok(S).telefon; if (d.dzwoni && !d.zajete) X.wykonaj(S, { op: 'odbierz', id: d.dzwoni.id }); else if (d.sztab && !d.zajete) X.wykonaj(S, { op: 'sztab', id: 'ide' });
+      const e = JSON.stringify(X.widok(S)); assert.ok(!e.includes('racja')); for (const k of [S.dane.adm, S.dane.stacja, S.dane.c2b, S.wejscia[0].konto, S.wejscia[0].ip]) assert.ok(!e.includes(k), k); }
+    X.przesun(S, 50); const R = X.odtworz(S.p, scen, JSON.parse(JSON.stringify(S.ops)), 50); assert.deepEqual(X.widok(R), X.widok(S)); assert.deepEqual(R.logi, S.logi);
+    X.wykonaj(S, { op: 'koniec' }); assert.ok(S.koniec.debrief.czat.some(c => c.racja) && S.koniec.debrief.czat.some(c => !c.racja));
+  }
+  const z = scen.poziomy.zaawansowany; assert.ok(z.rozmowy.punkty.length); assert.doesNotMatch(JSON.stringify([z.rozmowy.tytul, ...z.rozmowy.punkty, z.opis, z.na_start]), /punkt|pkt/i); assert.ok(!scen.poziomy.podstawowy.rozmowy);
+});
 test('cofnięcie blokady bierze ze sprawy tylko cele bez znacznika IOC', async () => {
   const SOAR = require('../incydent/soar.js'), o = [['t.kos', 'other', false], ['ZAL-FS01', 'hostname', true], ['192.0.2.9', 'ip', false], ['x.dll', 'filename', false], ['a', 'other', true], ['a', 'other', false]].map(([data, dataType, ioc]) => ({ data, dataType, ioc }));
   const api = async () => o;

@@ -40,7 +40,8 @@ function nowy(p, scen) {
     logi: [], alerty: [], wiadomosci: [], wyniki: [], relacje: [], ops: [], teraz: 0,
     odkryte: {}, zadaniaSoar: [], wskazowki: {}, laduje: null, przerobione: new Set(), pominiete: new Set(), celeSoar: [], uruchomSoar: [],
     szkody: { opieka: 0, gb: 0 }, kary: [], koszty: [], zapytania: new Set(),
-    rnd: { szum: strumien(p.seed, 'szum'), atak: strumien(p.seed, 'atak') },
+    tel: { dzwoni: null, byly: {}, wroca: {}, nastepny: null, ile: 0, pilny: false }, sztab: null, czat: [], konczy: false,
+    rnd: { szum: strumien(p.seed, 'szum'), atak: strumien(p.seed, 'atak'), tel: strumien(p.seed, 'telefon') },
   };
   scen.start(S);
   odkryj(S);
@@ -86,9 +87,10 @@ function krok(S) {
   // Kończą się zadania rozpoczęte wcześniej (playbook trwa, rozmowa trwa).
   const gotowe = S.zadania.filter(z => z.do <= S.t + 1e-9);
   S.zadania = S.zadania.filter(z => z.do > S.t + 1e-9);
-  for (const z of gotowe) z.skutek === 'playbook' ? S.scen.playbooki[z.id].skutek(S, z.cel, z) : zakonczDecyzje(S, z.id);
+  for (const z of gotowe) z.skutek === 'playbook' ? S.scen.playbooki[z.id].skutek(S, z.cel, z) : z.skutek === 'dzwonek' ? zakonczDzwonek(S, z.id) : z.skutek === 'sztab' ? zakonczSztab(S) : zakonczDecyzje(S, z.id);
   if (S.linia && S.linia.do <= S.t + 1e-9) S.linia = null;
   S.scen.tik(S, KROK);
+  tikTelefonu(S); tikCzatu(S);
   // Po tiku, bo dopiero w nim napastnik zauważa stratę. Cele skończone naraz to jedno działanie i jedno okienko.
   const skonczone = new Map();
   for (const z of gotowe) if (z.skutek === 'playbook') skonczone.set(z.id, [...(skonczone.get(z.id) || []), z.cel]);
@@ -111,6 +113,7 @@ function przesun(S, t) {
 // bez gracza (jak niepodjęty incydent w kampanii), inaczej „kończę" byłoby hamulcem ręcznym.
 function zamknij(S, powod) {
   const t = S.t, nLogi = S.logi.length, nAlerty = S.alerty.length;
+  S.konczy = true; S.tel.dzwoni = null;   // dyżur się skończył, nikt już nie dzwoni
   while (S.t < LIMIT_CZEKANIA - 1e-9) krok(S);
   S.logi.length = nLogi; S.alerty.length = nAlerty;   // dalszy ciąg liczy się do wyniku, ale nie idzie do SIEM-a
   const o = ocen(S), samodzielnosc = S.pz.prowadzenie ? samodzielnie(S) : null;
@@ -140,7 +143,7 @@ function ocen(S) {
     punkty = { obrona: Math.round(100 * obrona / p.obrona), wynik: Math.max(0, Math.round(obrona + sledztwo - kary - podpowiedzi)), punkty: { obrona, sledztwo, z: p, kary, podpowiedzi }, kary: S.kary.map(k => ({ ...k })) };
   }
   return { wynik: calosc === null ? null : Math.round(100 * calosc),   // samouczek nie ma zasad, więc i oceny
-    ...punkty, zasady, skutki: S.scen.skutki(S), debrief: S.scen.debrief(S) };
+    ...punkty, zasady, skutki: S.scen.skutki(S), debrief: { ...S.scen.debrief(S), ...(S.czat.length ? { czat: S.czat.map(c => ({ ...c })) } : {}) } };
 }
 
 // ── OPERACJE GRACZA ──
@@ -172,6 +175,86 @@ function zakonczDecyzje(S, id) {
   relacja(S, { tytul: 'Załatwione', nazwa, co: [po || tekst].filter(Boolean), cicho: !po }, krokiGdy(S, k => k.pole === 'telefon' && k.id === id.split('_')[0]));
 }
 const zrobione = (S, id) => S.wykonane[id]?.t ?? null;
+
+// ── LUDZIE PRZERYWAJĄ (poziom z `telefony`; treść: scenariusze/*-rozmowy.godzina.js) ──
+// Telefon przychodzący dzwoni tylko przy wolnej linii, jeden naraz i z przerwami. Odebrany zajmuje linię jak każda rozmowa,
+// a SIEM i SOAR działają dalej. Zignorowany wraca albo robi swoje: karą jest skutek, nie punkty.
+const ktoDzwoni = (S, id) => wartosc(S, S.scen.dzwonki[id].kto);
+const przerwa = S => { S.tel.dzwoni = null; S.tel.nastepny = S.t + S.pz.telefony.przerwa[0] + S.rnd.tel() * (S.pz.telefony.przerwa[1] - S.pz.telefony.przerwa[0]); };
+function tikTelefonu(S) {
+  const p = S.pz.telefony, T = S.tel, Z = S.scen.dzwonki;
+  if (!p || S.konczy) return;
+  T.nastepny ??= p.od + 2 * S.rnd.tel();
+  if (T.dzwoni && S.t >= T.dzwoni.do - 1e-9) bezOdpowiedzi(S, 'Nieodebrane połączenie');
+  if (S.sztab?.stan === 'zaproszenie' && S.t >= S.sztab.do - 1e-9) zastepca(S);
+  if (T.dzwoni || S.linia || S.sztab?.stan === 'zaproszenie') return;
+  if (!S.sztab && (S.t >= p.sztab || T.pilny)) { S.sztab = { stan: 'zaproszenie', t: S.t, do: S.t + p.decyzja }; return; }
+  if (T.ile >= p.limit) return;
+  // Kto miał wrócić, a sprawa się w tym czasie rozwiązała, już nie dzwoni.
+  for (const [id, t] of Object.entries(T.wroca)) if (S.t >= t) { delete T.wroca[id]; if (Z[id].gdy(S)) return zadzwon(S, id); }
+  if (S.t < T.nastepny) return;
+  const l = Object.keys(Z).filter(id => !T.byly[id] && Z[id].gdy(S)), waga = Math.max(...l.map(id => Z[id].waga));
+  if (l.length) zadzwon(S, wybierz(S.rnd.tel, l.filter(id => Z[id].waga === waga)));
+}
+function zadzwon(S, id) {
+  S.tel.byly[id] = (S.tel.byly[id] || 0) + 1; S.tel.ile++;
+  S.tel.dzwoni = { id, t: S.t, do: S.t + S.pz.telefony.dzwoni, oddzwon: S.tel.byly[id] === 1 };
+}
+function bezOdpowiedzi(S, tytul) {
+  const { id } = S.tel.dzwoni, z = S.scen.dzwonki[id], kto = ktoDzwoni(S, id);
+  przerwa(S);
+  if (S.tel.byly[id] <= z.ponow) { S.tel.wroca[id] = S.t + 3; return wiadomosc(S, kto, `${tytul}. Nagrana wiadomość: „${wartosc(S, z.tekst)}"`); }
+  wiadomosc(S, kto, z.ignoruj ? z.ignoruj(S) : `${tytul}. Nagrana wiadomość: „${wartosc(S, z.tekst)}"`, z.ignoruj ? 'alarm' : 'info');
+}
+const dzwoniTeraz = (S, id) => { if (S.tel.dzwoni?.id !== id) throw odmowa('Ta osoba już się rozłączyła.'); };
+function odbierz(S, id) {
+  dzwoniTeraz(S, id);
+  if (S.linia) throw odmowa(`trwa: ${S.linia.co}`);
+  const min = S.scen.dzwonki[id].min(S), kto = ktoDzwoni(S, id);
+  S.tel.dzwoni = null;
+  S.linia = { co: `rozmowa, ${kto[0].toLowerCase()}${kto.slice(1)}`, od: S.t, do: S.t + min };
+  S.zadania.push({ skutek: 'dzwonek', id, do: S.t + min });
+  wiadomosc(S, kto, wartosc(S, S.scen.dzwonki[id].tekst));
+  return { tekst: null };
+}
+function zakonczDzwonek(S, id) {
+  const tekst = S.scen.dzwonki[id].odbierz(S), kto = ktoDzwoni(S, id);
+  przerwa(S);
+  wiadomosc(S, kto, tekst, 'odpowiedz');
+  relacja(S, { tytul: 'Rozmowa skończona', nazwa: `Telefon: ${kto}`, co: [tekst], cicho: true });
+}
+function oddzwon(S, id) {
+  dzwoniTeraz(S, id);
+  if (!S.tel.dzwoni.oddzwon) throw odmowa('Drugi raz nie będzie czekać. Odbierz albo odrzuć.');
+  przerwa(S); S.tel.wroca[id] = S.t + 5;
+  return { tekst: 'Umówione: następna próba za 5 minut.' };
+}
+// Zastępca bez wiedzy nic nie załatwi, więc opłaca się wysłać go dopiero, gdy śledztwo jest zaawansowane.
+function zastepca(S) { S.sztab = { stan: 'zastepca', t: S.t, malo: S.scen.sztab.malo(S) }; wiadomosc(S, 'Sztab', S.scen.sztab.zastepca(S)); }
+function sztab(S, id) {
+  if (S.sztab?.stan !== 'zaproszenie') throw odmowa('Sztab już nie czeka.');
+  if (id === 'zastepca') { zastepca(S); return { tekst: null }; }
+  if (id !== 'ide') throw odmowa('idziesz albo wysyłasz zastępcę', 400);
+  if (S.linia) throw odmowa(`trwa: ${S.linia.co}`);
+  S.sztab = { stan: 'trwa', t: S.t };
+  S.linia = { co: 'spotkanie sztabu', od: S.t, do: S.t + S.pz.telefony.spotkanie };
+  S.zadania.push({ skutek: 'sztab', do: S.linia.do });
+  return { tekst: null };
+}
+function zakonczSztab(S) {
+  const tekst = S.scen.sztab.byl(S);
+  S.sztab = { stan: 'byl', t: S.t }; S.scen.sztab.poByciu(S); przerwa(S);
+  wiadomosc(S, 'Sztab', tekst, 'odpowiedz');
+  relacja(S, { tytul: 'Spotkanie skończone', nazwa: 'Spotkanie sztabu', co: [tekst], cicho: true });
+}
+// Czat: jedna wiadomość naraz, nigdy częściej niż co półtorej minuty. Czy ktoś miał rację, widać dopiero w podsumowaniu.
+function tikCzatu(S) {
+  if (!S.pz.telefony || S.konczy || (S.czat.length && S.t < S.czat.at(-1).t + 1.5)) return;
+  const i = S.scen.czat.findIndex((c, i) => !S.czat.some(x => x.i === i) && c.gdy(S));
+  if (i >= 0) { const { od, tekst, racja } = S.scen.czat[i]; S.czat.push({ i, t: S.t, od, tekst, racja }); }
+}
+const telefon = S => (!S.pz.telefony || S.koniec ? null : { zajete: !!S.linia, dzwoni: S.tel.dzwoni && { ...S.tel.dzwoni, kto: ktoDzwoni(S, S.tel.dzwoni.id) },
+  sztab: S.sztab?.stan === 'zaproszenie' ? { do: S.sztab.do, tekst: S.scen.sztab.zaproszenie } : null });
 
 // Playbook z SOAR-a. Cele to obserwable, które gracz SAM oznaczył w sprawie jako IOC — oznaczenie
 // jest decyzją „to jest złe, działaj na tym". `zrodlo` (id zadania) wraca z wynikiem do SOAR-a.
@@ -335,6 +418,10 @@ const OP = {
   ustalenie: (S, o) => ustalenie(S, o.id, o.odpowiedz),
   podpowiedz: (S, o) => podpowiedz(S, o.id),
   zapytanie: (S, o) => zapytanie(S, o.id),
+  odbierz: (S, o) => odbierz(S, o.id),
+  odrzuc: (S, o) => { dzwoniTeraz(S, o.id); bezOdpowiedzi(S, 'Odrzucone połączenie'); return { tekst: null }; },
+  oddzwon: (S, o) => oddzwon(S, o.id),
+  sztab: (S, o) => sztab(S, o.id),
   koniec: S => { zamknij(S, 'gracz'); return { tekst: 'Koniec dyżuru.' }; },
 };
 function wykonaj(S, op) {
@@ -369,6 +456,7 @@ function widok(S) {
   return {
     t: S.t, limit: LIMIT_CZEKANIA, poziom: S.p.poziom,
     uslugi: S.scen.uslugi(S), wiadomosci: S.wiadomosci.map(w => ({ ...w })),
+    telefon: telefon(S), czat: S.czat.map(({ t, od, tekst }) => ({ t, od, tekst })),
     linia: S.linia && { co: S.linia.co, zostalo: Math.max(0, S.linia.do - S.t) }, trwa: trwa(S),
     decyzje: Object.entries(S.scen.decyzje).filter(([, d]) => !d.widoczna || d.widoczna(S))
       .map(([id, d]) => ({ id, nazwa: d.nazwa, opis: d.opis, min: d.min, powod: powodDecyzji(S, id), t: zrobione(S, id), od: odkryte(S, 'decyzja', id) })),
@@ -383,4 +471,4 @@ function widok(S) {
   };
 }
 
-module.exports = { krokTeraz, KROK, LIMIT: LIMIT_CZEKANIA, POZIOMY, nowy, przesun, wykonaj, odtworz, widok, log, alert, wiadomosc, wynik, zrobione, kara, sciaga, losujWersje, strumien, wybierz, odmowa };
+module.exports = { krokTeraz, KROK, LIMIT: LIMIT_CZEKANIA, POZIOMY, nowy, przesun, wykonaj, odtworz, widok, log, alert, wiadomosc, wynik, zrobione, kara, telefon, sciaga, losujWersje, strumien, wybierz, odmowa };

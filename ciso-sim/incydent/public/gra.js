@@ -29,7 +29,7 @@ for (const b of document.querySelectorAll('#pytanie button')) b.onclick = () => 
 function pokaz(nazwa) {
   if (widok === nazwa) return false;
   widok = nazwa;
-  if (nazwa !== 'gra') zamknijOkienka();
+  if (nazwa !== 'gra') { zamknijOkienka(); pokazTelefon(null); }
   for (const id of ['logowanie', 'poczekalnia', 'wprowadzenie', 'gra', 'wynik']) $(`#${id}`).hidden = id !== nazwa;
   scrollTo(0, 0);
   pokazSciagi(nazwa === 'gra');
@@ -57,16 +57,21 @@ function wprowadzenie(p) {
   pokaz('wprowadzenie');
   $('#sceny').replaceChildren(...w.sceny.map(s => el('li', {}, rys(s.rys), el('div', {}, el('h2', {}, s.tytul), el('p', {}, p.sceny?.[s.rys] ?? s.tekst)))));
   $('#narzedzia').replaceChildren(...w.narzedzia.map(n => el('li', {}, el('h3', {}, n.nazwa, el('span', {}, n.jak)), el('p', {}, n.tekst))));
+  $('#o-rozmowach').hidden = !p.rozmowy;
+  if (p.rozmowy) { $('#o-rozmowach h2').textContent = p.rozmowy.tytul; $('#o-rozmowach dl').replaceChildren(...p.rozmowy.punkty.map(([a, b]) => el('div', {}, el('dt', {}, a), el('dd', {}, b)))); }
   $('#na-start').textContent = p.na_start;
   const b = $('#zaczynam'); b.disabled = false; b.textContent = 'Zaczynam dyżur'; b.onclick = () => zacznij(p.id);
 }
 $('#do-poziomow').onclick = () => poczekalnia(stan);
 async function zacznij(poziom) {
   if (stan.gra && stan.gra.poziom !== 'samouczek' && !await zapytaj('Nowa gra czyści Twoje logi w SIEM-ie i zamyka poprzednią sprawę w SOAR-ze. Zacząć?')) return;
+  // Od razu po kliknięciu, przed pierwszym żądaniem: później przeglądarka nie pozwoli otworzyć okienka.
+  if (stan.scenariusz.poziomy.find(p => p.id === poziom)?.rozmowy) otworzTelefon();
   const p = document.querySelectorAll('#poziomy button, #zaczynam'); p.forEach(b => { b.disabled = true; b.textContent = 'Przygotowuję szpital…'; });
   try { nowa = false; pytania = null; przyjmij(await api('POST', 'start', { poziom })); }
-  catch (e) { poczekalnia(stan); $('#poczekalnia .blad').textContent = e.message; }
+  catch (e) { zamknijTelefon(); poczekalnia(stan); $('#poczekalnia .blad').textContent = e.message; }
 }
+$('#telefon-okno').onclick = () => otworzTelefon();
 
 let pytania = null, nowa = false;
 const swieze = od => od > 0 && stan.gra.t - od < 2;
@@ -162,6 +167,13 @@ function rysujHistorie(g) {
   historia.replaceChildren(el('h2', {}, `Historia kroków${wpisy.length ? ` (${wpisy.length})` : ''}`), ...trwa, ...wpisy, ...(g.odlozone.length ? [el('p', { className: 'odlozone' }, `Na później: ${g.odlozone.join(', ')}`)] : []), ...(trwa.length || wpisy.length ? [] : [el('p', { className: 'odlozone' }, 'Tu pojawi się wszystko, co zrobisz.')]));
 }
 
+function rysujCzat(l) {
+  const c = $('#czat'); c.hidden = !l.length;
+  if (c.hidden || c.dataset.ile === `${stan.gra.start}|${l.length}`) return;
+  c.dataset.ile = `${stan.gra.start}|${l.length}`;
+  c.querySelector('summary').textContent = `Czat zespołu (${l.length})`;
+  c.querySelector('ol').replaceChildren(...[...l].reverse().map(w => el('li', {}, el('time', {}, godzina(w.t)), el('b', {}, w.od), el('span', {}, w.tekst))));
+}
 let odcisk = '', ileZadan = -1;
 function gra(s) {
   const g = s.gra;
@@ -186,6 +198,7 @@ function gra(s) {
   $('#historia-tu').hidden = !!g.krok || uczy;
   if (!g.krok && !uczy && historia.parentNode !== $('#historia-tu')) $('#historia-tu').append(historia);
   wskazPole(g);
+  pokazTelefon(g.telefon, ruch); rysujCzat(g.czat);
   noweOkienka(g);
   // Reszta przerysowuje się tylko przy zmianie, żeby nie gubić fokusu i zaznaczenia.
   if (g.zadania.length > ileZadan && ileZadan >= 0) dymek(`Nowe zadanie w SOAR-ze: ${g.zadania.at(-1).nazwa}`);
@@ -281,6 +294,7 @@ const ulamek = x => String(x).replace('.', ',');
 const nowaGra = () => el('button', { onclick: () => { nowa = true; przyjmij(stan); } }, 'Zagraj jeszcze raz');
 function wynik(s) {
   if (!pokaz('wynik')) return;
+  zamknijTelefon();
   const k = s.gra.koniec;
   const ocena = z => (z.czesc === null ? ['', 'nie dotyczy'] : z.czesc >= 0.95 ? ['tak', 'udało się'] : z.czesc > 0.05 ? ['czesc', 'częściowo'] : ['nie', 'nie udało się']);
   $('#wynik').replaceChildren(
@@ -294,6 +308,7 @@ function wynik(s) {
     el('div', { className: 'dwie' },
       el('section', {}, el('h2', {}, 'Co zadecydowało'), el('ul', { className: 'zasady' }, ...k.zasady.filter(z => z.czesc !== null).map(z => { const [kl, tx] = ocena(z); return el('li', { className: kl }, el('span', { className: 'ocena' }, tx), el('div', {}, el('b', {}, z.tytul), el('p', {}, z.dlaczego))); }), ...(k.kary || []).map(x => el('li', { className: x.zwrot ? 'czesc' : 'nie' }, el('span', { className: 'ocena' }, `−${ulamek(x.pkt - x.zwrot)} pkt`), el('div', {}, el('b', {}, x.tekst), el('p', {}, x.zwrot ? 'Blokada szybko cofnięta, więc połowa kary wraca.' : `Stało się to o ${godzina(x.t)}.`)))))),
       el('section', {}, el('h2', {}, 'Twoje kroki'), el('div', { className: 'historia' }, ...wpisyHistorii(s.gra).reverse().map(wierszHistorii)), el('h2', {}, 'Co naprawdę się stało'), el('ol', { className: 'prawda' }, ...k.debrief.prawda.map(x => el('li', {}, x))),
+        ...(k.debrief.czat ? [el('h2', {}, 'Kto miał rację na czacie'), el('ul', { className: 'zasady' }, ...k.debrief.czat.map(c => el('li', { className: c.racja ? 'tak' : 'nie' }, el('span', { className: 'ocena' }, c.racja ? 'racja' : 'pomyłka'), el('div', {}, el('b', {}, c.od), el('p', {}, c.tekst)))))] : []),
         el('h2', {}, 'Do rozmowy w zespole'), el('ul', { className: 'pytania' }, ...k.debrief.pytania.map(x => el('li', {}, x))),
         nowaGra())));
 }
@@ -360,5 +375,7 @@ $('#do-rejestracji').onclick = () => ekranLogowania('f-rejestracja');
 $('#do-logowania').onclick = $('#przerwij').onclick = () => ekranLogowania('f-login');
 $('#koniec').onclick = async () => { if (stan.gra.poziom === 'samouczek') ruch({ op: 'koniec' }); else if (await zapytaj('Po zakończeniu nic już nie zrobisz, a jeśli napastnik ma jeszcze wejście, dokończy swoje. Kończysz?')) ruch({ op: 'koniec' }); };
 setInterval(() => { if (widok === 'gra' && !document.hidden) odswiez(); }, 3000);
+// W schowanej karcie wystarczy sam telefon: tytuł karty ma powiedzieć, że ktoś dzwoni.
+coTrzySekundy(async () => { if (widok === 'gra' && document.hidden && stan?.gra?.telefon) { const r = await api('GET', 'telefon').catch(() => null); if (r && widok === 'gra') pokazTelefon(r.telefon, ruch); } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && widok === 'gra') odswiez(); });
 odswiez();

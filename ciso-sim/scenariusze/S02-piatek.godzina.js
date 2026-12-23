@@ -14,6 +14,7 @@
 const X = require('../incydent/silnik');
 const { log, alert, wiadomosc, wynik, zrobione, kara, wybierz } = X;
 const PROWADZENIE = require('./S02-prowadzenie.godzina');
+const ROZMOWY = require('./S02-rozmowy.godzina');
 
 const DOMENA = 'ZALESIE';
 const OSOBY = ['m.wrona', 'k.sikora', 'e.pawlak', 'j.lis', 'a.gajda', 'b.maj'];
@@ -73,7 +74,9 @@ const aktywne = S => S.przyczolki.filter(p => !odciety(S, p.host) && !S.adresy.h
 const zFs = S => aktywne(S)[0];
 const konto = S => (S.maSvc && !S.konta.has(S.dane.svc) ? S.dane.svc : !S.konta.has(S.dane.adm) ? S.dane.adm : null);
 const zamkniete = (S, w) => S.konta.has(w.konto) || S.adresy.has(w.ip);
-const furtka = S => (S.wylaczone.size ? null : S.wejscia.find(w => !zamkniete(S, w) && !odciety(S, w.cel)) || null);
+// Wyłączenie jednej stacji to nie serwerownia: VPN pada dopiero razem z nią.
+const serwerowniaStoi = S => S.wylaczone.has('ZAL-DC01');
+const furtka = S => (serwerowniaStoi(S) ? null : S.wejscia.find(w => !zamkniete(S, w) && !odciety(S, w.cel)) || null);
 
 // ── WERSJE ATAKU (tylko poziom z `wersje`; serwer losuje, żeby za drugim razem nie grać z pamięci) ──
 // Różnią się początkiem, serwerem z pierwszego alertu i kontami, którymi napastnik wchodzi z internetu.
@@ -225,7 +228,7 @@ function tikPowrotu(S) {
   if (S.powrotO === null || S.t < S.powrotO) return;
   S.powrotO = null;
   const w = S.wejscia.find(w => !zamkniete(S, w) && !odciety(S, w.cel) && !S.przyczolki.some(p => p.konto === w.konto));
-  if (!w || S.wylaczone.size) {
+  if (!w || serwerowniaStoi(S)) {
     for (const x of S.wejscia) if (zamkniete(S, x) && !x.proba) { x.proba = true; vpn(S, S.t, x.konto, x.ip, false, S.konta.has(x.konto) ? 'konto wyłączone' : 'adres zablokowany'); }
     return;
   }
@@ -643,11 +646,14 @@ module.exports = {
     podstawowy: { nazwa: 'Podstawowy', opis: 'Dobry na pierwszy raz, także bez wiedzy o komputerach. Przewodnik prowadzi krok po kroku, a napastnik działa spokojniej. Pierwsze wskazówki są szybkie i tanie. Każda następna mówi więcej, ale dłużej się ładuje i zabiera dwa razy więcej punktów. Same wskazówki dają 0.',
       na_start: 'Nie musisz się na tym znać. Przewodnik po lewej stronie zawsze powie, co teraz zrobić i dlaczego. Gdy utkniesz, poproś o wskazówkę.',
       tempo: 2, przyspieszenie: 5, powrot: 6, alert_furtki: true, sprawa: true, prowadzenie: true, nazwy_zrodel: true, czas_wskazowki: [10, 15, 30, 60, 90].map(s => s / 60), szum: 0.5, szablon: 'LO-dyzur-podstawowy', cena_podpowiedzi: [0.5, 1, 1.5] },
-    zaawansowany: { nazwa: 'Zaawansowany', opis: 'Alerty bez objaśnień, w tym fałszywe. Logi leżą w kilku osobnych zbiorach (indeksach), więc ślad składasz z kawałków. Sprawę zakładasz sam, a napastnik działa szybciej i wraca innym wejściem. Połowa sukcesu to śledztwo: odpowiedzi na pytania, dowody i zawiadomienia dają 40 ze 100 punktów. Za odcięcie kogoś niewinnego tracisz punkty, a gotowe zapytania kosztują.',
+    zaawansowany: { nazwa: 'Zaawansowany', opis: 'Alerty bez objaśnień, w tym fałszywe. Logi leżą w kilku osobnych zbiorach (indeksach), więc ślad składasz z kawałków. Sprawę zakładasz sam, a napastnik działa szybciej i wraca innym wejściem. Samo odcięcie nie wystarczy: liczą się też odpowiedzi na pytania, dowody i rozmowy z ludźmi, którzy będą dzwonić w trakcie pracy. Odcięcie kogoś niewinnego i gotowe zapytania obniżają wynik.',
       na_start: 'Tu nikt nie prowadzi za rękę. Zacznij od alertów w SOAR-ze i załóż z nich sprawę.',
       // Treści scen ze wstępu, które na tym poziomie brzmią inaczej: pierwszy alarm nie zawsze jest na serwerze plików.
       sceny: { klucz: 'Wyobraź sobie szpital jako budynek: komputery to pokoje, a hasła to klucze. Przed chwilą włączył się alarm na jednym z serwerów. Ktoś tam wszedł i coś zostawił. Zamek jest cały, więc miał klucz.' },
       tempo: 0.9, przyspieszenie: 9, powrot: 3, powrot_czesciowy: 1.5, alert_furtki: false, sprawa: false, indeksy: true, cena_podpowiedzi: [2, 3, 5],
+      rozmowy: ROZMOWY.WSTEP,
+      // Minuty: pierwszy telefon, przerwy między nimi, ile dzwoni, najwięcej w godzinie; sztab, czas na decyzję i samo spotkanie.
+      telefony: { od: 4, przerwa: [4, 7], dzwoni: 0.75, limit: 6, sztab: 20, decyzja: 2, spotkanie: 4 },
       wersje: WERSJE, tasma: false, cena_zapytania: 2, cena_analityka: 2,
       // Tyle utrudnień robi samo rozsądne odcięcie zajętego serwera medycznego po uprzedzeniu oddziałów. Za to nie karzemy.
       opieka_luz: 8, podzial: { obrona: 60, sledztwo: 40 },
@@ -700,7 +706,7 @@ module.exports = {
     raz('dfir', S.dfirT && S.t >= S.dfirT, 'Zespół reagowania', S.pz.wersje && S.wejscia.every(w => zamkniete(S, w)) ? 'Przejrzeliśmy logi. Obce wejścia przez VPN macie już zamknięte, dobrze. Sprawdźcie jeszcze, czy nic nie zostało na serwerze kopii.' : !S.pz.wersje && S.konta.has(S.dane.dostawca) ? 'Przejrzeliśmy logi. Konto serwisu HIS macie już wyłączone, dobrze. Sprawdźcie jeszcze, czy nic nie zostało na serwerze kopii.' : 'Przejrzeliśmy logi. Zanim uznacie, że to koniec, popatrzcie, kto i skąd wchodził dziś przez VPN.', 'odpowiedz');
     if (!S.pz.sprawa) for (const f of FALSZYWE) { S.falsz ??= new Set(); if (!S.falsz.has(f.id) && S.t >= f.t && (!f.gdy || f.gdy(S))) { S.falsz.add(f.id); const x = typeof f.alert === 'function' ? { ...f, ...f.alert(S) } : f; f.logi?.(S); alert(S, x); } }
   },
-  playbooki: PLAYBOOKI, zadania: ZADANIA, decyzje: DECYZJE, ustalenia: USTALENIA, zasady: ZASADY, poPlaybooku, prowadzenie: PROWADZENIE, uslugi,
+  playbooki: PLAYBOOKI, zadania: ZADANIA, decyzje: DECYZJE, ustalenia: USTALENIA, zasady: ZASADY, poPlaybooku, prowadzenie: PROWADZENIE, dzwonki: ROZMOWY.DZWONKI, sztab: ROZMOWY.SZTAB, czat: ROZMOWY.CZAT, uslugi,
   // Ściąga dla obu poziomów: to wie każdy na dyżurze. Stacji celowo nie ma, bo „czyj to adres" jest pytaniem gry.
   sciaga: {
     dyzur: DYZUR, kody_trudne: [['6416', 'podłączono urządzenie, np. pendrive'], ['4725', 'wyłączono konto']],

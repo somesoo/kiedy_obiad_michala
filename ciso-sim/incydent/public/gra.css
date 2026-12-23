@@ -373,3 +373,35 @@ dt { color: var(--cichy); } dd { margin: 0; font-weight: 600; overflow-wrap: any
 .dwie h2::after, #tablice h2::after { content: ""; flex: 1; min-width: 2rem; height: 6px; border-block: 2px solid currentColor; }
 .zasady li { grid-template-columns: 1fr; gap: .1rem; } #wiadomosci li:first-child p { font-size: 1.25rem; } }
 @media (prefers-reduced-motion: reduce) { *, .trwa progress::-webkit-progress-value { transition: none !important; } }
+
+/* Dzwoni telefon: nad okienkiem skutku, bo ma czas tylko przez chwilę. Ten sam pasek jest w oknie SIEM-u. */
+#dzwoni { position: fixed; z-index: 7; inset: 0 0 auto; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .8rem 2rem; padding: 1.5rem 2rem; background: var(--czerwien); color: #fff; box-shadow: 0 8px 40px rgb(0 0 0 / .8); }
+/* Ramka nie łapie myszy: w SIEM-ie dalej można klikać i pisać. Miga raz na sekundę, bo szybciej byłoby niebezpieczne dla osób z padaczką. */
+#dzwoni::after { content: ""; position: fixed; inset: 0; border: 14px solid var(--czerwien); pointer-events: none; animation: dzwoni 1s ease-in-out infinite alternate; }
+@keyframes dzwoni { from { border-color: var(--czerwien); } to { border-color: var(--akcent); } }
+#dzwoni i { display: inline-block; margin-right: .7rem; font-style: normal; animation: sluchawka 1s infinite; }
+@keyframes sluchawka { 0%, 50%, 100% { transform: none; } 12%, 37% { transform: rotate(-18deg); } 25% { transform: rotate(18deg); } }
+#dzwoni div { position: relative; z-index: 1; }
+#dzwoni button { min-height: 3.2rem; font-size: 1.1rem; }
+#dzwoni button:not(.glowny) { background: transparent; border-color: #fff; color: #fff; }
+@media (prefers-reduced-motion: reduce) { #dzwoni::after, #dzwoni i { animation: none; } #dzwoni::after { border-color: var(--akcent); } }
+#dzwoni[hidden] { display: none; }
+#dzwoni b { display: block; font-size: 2rem; line-height: 1.2; color: #fff; }
+#dzwoni div:last-child { display: flex; flex-wrap: wrap; gap: .6rem; }
+/* Okienko telefonu zawsze na wierzchu: osobny dokument z tym samym arkuszem. */
+body.telefon { margin: 0; min-height: 100vh; display: grid; background: var(--mur); font-size: 16px; }
+.telefon #dzwoni { position: static; align-content: center; padding: 1.4rem; box-shadow: none; }
+.telefon #dzwoni b { font-size: 1.4rem; }
+.telefon #dzwoni button { min-height: 2.6rem; font-size: 1rem; padding: .3rem .9rem; }
+.telefon .cisza { margin: auto; padding: 1rem 1.4rem; text-align: center; color: var(--cichy); }
+.telefon .cisza b { display: block; font-size: 1.3rem; color: var(--dobrze); }
+#czat { margin-top: 1rem; }
+#czat ol { margin: .4rem 0 0; padding: 0; list-style: none; max-height: 13rem; overflow-y: auto; }
+#czat li { padding: .45rem 0; border-top: 1px solid var(--linia); }
+#czat time { color: var(--cichy); margin-right: .6rem; font-variant-numeric: tabular-nums; }
+#czat li span { display: block; }
+#o-rozmowach { margin: 2rem 0 0; padding: 1.2rem 1.4rem; background: var(--karta); border: 2px solid var(--akcent); border-radius: 6px; }
+#o-rozmowach dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem 2rem; margin: .8rem 0 0; }
+#o-rozmowach dt { font-weight: 600; color: var(--akcent); }
+#o-rozmowach dd { margin: .2rem 0 0; }
+@media (max-width: 1000px) { #o-rozmowach dl { grid-template-columns: 1fr; } }

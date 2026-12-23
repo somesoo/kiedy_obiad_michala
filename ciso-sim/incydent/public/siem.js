@@ -92,4 +92,9 @@ fetch('api/stan').then(async r => {
   wlozSciage('siem', 'Ściąga: SIEM', sciagaSiem(s.scenariusz.sciaga, { kup, wzorce: wzorce && wzorce.map(w => `${s.siem.konto}-${w}*`), szukaj: q => { $('#q').value = q; ruszaj(); }, dodaj }));
   wlozProcedure();
   gotowe = true; zAdresu();
+  if (wzorce) {
+    const zadzwon = async () => { const r = await fetch('api/telefon').catch(() => null); if (r?.ok) pokazTelefon((await r.json()).telefon, odpowiedz); };
+    const odpowiedz = async op => { const r = await fetch('api/ruch', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(op) }).catch(() => null); if (!r?.ok) $('#blad').textContent = (await r?.json().catch(() => null))?.blad || 'Serwer gry nie odpowiada.'; await zadzwon(); };
+    coTrzySekundy(zadzwon);
+  }
 }).catch(e => { $('#blad').textContent = e instanceof TypeError ? 'Serwer gry nie odpowiada. Odśwież stronę.' : e.message; });
