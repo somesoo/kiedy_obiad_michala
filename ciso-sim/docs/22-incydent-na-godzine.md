@@ -151,7 +151,7 @@ zdradza o właściwym ataku. Ćwiczenie samo zamyka się po godzinie.
    IOC pasującego typu. Konto to typ `other` z tagiem `konto`, bo SOAR nie ma typu „konto".
 5. Wynik pojawi się w dzienniku zadania po czasie, który ta czynność zajmuje (1–8 minut).
 6. Rozmowy, papiery i ustalenia są w `/lo/`. Zła odpowiedź blokuje następną na minutę.
-7. Koniec jest po godzinie albo gdy klikniesz „Zakończ fazę ostrą". Potem widać całą prawdę.
+7. Koniec jest po godzinie albo gdy klikniesz „Zakończ dyżur". Potem widać całą prawdę.
 
 **Czas:** w fabule jest 23:47, w logach prawdziwa godzina. Chwila startu to 23:47.
 

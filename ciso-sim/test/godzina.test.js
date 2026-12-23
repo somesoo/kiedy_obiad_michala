@@ -154,7 +154,7 @@ test('otwarte konto dostawcy: napastnik nie jest wyparty, a odtworzony HIS szyfr
   X.przesun(Z, 1); X.wykonaj(Z, { op: 'playbook', id: 'izolacja-hosta', cele: [Z.dane.stacja, 'ZAL-FS01'] });
   X.wykonaj(Z, { op: 'playbook', id: 'blokada-konta', cele: [Z.dane.dostawca] });
   X.przesun(Z, 60);
-  assert.equal(Z.koniec.skutki['Napastnik na koniec'], 'wyparty');
+  assert.equal(Z.koniec.skutki['Napastnik na koniec'], 'odcięty');
 });
 
 const samouczek = require('../scenariusze/S02-samouczek.godzina');
@@ -449,4 +449,12 @@ test('historia: każdy krok przewodnika zostawia dokładnie jeden wpis, dopiero 
   X.przesun(S, 3); assert.deepEqual(S.relacje.at(-1).kroki, [{ tytul: 'Ochroń kopie zapasowe', zostaje: 1 }]);
   X.wykonaj(S, { op: 'pomin', id: 'konto' }); assert.deepEqual(X.widok(S).odlozone, ['Sprawdź, czyim kontem ktoś wszedł']);
   X.wykonaj(S, { op: 'koniec' }); assert.ok(X.widok(S).relacje.every(r => r.t <= 3));
+});
+
+// Gracz zapytał, co znaczy „faza ostra". Żargon przełożony słowo w słowo jest niezrozumiały dla każdego spoza branży.
+test('teksty dla gracza nie zawierają kalek z angielskiego', () => {
+  const S02 = require('../scenariusze/S02-piatek.godzina'), S = X.nowy({ poziom: 'podstawowy', seed: 7 }, S02);
+  const teksty = JSON.stringify([S02.wstep, S02.wprowadzenie, S02.poziomy, S02.zasady, S02.decyzje, S02.skutki(S), S02.debrief(S)]);
+  const ekran = ['gra.js', 'samouczek.js', 'index.html'].map(f => require('fs').readFileSync(require('path').join(__dirname, '../incydent/public', f), 'utf8')).join();
+  assert.doesNotMatch(teksty + ekran, /faz\S+ ostr|przyczół|tyln\S+ drzwi|drugi\S* składnik/i);
 });

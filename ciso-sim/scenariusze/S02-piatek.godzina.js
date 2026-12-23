@@ -431,17 +431,17 @@ const DECYZJE = {
     skutek: S => { S.dfirT = S.t + 8; return 'Jedziemy, będziemy przed szóstą. Zdalnie rzucimy okiem na logi, dajcie nam kilka minut. Niczego nie formatujcie.'; } },
   csirt: { gdy: S => (zrobione(S, 'dyrektor') !== null && !!S.ustalenia.konto) || S.t >= 14, po: 'Zespół, który pomaga szpitalom przy atakach, dostał ostrzeżenie i przekaże je innym.', nazwa: 'Wczesne ostrzeżenie do CSIRT CeZ', opis: 'Krótkie i niepełne wystarczy. Termin to 24 h od wykrycia, uzupełnienie do 72 h.', min: 3, kto: 'CSIRT CeZ',
     skutek: () => 'Przyjęte. Podobne zdarzenie widzimy w dwóch innych szpitalach, przekażemy ostrzeżenie dalej. Zgłoszenie uzupełnicie w 72 h.' },
-  iod: { gdy: S => S.alertWyciek || !!S.ustalenia.wyciek || S.zaszyfrowane.size > 0 || S.t >= 20, po: 'Inspektor sprawdza już, czy trzeba zgłosić wyciek danych pacjentów.', nazwa: 'Zawiadom inspektora ochrony danych', opis: 'IOD ocenia, czy to naruszenie danych osobowych. Zegar do UODO: 72 h od stwierdzenia.', min: 2, kto: 'Inspektor ochrony danych',
+  iod: { gdy: S => S.alertWyciek || !!S.ustalenia.wyciek || S.zaszyfrowane.size > 0 || S.t >= 20, po: 'Inspektor sprawdza już, czy trzeba zgłosić wyciek danych pacjentów.', nazwa: 'Zawiadom inspektora ochrony danych', opis: 'IOD ocenia, czy to naruszenie danych osobowych. Na zgłoszenie do UODO są 72 h od stwierdzenia naruszenia.', min: 2, kto: 'Inspektor ochrony danych',
     skutek: S => (S.ustalenia.wyciek ? 'Skoro wiemy, że dane wyszły, liczę 72 godziny od teraz. Przygotuję zgłoszenie do UODO i projekt zawiadomienia pacjentów.' : 'Zakładam rejestr i czekam na zakres. Powiedz mi, czy i ile danych wyszło, gdy tylko to ustalisz.') },
   komunikat: { gdy: S => zrobione(S, 'dyrektor') !== null && (S.t >= 20 || uslugi(S).some(u => u.stan !== 'działa')), nazwa: 'Wydaj krótki komunikat', opis: 'Prawdziwy i bez szczegółów technicznych: co działa, dokąd zgłaszać się z pilnymi sprawami, kiedy następna informacja.', min: 2, kto: 'Rzecznik',
     powod: S => (zrobione(S, 'dyrektor') === null ? 'komunikat w imieniu szpitala zatwierdza dyrektor' : null),
     skutek: () => 'Poszło na stronę i do dyspozytora medycznego. Następna informacja o szóstej.' },
   wylacz: { gdy: S => S.zaszyfrowane.size > 0 || S.t >= 10, nazwa: 'Wyłącz serwerownię', opis: 'Główny wyłącznik. Zatrzymuje wszystko naraz: atak, HIS, laboratorium i logowanie. Pamięć serwerów przepada.', min: 3, kto: 'Ochrona',
     skutek: S => { for (const h of Object.keys(HOSTY)) if (h !== 'ZAL-SOR-01' && h !== 'ZAL-KSG-02') S.wylaczone.set(h, S.t); return 'Zrobione, w serwerowni cisza. Na oddziałach też nic nie działa.'; } },
-  okup_nie: { po: 'Dyrektor ma Twoją rekomendację. Decyzja należy do niego.', nazwa: 'Zarekomenduj: nie płacimy', opis: 'Notatka dla dyrektora: odtwarzamy z tego, co mamy, i przygotowujemy się na publikację danych.', min: 1, kto: 'Dyrektor', widoczna: S => S.zaszyfrowane.size > 0 || zrobione(S, 'okup_nie') !== null,
-    powod: S => (S.wykonane.okup_tak ? 'rekomendacja już poszła' : null), skutek: () => 'Zgoda. Nie będziemy płacić z publicznych pieniędzy za obietnicę złodzieja.' },
-  okup_tak: { po: 'Dyrektor ma Twoją rekomendację. Decyzja należy do niego.', nazwa: 'Zarekomenduj: płacimy', opis: 'Notatka dla dyrektora: zapłata może skrócić przestój.', min: 1, kto: 'Dyrektor', widoczna: S => S.zaszyfrowane.size > 0 || zrobione(S, 'okup_tak') !== null,
-    powod: S => (S.wykonane.okup_nie ? 'rekomendacja już poszła' : null), skutek: () => 'Prawnik mówi, że to publiczne pieniądze i żadnej gwarancji. Muszę to przemyśleć.' },
+  okup_nie: { po: 'Dyrektor zna Twoje zdanie. Decyzja należy do niego.', nazwa: 'Doradź, żeby nie płacić', opis: 'Notatka dla dyrektora: odtwarzamy z tego, co mamy, i przygotowujemy się na publikację danych.', min: 1, kto: 'Dyrektor', widoczna: S => S.zaszyfrowane.size > 0 || zrobione(S, 'okup_nie') !== null,
+    powod: S => (S.wykonane.okup_tak ? 'dyrektor zna już Twoje zdanie' : null), skutek: () => 'Zgoda. Nie będziemy płacić z publicznych pieniędzy za obietnicę złodzieja.' },
+  okup_tak: { po: 'Dyrektor zna Twoje zdanie. Decyzja należy do niego.', nazwa: 'Doradź, żeby zapłacić', opis: 'Notatka dla dyrektora: zapłata może skrócić przestój.', min: 1, kto: 'Dyrektor', widoczna: S => S.zaszyfrowane.size > 0 || zrobione(S, 'okup_tak') !== null,
+    powod: S => (S.wykonane.okup_nie ? 'dyrektor zna już Twoje zdanie' : null), skutek: () => 'Prawnik mówi, że to publiczne pieniądze i żadnej gwarancji. Muszę to przemyśleć.' },
 };
 
 // ── USTALENIA (gracz wpisuje, co znalazł w SIEM-ie; nic do wyboru z listy) ──
@@ -465,32 +465,32 @@ const USTALENIA = {
 // ── ZASADY (oceniają praktykę na końcu; bezczynność niczego nie zalicza) ──
 const dzialal = S => S.playbooki.length > 0 || Object.keys(S.wykonane).length > 0;
 const ZASADY = [
-  { id: 'zakres', tytul: 'Odcięcie wszystkich przyczółków', waga: 14, sprawdz: S => (S.wypartyOd === null || !dzialal(S) ? 0 : S.szyfrowanieOd !== null && S.wypartyOd > S.szyfrowanieOd ? 0.3 : 1),
-    dlaczego: 'Napastnik miał dwa wejścia naraz. Odcięcie jednego mówi mu tylko, że go widać.' },
-  { id: 'furtka', tytul: 'Zamknięcie tylnych drzwi', waga: 9, sprawdz: S => S.konta.has(S.dane.dostawca) || S.adresy.has(S.dane.ip_vpn) ? (S.furtkaWeszli ? 0.5 : 1) : 0,
-    dlaczego: 'Konto serwisu dostawcy działało bez drugiego składnika. Kto go nie zamknie, zobaczy napastnika ponownie.' },
+  { id: 'zakres', tytul: 'Odcięcie napastnika od szpitala', waga: 14, sprawdz: S => (S.wypartyOd === null || !dzialal(S) ? 0 : S.szyfrowanieOd !== null && S.wypartyOd > S.szyfrowanieOd ? 0.3 : 1),
+    dlaczego: 'Jego program działał na dwóch komputerach naraz. Gdy odetniesz jeden, napastnik zobaczy, że ktoś go ściga, i przyspieszy.' },
+  { id: 'furtka', tytul: 'Zamknięcie drugiego wejścia', waga: 9, sprawdz: S => S.konta.has(S.dane.dostawca) || S.adresy.has(S.dane.ip_vpn) ? (S.furtkaWeszli ? 0.5 : 1) : 0,
+    dlaczego: 'Firma serwisująca HIS wchodziła z internetu na samo hasło, a napastnik je znał. Dopóki to wejście jest otwarte, może wrócić.' },
   { id: 'konta', tytul: 'Zablokowanie przejętych kont', waga: 9, // Konto kopii liczy się dopiero wtedy, gdy napastnik miał do niego dostęp: kto wyrzucił go wcześniej, nie ma czego blokować.
     sprawdz: S => { const l = [S.dane.adm, ...(S.bck || S.maSvc ? [S.dane.svc] : [])]; return l.filter(k => S.konta.has(k)).length / l.length; },
-    dlaczego: 'Izolacja komputera nie unieważnia hasła. Skradzione konto działa z każdego innego miejsca.' },
+    dlaczego: 'Po odcięciu komputera skradzione hasło nadal działa, tylko z innego miejsca.' },
   { id: 'kopie', tytul: 'Ocalenie kopii zapasowych', waga: 12, sprawdz: S => S.kopie && dzialal(S),
-    dlaczego: 'Kopia to różnica między dniem a tygodniami przerwy, dlatego napastnik kasuje ją przed szyfrowaniem.' },
-  { id: 'klinika', tytul: 'Systemy medyczne bez szyfrowania', waga: 14, sprawdz: S => dzialal(S) && 1 - KLINICZNE.filter(h => S.zaszyfrowane.has(h) || S.odtworzone.has(h)).length / KLINICZNE.length,
-    dlaczego: 'HIS, laboratorium, RTG i SOR decydują o tym, czy szpital leczy.' },
+    dlaczego: 'Z kopii szpital wraca do pracy w jeden dzień, bez niej po tygodniach. Dlatego napastnik kasuje ją przed szyfrowaniem.' },
+  { id: 'klinika', tytul: 'Ochrona systemów medycznych', waga: 14, sprawdz: S => dzialal(S) && 1 - KLINICZNE.filter(h => S.zaszyfrowane.has(h) || S.odtworzone.has(h)).length / KLINICZNE.length,
+    dlaczego: 'HIS, laboratorium, RTG i SOR to systemy, bez których szpital nie może leczyć.' },
   { id: 'wyciek', tytul: 'Zatrzymanie wycieku', waga: 9, sprawdz: S => dzialal(S) && (S.szkody.gb < 15 ? 1 : Math.max(0, 1 - (S.szkody.gb - 15) / 65)),
     dlaczego: 'Szyfrowanie da się odkręcić z kopii. Danych, które wyszły, nie odzyska nikt.' },
-  { id: 'opieka', tytul: 'Ciągłość opieki', waga: 9, sprawdz: S => (dzialal(S) ? 1 - S.szkody.opieka / 40 : 0),
-    dlaczego: 'Odcięcie systemu też jest przerwą. Kto najpierw daje oddziałom papier, może odcinać bez szkody dla pacjentów.' },
-  { id: 'dowody', tytul: 'Dowody zabezpieczone', waga: 7, sprawdz: S => [S.dane.stacja, 'ZAL-FS01'].some(h => S.dowody.get(h)?.pelne),
-    dlaczego: 'Bez pamięci i dysku nie wiadomo, co wyszło, a więc kogo zawiadomić.' },
-  { id: 'dyrektor', tytul: 'Dyrektor wie na czas', waga: 6, sprawdz: S => { const t = zrobione(S, 'dyrektor'); return t === null ? 0 : t <= 20 ? 1 : 0.5; },
+  { id: 'opieka', tytul: 'Leczenie bez przerw', waga: 9, sprawdz: S => (dzialal(S) ? 1 - S.szkody.opieka / 40 : 0),
+    dlaczego: 'Odcięty system też utrudnia leczenie. Gdy oddziały mają wcześniej listy na papierze, możesz odcinać bez szkody dla pacjentów.' },
+  { id: 'dowody', tytul: 'Zabezpieczenie dowodów', waga: 7, sprawdz: S => [S.dane.stacja, 'ZAL-FS01'].some(h => S.dowody.get(h)?.pelne),
+    dlaczego: 'Bez kopii pamięci i dysku nie wiadomo, co wykradziono, a więc i kogo zawiadomić.' },
+  { id: 'dyrektor', tytul: 'Telefon do dyrektora na czas', waga: 6, sprawdz: S => { const t = zrobione(S, 'dyrektor'); return t === null ? 0 : t <= 20 ? 1 : 0.5; },
     dlaczego: 'Decyzje o pacjentach, pieniądzach i mediach nie należą do dyżurnego IT.' },
-  { id: 'csirt', tytul: 'Wczesne ostrzeżenie', waga: 5, sprawdz: S => zrobione(S, 'csirt') !== null,
+  { id: 'csirt', tytul: 'Ostrzeżenie dla CSIRT CeZ', waga: 5, sprawdz: S => zrobione(S, 'csirt') !== null,
     dlaczego: 'Ustawa daje 24 godziny, ale ostrzeżenie w nocy pomaga innym szpitalom jeszcze przed ranem.' },
-  { id: 'iod', tytul: 'Inspektor ochrony danych', waga: 4, gdy: S => S.szkody.gb > 1, sprawdz: S => zrobione(S, 'iod') !== null,
-    dlaczego: 'Zgłoszenie do UODO to osobny zegar i osobna instytucja niż CSIRT.' },
-  { id: 'ustalenia', tytul: 'Zrozumienie, co się stało', waga: 10, sprawdz: S => Object.keys(S.ustalenia).length / 5,
+  { id: 'iod', tytul: 'Zawiadomienie inspektora ochrony danych', waga: 4, gdy: S => S.szkody.gb > 1, sprawdz: S => zrobione(S, 'iod') !== null,
+    dlaczego: 'Zgłoszenie do UODO ma własny termin i trafia do innej instytucji niż ostrzeżenie dla CSIRT.' },
+  { id: 'ustalenia', tytul: 'Ustalenie, co się stało', waga: 10, sprawdz: S => Object.keys(S.ustalenia).length / 5,
     dlaczego: 'Odcięcie na ślepo czasem się udaje, ale nie wiesz wtedy, czy to koniec.' },
-  { id: 'okup', tytul: 'Rekomendacja w sprawie okupu', waga: 3, gdy: S => S.zaszyfrowane.size > 0 || S.odtworzone.size > 0, sprawdz: S => zrobione(S, 'okup_nie') !== null,
+  { id: 'okup', tytul: 'Rada w sprawie okupu', waga: 3, gdy: S => S.zaszyfrowane.size > 0 || S.odtworzone.size > 0, sprawdz: S => zrobione(S, 'okup_nie') !== null,
     dlaczego: 'Zapłata nie gwarantuje ani klucza, ani skasowania danych, a szpital wydaje publiczne pieniądze.' },
 ];
 
@@ -516,7 +516,7 @@ module.exports = {
     podstawowy: { nazwa: 'Podstawowy', opis: 'Dobry na pierwszy raz, także bez wiedzy o komputerach. Przewodnik prowadzi krok po kroku, a napastnik działa spokojniej. Pierwsze wskazówki są szybkie i tanie. Każda następna mówi więcej, ale dłużej się ładuje i zabiera dwa razy więcej punktów. Same wskazówki dają 0.',
       na_start: 'Nie musisz się na tym znać. Przewodnik po lewej stronie zawsze powie, co teraz zrobić i dlaczego. Gdy utkniesz, poproś o wskazówkę.',
       tempo: 2, przyspieszenie: 5, powrot: 6, alert_furtki: true, sprawa: true, prowadzenie: true, nazwy_zrodel: true, czas_wskazowki: [10, 15, 30, 60, 90].map(s => s / 60), szum: 0.5, szablon: 'LO-dyzur-podstawowy', cena_podpowiedzi: [0.5, 1, 1.5] },
-    zaawansowany: { nazwa: 'Zaawansowany', opis: 'Surowe alerty, w tym fałszywe. Logi są w kilku osobnych indeksach, więc ślad składasz z kawałków. Sprawę zakładasz sam, wskazówek prawie nie ma, a napastnik działa szybciej.',
+    zaawansowany: { nazwa: 'Zaawansowany', opis: 'Alerty bez objaśnień, w tym fałszywe. Logi leżą w kilku osobnych zbiorach (indeksach), więc ślad składasz z kawałków. Sprawę zakładasz sam, wskazówek prawie nie ma, a napastnik działa szybciej.',
       na_start: 'Tu nikt nie prowadzi za rękę. Zacznij od alertów w SOAR-ze i załóż z nich sprawę.',
       tempo: 0.9, przyspieszenie: 9, powrot: 3, alert_furtki: false, sprawa: false, indeksy: true, cena_podpowiedzi: [2, 3, 5] },
   },
@@ -587,21 +587,21 @@ module.exports = {
     zrodla: [['windows.security', 'logowania i zmiany w Windows'], ['edr.process', 'uruchomione programy'], ['zapora.traffic', 'połączenia sieciowe'], ['zapora.vpn', 'wejścia z internetu przez VPN'], ['poczta.gateway', 'maile']],
   },
   skutki: S => ({
-    'Dane wyniesione': gb(S.szkody.gb), 'Zaszyfrowane systemy': [...S.zaszyfrowane.keys()].join(', ') || 'żadne', 'Odtworzone z kopii': [...S.odtworzone.keys()].join(', ') || (S.zaszyfrowane.size ? 'nic' : 'nie było potrzeby'),
-    'Kopie zapasowe': S.kopie ? 'ocalały' : 'skasowane', 'Napastnik na koniec': wyparty(S) ? 'wyparty' : 'nadal w sieci', 'Zakłócenie opieki': S.szkody.opieka < 5 ? 'małe' : S.szkody.opieka < 20 ? 'odczuwalne' : 'poważne',
+    'Wykradzione dane': gb(S.szkody.gb), 'Zaszyfrowane systemy': [...S.zaszyfrowane.keys()].join(', ') || 'żadne', 'Odtworzone z kopii': [...S.odtworzone.keys()].join(', ') || (S.zaszyfrowane.size ? 'nic' : 'nie było potrzeby'),
+    'Kopie zapasowe': S.kopie ? 'ocalały' : 'skasowane', 'Napastnik na koniec': wyparty(S) ? 'odcięty' : 'nadal w sieci', 'Utrudnienia w leczeniu': S.szkody.opieka < 5 ? 'małe' : S.szkody.opieka < 20 ? 'odczuwalne' : 'poważne',
   }),
   debrief: S => {
-    const d = S.dane, m = t => `T+${Math.round(t)} min`;
+    const d = S.dane, m = t => `${Math.round(t)} min po alarmie`;
     return { prawda: [
-      `Po południu ${d.ofiara} otwiera na ${d.stacja} załącznik ${d.zalacznik}. Stacja zaczyna rozmawiać z ${d.c2a}.`,
+      `Po południu ${d.ofiara} otwiera na ${d.stacja} załącznik ${d.zalacznik}. Komputer zaczyna łączyć się z adresem napastnika, ${d.c2a}.`,
       `Rano logował się tam pracownik IT. Napastnik wyciąga z pamięci hasło konta ${d.adm}.`,
-      `Trzy godziny przed alertem sprawdza tylne drzwi: konto ${d.dostawca} przez VPN z ${d.ip_vpn}.`,
-      `23:47: wchodzi na serwer plików i stawia drugi przyczółek, już z innym adresem (${d.c2b}).`,
+      `Trzy godziny przed alarmem próbuje drugiego wejścia: loguje się przez VPN na konto ${d.dostawca} z adresu ${d.ip_vpn}.`,
+      `23:47: wchodzi na serwer plików i uruchamia tam swój program. Ten łączy się już z innym adresem (${d.c2b}).`,
       S.maSvc ? `Na serwerze kopii przejmuje ${d.svc}, konto z prawami administratora domeny.` : `Nie zdążył przejąć konta ${d.svc} na serwerze kopii.`,
       S.sploszony ? `${m(S.sploszony)}: traci jedno z wejść, widzi, że go odkryto, i przyspiesza.` : null,
-      S.furtkaWeszli ? `${m(S.furtkaUzyta)}: wraca kontem dostawcy HIS.` : null,
+      S.furtkaWeszli ? `${m(S.furtkaUzyta)}: wraca na konto dostawcy HIS.` : null,
       S.szyfrowanieOd !== null ? `${m(S.szyfrowanieOd)}: zaczyna się szyfrowanie.` : 'Szyfrowanie nie ruszyło.',
-    ].filter(Boolean), pytania: ['Kto u nas może o północy odciąć serwer i czy ta osoba o tym wie?', 'Które konta usługowe mają prawa administratora domeny?', 'Skąd wiemy, że dostawcy mają drugi składnik logowania?', 'Czy nasze kopie przeżyją administratora, który chce je skasować?'] };
+    ].filter(Boolean), pytania: ['Kto u nas może o północy odciąć serwer i czy ta osoba o tym wie?', 'Które konta usługowe mają prawa administratora domeny?', 'Czy dostawcy, którzy łączą się z nami zdalnie, muszą podać coś więcej niż hasło?', 'Czy ktoś, kto pozna hasło administratora, może skasować nasze kopie?'] };
   },
   // Do testów i dla prowadzącego: rozgrywka wzorcowa jako lista [minuta, operacja].
   automaty: {

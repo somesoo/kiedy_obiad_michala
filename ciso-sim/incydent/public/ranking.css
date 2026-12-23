@@ -31,5 +31,6 @@ header b { color: var(--tekst); }
 #tablice .pierwszy + li { border-top: 0; }
 .reszta { margin: .4rem 0 0; color: var(--cichy); }
 .pusto { justify-content: center; text-align: center; }
-@media (min-width: 900px) { body { height: 100vh; overflow: hidden; } }
+#tablice .ja:not(.pierwszy) { background: var(--karta); outline: 2px solid var(--akcent); border-radius: 6px; padding: .3rem .6rem; }
+@media (min-width: 900px) { body:not(.gracza) { height: 100vh; overflow: hidden; } }
 @media (max-width: 899px) { .kto { flex-wrap: wrap; } .kto small { flex-basis: 100%; text-align: left; } #tablice ol { overflow: visible; } #tablice { grid-auto-flow: row; gap: 2rem; padding-inline: 1.25rem; } header, .szpital { padding-inline: 1.25rem; } }

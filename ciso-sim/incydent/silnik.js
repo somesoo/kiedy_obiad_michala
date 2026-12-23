@@ -14,7 +14,7 @@ const crypto = require('crypto');
 const { mulberry32 } = require('../proto/silnik');
 
 const KROK = 0.25;            // minuty
-const LIMIT_CZEKANIA = 60;    // ile minut trwa faza ostra
+const LIMIT_CZEKANIA = 60;    // ile minut trwa dyżur
 const POZIOMY = ['podstawowy', 'zaawansowany'];
 
 const ziarno = (seed, nazwa) => parseInt(crypto.createHash('sha256').update(`${seed}:${nazwa}`).digest('hex').slice(0, 8), 16);
@@ -107,7 +107,7 @@ function przesun(S, t) {
   return S;
 }
 
-// Koniec fazy ostrej. Kto kończy przed czasem, zostawia napastnika samego: reszta godziny toczy się
+// Koniec dyżuru. Kto kończy przed czasem, zostawia napastnika samego: reszta godziny toczy się
 // bez gracza (jak niepodjęty incydent w kampanii), inaczej „kończę" byłoby hamulcem ręcznym.
 function zamknij(S, powod) {
   const t = S.t, nLogi = S.logi.length, nAlerty = S.alerty.length;
@@ -305,7 +305,7 @@ const OP = {
   playbook: (S, o) => playbook(S, o.id, o.cele, o.zrodlo),
   ustalenie: (S, o) => ustalenie(S, o.id, o.odpowiedz),
   podpowiedz: (S, o) => podpowiedz(S, o.id),
-  koniec: S => { zamknij(S, 'gracz'); return { tekst: 'Koniec fazy ostrej.' }; },
+  koniec: S => { zamknij(S, 'gracz'); return { tekst: 'Koniec dyżuru.' }; },
 };
 function wykonaj(S, op) {
   if (S.koniec) throw odmowa('incydent jest już zakończony');

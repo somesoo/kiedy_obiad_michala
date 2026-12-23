@@ -363,6 +363,7 @@ dt { color: var(--cichy); } dd { margin: 0; font-weight: 600; overflow-wrap: any
 .prawda li, .pytania li { padding: .6rem 0; border-top: 1px solid var(--linia); overflow-wrap: anywhere; }
 .pytania { margin-bottom: 1.6rem; }
 .prawda { margin-bottom: 2rem; }
+.co-dalej { display: flex; flex-wrap: wrap; gap: .8rem; margin-top: 1.2rem; }
 
 @media (max-width: 1180px) { .gorawyniku { grid-template-columns: auto 1fr; } .gorawyniku dl { grid-column: 1 / -1; } .uczy .ruchy { grid-template-columns: 1fr; } }
 @media (min-width: 861px) { .uczy #szpital .budynek { grid-template-columns: repeat(4, 1fr); } }

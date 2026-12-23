@@ -46,7 +46,7 @@ async function ruch(dane) {
 
 function poczekalnia(s) {
   pokaz('poczekalnia');
-  $('#poziomy').replaceChildren(el('section', { className: 'poziom nauka' }, el('h2', {}, 'Pierwszy raz? Samouczek'), el('p', {}, 'Próbny alarm na prawdziwych narzędziach: jeden telefon, jedno zapytanie w SIEM-ie, jeden playbook w SOAR-ze. Bez zegara i bez oceny.'),
+  $('#poziomy').replaceChildren(el('section', { className: 'poziom nauka' }, el('h2', {}, 'Pierwszy raz? Samouczek'), el('p', {}, 'Próbny alarm na prawdziwych narzędziach: jeden telefon, jedno zapytanie w SIEM-ie, jedno zadanie w SOAR-ze. Bez zegara i bez oceny.'),
     el('button', { onclick: () => zacznij('samouczek') }, 'Przećwicz narzędzia')), ...s.scenariusz.poziomy.map(p => el('section', { className: 'poziom' }, el('h2', {}, p.nazwa), el('p', {}, p.opis),
     el('button', { className: 'glowny', onclick: () => wprowadzenie(p) }, 'Zacznij dyżur'))));
 }
@@ -171,7 +171,7 @@ function gra(s) {
     relacjeDo = g.relacje.length;   // po odświeżeniu strony nie pokazujemy starych okienek od nowa
     $('#soar-login').textContent = soarTuz() ? 'Otworzy się w nowej karcie, już zalogowany.' : `Zaloguj się jako ${s.soar.login}, hasło to samo.`;
     $('#poziom').textContent = uczy ? 'Ćwiczenie' : `Poziom: ${s.scenariusz.poziomy.find(p => p.id === g.poziom).nazwa.toLowerCase()}`;
-    $('#koniec').textContent = uczy ? 'Przerwij samouczek' : 'Zakończ fazę ostrą';
+    $('#koniec').textContent = uczy ? 'Przerwij samouczek' : 'Zakończ dyżur';
     wlozSciage('siem', 'Ściąga: SIEM', sciagaSiem(s.scenariusz.sciaga, { wzorce: s.siem.wzorce && s.siem.wzorce.map(w => `${s.siem.konto}-${w}*`), szukaj: otworzSiem, dodatek: zTerminala('host.name:"ZAL-HIS01" AND event.code:"4624"') }));
     wlozSciage('soar', 'Ściąga: SOAR', sciagaSoar(s.scenariusz.sciaga, { otworz: otworzSoar }));
     wlozProcedure().then(jest => { $('#p-procedura').hidden = !jest; });
@@ -276,21 +276,23 @@ function tik() {
 }
 setInterval(tik, 1000);
 
+const nowaGra = () => el('button', { onclick: () => { nowa = true; przyjmij(stan); } }, 'Zagraj jeszcze raz');
 function wynik(s) {
   if (!pokaz('wynik')) return;
   const k = s.gra.koniec;
   const ocena = z => (z.czesc === null ? ['', 'nie dotyczy'] : z.czesc >= 0.95 ? ['tak', 'udało się'] : z.czesc > 0.05 ? ['czesc', 'częściowo'] : ['nie', 'nie udało się']);
   $('#wynik').replaceChildren(
     el('div', { className: 'gorawyniku' }, el('div', { className: 'punkty' }, String(k.wynik), el('small', {}, ' / 100')),
-      el('div', {}, el('p', { className: 'firma' }, k.powod === 'czas' ? 'Koniec godziny' : `Faza ostra zamknięta o ${godzina(k.t)}`), el('h1', {}, k.obrona >= 80 ? 'Szpital działa' : k.obrona >= 50 ? 'Udało się, ale nie bez strat' : 'Ciężka noc'),
-        k.samodzielnosc !== null && el('p', {}, k.samodzielnosc === 1 ? 'Bez wskazówek, więc cały wynik jest Twój.' : `Obrona szpitala: ${k.obrona} na 100. Wskazówki zostawiły z tego ${Math.round(k.samodzielnosc * 100)}%.`)),
+      el('div', {}, el('p', { className: 'firma' }, k.powod === 'czas' ? 'Minęła godzina, dyżur zakończony' : `Dyżur zakończony o ${godzina(k.t)}`), el('h1', {}, k.obrona >= 80 ? 'Szpital działa' : k.obrona >= 50 ? 'Udało się, ale nie bez strat' : 'Ciężka noc'),
+        k.samodzielnosc !== null && el('p', {}, k.samodzielnosc === 1 ? 'Bez wskazówek, więc cały wynik jest Twój.' : `Obrona szpitala: ${k.obrona} na 100. Po odliczeniu wskazówek zostaje z tego ${Math.round(k.samodzielnosc * 100)}%.`),
+        el('div', { className: 'co-dalej' }, el('a', { className: 'przycisk glowny', href: `ranking#${encodeURIComponent(s.gracz)}` }, 'Przejdź do rankingu'), nowaGra())),
       el('dl', {}, ...Object.entries(k.skutki).flatMap(([a, b]) => [el('dt', {}, a), el('dd', {}, b)]))),
     el('section', { className: 'szpital', 'aria-label': 'Szpital na koniec' }, el('ul', { className: 'budynek' }, ...pokoje(s.gra.uslugi))),
     el('div', { className: 'dwie' },
       el('section', {}, el('h2', {}, 'Co zadecydowało'), el('ul', { className: 'zasady' }, ...k.zasady.filter(z => z.czesc !== null).map(z => { const [kl, tx] = ocena(z); return el('li', { className: kl }, el('span', { className: 'ocena' }, tx), el('div', {}, el('b', {}, z.tytul), el('p', {}, z.dlaczego))); }))),
       el('section', {}, el('h2', {}, 'Twoje kroki'), el('div', { className: 'historia' }, ...wpisyHistorii(s.gra).reverse().map(wierszHistorii)), el('h2', {}, 'Co naprawdę się stało'), el('ol', { className: 'prawda' }, ...k.debrief.prawda.map(x => el('li', {}, x))),
         el('h2', {}, 'Do rozmowy w zespole'), el('ul', { className: 'pytania' }, ...k.debrief.pytania.map(x => el('li', {}, x))),
-        el('button', { className: 'glowny', onclick: () => { nowa = true; przyjmij(stan); } }, 'Zagraj jeszcze raz'))));
+        nowaGra())));
 }
 
 function przyjmij(s) {

@@ -95,13 +95,17 @@ function wyslij(g) {
 const zaległe = g => { const w = g.meta.wyslane; return w.logi < g.S.logi.length || w.alerty < g.S.alerty.length || w.zadania < g.S.zadaniaSoar.length || (w.cele ?? 0) < g.S.celeSoar.length || (w.uruchom ?? 0) < g.S.uruchomSoar.length || w.wyniki < g.S.wyniki.length; };
 // Gracza usuniętego z konsoli (lo-gra usun) nie trzymamy dalej: jego gra straszyłaby na ekranie w sali.
 setInterval(() => { const G = gracze(); for (const n of gry.keys()) if (!Object.hasOwn(G, n)) { gry.delete(n); fs.rmSync(plikSesji(n), { force: true }); } }, 30000);
-setInterval(() => { for (const g of gry.values()) { if (!g.S.koniec) X.przesun(g.S, teraz(g.meta)); if (g.S.koniec && !g.zanotowana) { rejestr.zanotuj(g.meta, g.S); g.zanotowana = true; } if (zaległe(g)) wyslij(g); } }, 3000);
+setInterval(() => { for (const g of gry.values()) { if (!g.S.koniec) X.przesun(g.S, teraz(g.meta)); zanotujKoniec(g); if (zaległe(g)) wyslij(g); } }, 3000);
+
+// Od razu, a nie przy następnym obiegu: z podsumowania jest przycisk do rankingu i wynik ma już tam być.
+function zanotujKoniec(g) { if (g.S.koniec && !g.zanotowana) { rejestr.zanotuj(g.meta, g.S); g.zanotowana = true; } }
 
 function operacja(gracz, op) {
   const g = gry.get(gracz);
   if (!g) throw X.odmowa('nie trwa żadna gra: zacznij ją w Centrum incydentu');
   X.przesun(g.S, teraz(g.meta));
   const r = X.wykonaj(g.S, op);
+  zanotujKoniec(g);
   zapisz(g); wyslij(g);
   return r;
 }

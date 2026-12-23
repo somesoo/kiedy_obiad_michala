@@ -12,13 +12,13 @@ const KROKI = [
   { tytul: 'Zaznacz cel w SOAR-ze', cel: '#s-dzialaj', gotowe: g => g.playbooki.length > 0, tresc: g => [
     el('button', { type: 'button', onclick: () => otworzSoar('observables') }, 'Otwórz sprawę w SOAR-ze'),
     lista(['Sprawa otworzy się w nowej karcie, na zakładce ', el('b', {}, 'Observables'), '. Przewiń do listy.'],
-      ['Kliknij ', el('b', {}, 'ZAL-SZK-01'), ' i zaznacz gwiazdkę przy „Jest IOC" (Is IOC). To znaczy: na tym mają działać playbooki.'],
+      ['Kliknij ', el('b', {}, 'ZAL-SZK-01'), ' i zaznacz gwiazdkę przy „Jest IOC" (Is IOC). To znaczy: na tym mają działać zadania.'],
       ['Przejdź do zakładki ', el('b', {}, 'Zadania'), ' (Tasks) i kliknij tak:']), rysunekSoar('Izolacja hosta'),
     czekam('Czekam na wynik z SOAR-a. Po uruchomieniu trwa to zwykle kilkanaście sekund, czasem do minuty.')] },
   { tytul: 'Zobacz skutek', cel: '#szpital', gotowe: g => g.playbooki.some(p => p.ok) ? null : false, tresc: g => (g.playbooki.some(p => p.ok)
     ? ['Sala szkoleń zgasła, a wynik jest też w dzienniku zadania w SOAR-ze. SIEM również to widzi:', ...polecenia('event.dataset:"edr.response"')]
     : [el('p', { className: 'zle-poszlo' }, g.playbooki.at(-1).tekst), 'Popraw to w sprawie i uruchom zadanie jeszcze raz.', czekam('Czekam na kolejną próbę…')]) },
-  { tytul: 'Umiesz już wszystko', tresc: () => ['W grze zegar płynie i nie da się go zatrzymać, a po drugiej stronie jest ktoś, kto zauważy, że go odcinasz.', 'Komputer zaznaczasz tak jak tutaj. Konto dodajesz jako obserwablę typu „other" z tagiem „konto", a adres jako „ip". Każdą zaznaczasz jako IOC.', 'Przy prawej krawędzi masz wysuwane ściągi do SIEM-u i SOAR-a oraz procedurę na wypadek ransomware.'], przycisk: 'Przejdź do gry' },
+  { tytul: 'Umiesz już wszystko', tresc: () => ['W grze zegar płynie i nie da się go zatrzymać, a po drugiej stronie jest ktoś, kto zauważy, że go odcinasz.', 'Komputer zaznaczasz tak jak tutaj. Konto dodajesz w zakładce Observables jako typ „other" z tagiem „konto", a adres jako „ip". Przy każdym zaznaczasz „Jest IOC".', 'Przy prawej krawędzi masz wysuwane ściągi do SIEM-u i SOAR-a oraz procedurę na wypadek ransomware.'], przycisk: 'Przejdź do gry' },
 ];
 const czekam = tekst => el('p', { className: 'czekam' }, tekst);
 const lista = (...punkty) => el('ol', {}, ...punkty.map(p => el('li', {}, ...p)));
@@ -99,7 +99,7 @@ function prowadzenie(p, g) {
   const przycisk = !k.id || !zostalo ? null : k.laduje ? el('div', { className: 'laduje' }, el('div', {}, el('b', {}, 'Wskazówka się ładuje'), el('span', {})), el('progress', { max: 1, value: 0, 'aria-label': 'Wskazówka się ładuje' }), el('p', {}, 'Szukaj dalej. Jeśli zdążysz wcześniej, ta wskazówka nic nie kosztuje.')) : el('button', { className: k.wskazowki.length ? '' : 'glowny', onclick: () => ruch({ op: 'wskazowka', id: k.id }) }, zostalo === 1 ? 'Pokaż gotowe rozwiązanie' : k.wskazowki.length ? 'Pokaż dokładniej' : 'Jak to zrobić?');
   p.replaceChildren(...[el('p', { className: 'ktory' }, `Krok ${k.zrobione.length + (k.id ? 1 : 0)}`),
     el('h2', {}, k.id ? k.tytul : k.wszystko ? 'Zrobione wszystko, co trzeba' : 'Chwila oddechu'),
-    el('p', { className: 'po-co' }, k.id ? k.po_co : k.wszystko ? 'Popatrz jeszcze chwilę, czy nikt nie próbuje wrócić. Jeśli jest spokój, kliknij „Zakończ fazę ostrą" i zobacz, co naprawdę się stało.' : 'Na teraz nie ma nic pilnego. Kolejny krok pojawi się tu sam.'),
+    el('p', { className: 'po-co' }, k.id ? k.po_co : k.wszystko ? 'Popatrz jeszcze chwilę, czy nikt nie próbuje wrócić. Jeśli jest spokój, kliknij „Zakończ dyżur" i zobacz, co naprawdę się stało.' : 'Na teraz nie ma nic pilnego. Kolejny krok pojawi się tu sam.'),
     k.id && el('ol', { className: 'wskazowki', 'aria-live': 'polite' }, ...k.wskazowki.map(wsk)),
     k.id && el('p', { className: 'cena' }, k.po_nastepnej === null ? `Punkty za ten krok: ${procent(k.zostaje)}.` : `Punkty za ten krok: ${procent(k.zostaje)}. Po następnej wskazówce: ${procent(k.po_nastepnej)}.${k.czas_nastepnej && !k.laduje ? ` Poczekasz na nią ${Math.round(k.czas_nastepnej * 60)} s.` : ''}`),
     przycisk, k.mozna_pominac && el('button', { className: 'link', onclick: () => ruch({ op: 'pomin', id: k.id }) }, 'Zostaw to na później'),

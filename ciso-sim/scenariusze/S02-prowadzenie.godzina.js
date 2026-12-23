@@ -112,7 +112,7 @@ module.exports = [
     wskazowki: [{ tekst: 'Zaszyfrowane serwery są u góry na czerwono. Zacznij od tych, bez których szpital nie leczy.' }, { tekst: S => `Do odtworzenia: ${zaszyfrowane(S).join(', ')}. ${RECZNIE.hostname}` }, ...uruchom('Odtworzenie z kopii', zaszyfrowane, 'hostname')] },
   { id: 'okup', tytul: 'Doradź w sprawie okupu', pole: 'telefon', kiedy: S => S.zaszyfrowane.size > 0, gotowe: S => !!(S.wykonane.okup_nie || S.wykonane.okup_tak),
     po_co: 'Napastnik żąda pieniędzy. Dyrektor pyta o Twoje zdanie.',
-    wskazowki: [{ tekst: 'Zapłata nie daje pewności, że napastnik odda pliki albo skasuje skradzione dane. A szpital wydaje publiczne pieniądze.' }, zadzwon('okup_nie', 'Zarekomenduj: nie płacimy', 'Notatka dla dyrektora zajmuje minutę.')] },
+    wskazowki: [{ tekst: 'Zapłata nie daje pewności, że napastnik odda pliki albo skasuje skradzione dane. A szpital wydaje publiczne pieniądze.' }, zadzwon('okup_nie', 'Doradź, żeby nie płacić', 'Notatka dla dyrektora zajmuje minutę.')] },
   { id: 'csirt', tytul: 'Ostrzeż CSIRT CeZ', pole: 'telefon', gotowe: zadzwonione('csirt'),
     po_co: 'CSIRT CeZ to zespół, który pomaga szpitalom przy atakach. Na wczesne ostrzeżenie są 24 godziny, ale wysłane teraz może uratować inny szpital.',
     wskazowki: [{ tekst: 'W polu „Zadzwoń i zdecyduj" kliknij „Wczesne ostrzeżenie do CSIRT CeZ". Może być krótkie i niepełne, resztę dosyła się do 72 godzin.' }, zadzwon('csirt', 'Wyślij wczesne ostrzeżenie', 'To zajmie 3 minuty.')] },
