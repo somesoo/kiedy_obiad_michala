@@ -65,7 +65,7 @@ function wprowadzenie(p) {
 }
 $('#do-poziomow').onclick = () => poczekalnia(stan);
 async function zacznij(poziom) {
-  if (stan.gra && stan.gra.poziom !== 'samouczek' && !await zapytaj('Nowa gra skasuje logi poprzedniej z SIEM-u, więc najpierw je przejrzyj. Sprawa w SOAR-ze zostanie. Zacząć?')) return;
+  if (stan.gra && stan.gra.poziom !== 'samouczek' && !await zapytaj('Ekran wyniku poprzedniej gry zniknie. Jej logi w SIEM-ie i sprawa w SOAR-ze zostaną. Zacząć?')) return;
   // Od razu po kliknięciu, przed pierwszym żądaniem: później przeglądarka nie pozwoli otworzyć okienka.
   if (stan.scenariusz.poziomy.find(p => p.id === poziom)?.rozmowy) otworzTelefon();
   const p = document.querySelectorAll('#poziomy button, #zaczynam'); p.forEach(b => { b.disabled = true; b.textContent = 'Przygotowuję szpital…'; });
@@ -185,7 +185,7 @@ function gra(s) {
     $('#soar-login').textContent = soarTuz() ? 'Otworzy się w nowej karcie, już zalogowany.' : `Zaloguj się jako ${s.soar.login}, hasło to samo.`;
     $('#poziom').textContent = uczy ? 'Ćwiczenie' : `Poziom: ${s.scenariusz.poziomy.find(p => p.id === g.poziom).nazwa.toLowerCase()}`;
     $('#koniec').textContent = uczy ? 'Przerwij samouczek' : 'Zakończ dyżur';
-    wlozSciage('siem', 'Ściąga: SIEM', sciagaSiem(s.scenariusz.sciaga, { kup: async i => (await ruch({ op: 'zapytanie', id: i }))?.zapytanie, wzorce: s.siem.wzorce && s.siem.wzorce.map(w => `${s.siem.konto}-${w}*`), szukaj: otworzSiem, dodatek: zTerminala('host.name:"ZAL-HIS01" AND event.code:"4624"') }));
+    wlozSciage('siem', 'Ściąga: SIEM', sciagaSiem(s.scenariusz.sciaga, { kup: async i => (await ruch({ op: 'zapytanie', id: i }))?.zapytanie, wzorce: s.siem.wzorce && s.siem.wzorce.map(w => `${s.siem.przedrostek}-${w}*`), szukaj: otworzSiem, dodatek: zTerminala('host.name:"ZAL-HIS01" AND event.code:"4624"') }));
     wlozSciage('soar', 'Ściąga: SOAR', sciagaSoar(s.scenariusz.sciaga, { otworz: otworzSoar }));
     wlozProcedure().then(jest => { $('#p-procedura').hidden = !jest; });
     tasmaDo = 0; $('#tasma').hidden = uczy; $('#tasma ol').hidden = !g.naZywo?.ostatnie; $('#tasma ol').replaceChildren();
@@ -304,7 +304,7 @@ function wynik(s) {
         k.samodzielnosc !== null && el('p', {}, k.samodzielnosc === 1 ? 'Bez wskazówek, więc cały wynik jest Twój.' : `Obrona szpitala: ${k.obrona} na 100. Po odliczeniu wskazówek zostaje z tego ${Math.round(k.samodzielnosc * 100)}%.`),
         k.punkty && el('p', {}, `Bezpieczeństwo szpitala: ${Math.round(k.punkty.obrona)} z ${k.punkty.z.obrona}. Śledztwo: ${Math.round(k.punkty.sledztwo)} z ${k.punkty.z.sledztwo}.${k.punkty.kary ? ` Kary: −${ulamek(k.punkty.kary)}.` : ''}${k.punkty.podpowiedzi ? ` Podpowiedzi: −${ulamek(k.punkty.podpowiedzi)}.` : ''}`),
         el('div', { className: 'co-dalej' }, el('a', { className: 'przycisk glowny', href: `ranking#${encodeURIComponent(s.gracz)}` }, 'Przejdź do rankingu'), nowaGra()),
-        el('p', {}, 'Twoje logi i sprawa zostają do przejrzenia, tylko do odczytu, aż zaczniesz następną grę.'),
+        el('p', {}, 'Twoje logi i sprawa zostają do przejrzenia, tylko do odczytu. Następna gra ich nie skasuje.'),
         el('div', { className: 'co-dalej' }, el('button', { type: 'button', onclick: () => otworzSiem() }, 'Przejrzyj logi w SIEM-ie'), el('button', { type: 'button', onclick: () => otworzSoar() }, 'Przejrzyj sprawę w SOAR-ze'))),
       el('dl', {}, ...Object.entries(k.skutki).flatMap(([a, b]) => [el('dt', {}, a), el('dd', {}, b)]))),
     el('section', { className: 'szpital', 'aria-label': 'Szpital na koniec' }, el('ul', { className: 'budynek' }, ...pokoje(s.gra.uslugi))),

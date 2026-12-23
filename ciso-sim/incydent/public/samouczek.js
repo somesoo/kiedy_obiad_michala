@@ -31,7 +31,7 @@ function polecenia(q) {
   return [pole(q)];
 }
 function zTerminala(q) {
-  const konto = stan.siem.konto, adres = `${stan.siem.adres || `http://${location.hostname}:9200`}/${konto}-${stan.siem.wzorce ? 'windows' : 'siem'}/_search?size=10&pretty&sort=@timestamp:desc&filter_path=hits.hits._source.message,hits.hits._source.user`;
+  const konto = stan.siem.konto, adres = `${stan.siem.adres || `http://${location.hostname}:9200`}/${stan.siem.przedrostek}-${stan.siem.wzorce ? 'windows' : 'siem'}/_search?size=10&pretty&sort=@timestamp:desc&filter_path=hits.hits._source.message,hits.hits._source.user`;
   const pole = tekst => { const c = el('code', {}, tekst); return el('div', { className: 'polecenie' }, c, el('button', { type: 'button', onclick: () => kopiuj(tekst, c) }, 'Kopiuj')); };
   return el('details', {}, el('summary', {}, 'Zapytania z terminala'), el('p', {}, `Konto ${konto}, indeks ${stan.siem.indeks}.`), pole(`curl -u ${konto} -G "${adres}" --data-urlencode "q=${q.replaceAll('"', '').replaceAll('/', '\\/')}"`), el('p', {}, 'Zapyta o hasło, to samo co do gry. W PowerShellu wpisz curl.exe zamiast curl.'));
 }

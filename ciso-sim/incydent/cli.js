@@ -81,7 +81,7 @@ async function dodaj(gracz, wlasne) {
 
   await rola(es, org, [`${org}-*`], ['get', 'post', 'head']);
   await kontoSiem(es, org, pass);
-  await SIEM.przygotuj(es, gracz);
+  await SIEM.przygotuj(es, { gracz, poziom: 'samouczek' });
 
   await adm('POST', '/api/v1/organisation', { name: org, description: `Linia Obrony: gracz ${gracz}` }, { wolno: [400] });
   await adm('POST', '/api/v1/user', { login: BOT, name: 'Reżyser incydentu', organisation: org, profile: 'org-admin' }, { wolno: [400] });
@@ -113,7 +113,7 @@ async function dodaj(gracz, wlasne) {
   // Logserver wczytuje nowe role cyklicznie (około minuty). Czekamy, bo do tego czasu gracz dostaje
   // 403 na własnych logach i w grze na czas uznałby to za awarię.
   if (!wlasne) console.log('Czekam, aż SIEM uzna nowe konto (do 3 minut)…');
-  await poczekaj('uprawnienia w SIEM-ie', async () => (await fetch(`${URL_ES}/${SIEM.indeks(gracz, 'siem')}/_count`, { headers: { authorization: `Basic ${Buffer.from(`${org}:${pass}`).toString('base64')}` } })).ok, 360);
+  await poczekaj('uprawnienia w SIEM-ie', async () => (await fetch(`${URL_ES}/${SIEM.indeks({ gracz, poziom: 'samouczek' }, 'siem')}/_count`, { headers: { authorization: `Basic ${Buffer.from(`${org}:${pass}`).toString('base64')}` } })).ok, 360);
 
   await zmienGraczy(g => { g[gracz] = { org, login, sol, skrot: REJ.skrot(pass, sol), klucz_playbookow: crypto.createHash('sha256').update(klucz).digest('hex') }; });
   if (!wlasne) console.log([`Gracz ${gracz} gotowy. Hasło pokazuję tylko raz.`, `  Centrum incydentu:  /lo/      ${gracz}`, `  SOAR:               /base/    ${login}`, `  SIEM:               ${org}   (indeksy ${org}-*)`, `  Hasło (wspólne):    ${pass}`].join('\n'));
@@ -138,7 +138,7 @@ async function usun(gracz, zostawZgloszenie) {
   await krok('konto w SOAR-ze', () => adm('DELETE', `/api/v1/user/${gracz}@lo.local/force?organisation=${org}`, undefined, { wolno: [404] }));
   await krok('organizacja w SOAR-ze', () => adm('DELETE', `/api/v1/organisation/${org}?force=true`, undefined, { wolno: [404] }));
   await krok('organizacja w Cortexie', () => json(`${URL_CORTEX}/organization/${org}`, kluczCortexa(), 'DELETE', undefined, [404]));
-  await krok('indeksy w SIEM-ie', async () => { for (const co of SIEM.WSZYSTKIE) await es('DELETE', `/${SIEM.indeks(gracz, co)}`, undefined, { wolno: [404] }); });
+  await krok('indeksy w SIEM-ie', async () => { for (const i of SIEM.wszystkieGracza(gracz)) await es('DELETE', `/${i}`, undefined, { wolno: [404] }); });
   await krok('konto w SIEM-ie', () => es('DELETE', '/_logserver/accounts', { username: org }, { wolno: [404] }).catch(e => { if (!e.message.includes('user does not exist')) throw e; }));
   await krok('rola w SIEM-ie', () => es('DELETE', '/_logserver/constraints', { roles: org }, { wolno: [404] }));
   console.log([`Usunięto gracza ${gracz}:`, ...raport].join('\n'));

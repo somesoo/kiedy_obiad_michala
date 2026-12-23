@@ -184,10 +184,10 @@ W trakcie gry dochodzi kilkanaście zwykłych zdarzeń na minutę (`NA_ZYWO` w s
 Widać to w dwóch miejscach: na taśmie u dołu ekranu gry (ostatnie cztery wpisy) i na stronie SIEM-u, która przy włączonym
 „Na żywo" co 3 sekundy dokłada na górę nowe wiersze pasujące do zapytania. Odcięty komputer przestaje się odzywać.
 
-**Indeksy.** Na podstawowym wszystkie logi są w jednym (`lo-<gracz>-siem`), a źródła to filtry z licznikami. Na zaawansowanym
-każde źródło ma osobny indeks: `lo-<gracz>-windows`, `-edr`, `-vpn`, `-zapora`, `-poczta`. Widoku „wszystko naraz" nie ma, więc
+**Indeksy.** Na podstawowym wszystkie logi są w jednym (`lo-<gracz>-latwy-siem`), a źródła to filtry z licznikami. Na zaawansowanym
+każde źródło ma osobny indeks: `lo-<gracz>-trudny-windows`, `-edr`, `-vpn`, `-zapora`, `-poczta`. Widoku „wszystko naraz" nie ma, więc
 gracz musi wiedzieć, gdzie szukać, i sam złożyć ślad: adres z logowania w `windows`, program w `edr`, połączenie w `zapora`.
-Alerty są osobno (`lo-<gracz>-alerty`) na obu poziomach. Ustawia to `indeksy` w poziomach scenariusza.
+Alerty są osobno (`…-alerty`) na obu poziomach. Samouczek ma `lo-<gracz>-cwiczenie-*`, więc logi obu gier zostają obok siebie. Ustawia to `indeksy` w poziomach scenariusza.
 
 ## 22.3. Dla gracza
 
@@ -199,7 +199,7 @@ zdradza o właściwym ataku. Ćwiczenie samo zamyka się po godzinie.
 1. W `/lo/` kliknij „Zarejestruj się", wybierz nazwę i hasło **tylko do tej gry**. Konto tworzy się 1–2 minuty
    (gdy prowadzący zatwierdza zgłoszenia, dopiero po jego zgodzie), a potem gra otwiera się sama. To samo hasło działa w SOAR-ze (`/base/`) i w SIEM-ie.
 2. Wybierz poziom i przeczytaj wprowadzenie. Zegar rusza po „Zaczynam dyżur" i nie da się go zatrzymać.
-3. Alert w SOAR-ze mówi, od czego zacząć. Szukaj dalej w swoich indeksach `lo-<gracz>-*`.
+3. Alert w SOAR-ze mówi, od czego zacząć. Szukaj dalej w swoich indeksach: `lo-<gracz>-latwy-*` albo `lo-<gracz>-trudny-*`.
 4. Żeby coś odciąć: dodaj do sprawy obserwablę, **zaznacz ją jako IOC**, a potem w zadaniu
    (np. „Izolacja hosta") uruchom responder `RunWorkflow`. Playbook bierze na cel wszystkie obserwable
    IOC pasującego typu. Konto to typ `other` z tagiem `konto`, bo SOAR nie ma typu „konto".
@@ -223,13 +223,13 @@ na właściwe miejsce, zamiast otwierać następną.
 ### SIEM bez GUI
 
 Na maszynie działa na razie sam węzeł danych. Po podłączeniu GUI wystarczy wzorzec indeksu
-`lo-<gracz>-*` z polem czasu `@timestamp`; gracz loguje się kontem `lo-<gracz>`. Do tego czasu te
+`lo-<gracz>-latwy-*` i `lo-<gracz>-trudny-*` z polem czasu `@timestamp`; gracz loguje się kontem `lo-<gracz>`. Do tego czasu te
 same zapytania działają przez API. Port 9200 jest dostępny z sieci, ale **bez szyfrowania**: hasło gracza
 leci otwartym tekstem, więc tylko w zaufanej sieci:
 
 ```bash
 # curl zapyta o hasło; 20 najnowszych zdarzeń pasujących do zapytania
-curl -s -u lo-ala 'http://<maszyna>:9200/lo-ala-siem/_search?size=20&sort=@timestamp:desc&filter_path=hits.hits._source' \
+curl -s -u lo-ala 'http://<maszyna>:9200/lo-ala-latwy-siem/_search?size=20&sort=@timestamp:desc&filter_path=hits.hits._source' \
   --get --data-urlencode 'q=host.name:"ZAL-FS01" AND event.code:"7045"'
 ```
 
@@ -256,13 +256,14 @@ lo-gra usun ala       # kasuje wszystko, co dotyczy tego gracza
   najlepszy wynik, liczbę podejść i wynik pierwszego, bo za drugim razem gracz zna fabułę, a na podstawowym także liczbę gotowych rozwiązań. Przerwana gra liczy się jako
   podejście, samouczek nie. `lo-gra usun` kasuje też wyniki gracza.
 - `lo-gra dodaj` nadal działa, gdy chcesz założyć konto ręcznie. Logserver wczytuje nowe role co około minutę i instalator na to czeka.
-- Nowa gra czyści logi gracza i zamyka jego poprzednią sprawę. Za każdym razem inne są konta,
+- Nowa gra zamyka poprzednią sprawę gracza. Za każdym razem inne są konta,
   stacja, adresy i nazwy plików, więc odpowiedzi nie da się przekazać dalej.
 - **Jedna gra na poziom.** Konto ma jedno podejście na podstawowym i jedno na zaawansowanym, a samouczek bez ograniczeń. Dodatkowe daje prowadzący
   w `/lo/admin` („+1 podstawowy", „+1 zaawansowany"). Przerwana gra się liczy, a pomyłka przy wyborze poziomu (do 2 minut i bez żadnego ruchu) nie.
   Domyślną liczbę zmienia `LO_LIMIT_GIER` w pliku środowiska.
 - **Po grze** gracz ogląda swoje logi i sprawę tylko do odczytu: indeksy dostają blokadę zapisu, a jego konto w SOAR-ze profil `read-only`.
-  Następna gra przywraca profil analityka i kasuje logi poprzedniej z SIEM-u (zamknięta sprawa w SOAR-ze zostaje).
+  Następna gra przywraca profil analityka, a logi i sprawa poprzedniej zostają. Kasuje je dopiero kolejna gra na **tym samym** poziomie albo `lo-gra usun`.
+  To 10 małych indeksów na gracza, czyli ok. 500 przy 50 osobach: sprawdź, czy SIEM ma tyle wolnego w `cluster.max_shards_per_node`.
 - **Ilu graczy naraz:** cel to 30 na podstawowym i 20 na zaawansowanym. Sama gra zajmuje wtedy ok. 80 MB i 8% rdzenia (pomiar z atrapą SIEM-u i SOAR-a).
   Licencje SIEM-u i SOAR-a muszą pozwalać na tyle **jednoczesnych** zalogowań. Starty idą po 8 naraz, reszta czeka chwilę w kolejce.
 - Restart usługi w trakcie gry jest bezpieczny: sesja odtwarza się z listy ruchów, a dane dochodzą.

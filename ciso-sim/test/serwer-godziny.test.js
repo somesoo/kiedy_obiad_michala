@@ -44,7 +44,7 @@ test('po grze: historia tylko do odczytu, gra poza pamięcią, a restart i nowa 
   assert.match(await start(), /gier: 0/, 'zakończona gra nie wraca do pamięci');
   assert.equal((await api('stan')).gra.koniec.wynik, wynik);
   await doczekaj('historia tylko do odczytu', () => zapis().koniec.zamknieta, 40);
-  for (const co of ['windows', 'edr', 'vpn', 'zapora', 'poczta', 'alerty']) assert.ok(siem.some(([m, u, c]) => m === 'PUT' && u === `/lo-ala-${co}/_settings` && JSON.parse(c).index.blocks.write === true), co);
+  for (const co of ['windows', 'edr', 'vpn', 'zapora', 'poczta', 'alerty']) assert.ok(siem.some(([m, u, c]) => m === 'PUT' && u === `/lo-ala-trudny-${co}/_settings` && JSON.parse(c).index.blocks.write === true), co);
   const profil = () => soar.filter(([m, u]) => m === 'PATCH' && u === '/api/v1/user/ala@lo.local').map(x => JSON.parse(x[2]));
   assert.deepEqual(profil().at(-1), { organisation: 'lo-ala', profile: 'read-only' });
   assert.ok(soar.some(([m, u, c]) => m === 'PATCH' && u === '/api/v1/case/~5' && JSON.parse(c).status === 'Resolved' && c.includes('tylko do odczytu')));
@@ -53,7 +53,9 @@ test('po grze: historia tylko do odczytu, gra poza pamięcią, a restart i nowa 
   const zostalo = s => Object.fromEntries(s.scenariusz.poziomy.map(p => [p.id, p.zostalo]));
   assert.deepEqual(zostalo(await api('stan')), { podstawowy: 1, zaawansowany: 0 });
   const druga = await api('start', { poziom: 'zaawansowany' }); assert.equal(druga.kod, 409); assert.match(druga.blad, /prowadząca/); assert.ok(zapis().koniec, 'odmowa niczego nie kasuje');
-  const nowa = await api('start', { poziom: 'podstawowy' }); assert.equal(nowa.gra.koniec, null);
+  const przed = siem.length, nowa = await api('start', { poziom: 'podstawowy' });
+  assert.ok(!siem.slice(przed).some(([, u, c]) => u.includes('trudny') || c.includes('lo-ala-trudny')), 'łatwa gra nie rusza logów z trudnej');
+  assert.equal(nowa.siem.indeks, 'lo-ala-latwy-*'); assert.equal(nowa.gra.koniec, null);
   assert.equal(profil().at(-1).profile, 'analyst'); assert.ok(!zapis().koniec);
   await api('ruch', { op: 'decyzja', id: 'dyrektor' });
   for (const poziom of ['podstawowy', 'zaawansowany', 'samouczek']) assert.match((await api('start', { poziom })).blad, /jeszcze trwa/, poziom);

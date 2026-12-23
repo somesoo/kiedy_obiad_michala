@@ -12,7 +12,7 @@ const przyciski = new Map();
 // Na podstawowym to filtry jednego indeksu, na zaawansowanym osobne indeksy: „wszystkich logów" wtedy nie ma.
 function rysujZrodla(siem) {
   wzorce = siem.wzorce; document.body.classList.toggle('wzorce', !!wzorce);
-  for (const [id, nazwa] of wzorce ? wzorce.map(w => [w, `${siem.konto}-${w}*`]) : ZRODLA) przyciski.set(id, el('button', { type: 'button', onclick: () => { zrodlo = id; if (wzorce) sessionStorage.setItem('lo-wzorzec', id); szukaj(); } }, nazwa, el('span', {})));
+  for (const [id, nazwa] of wzorce ? wzorce.map(w => [w, `${siem.przedrostek}-${w}*`]) : ZRODLA) przyciski.set(id, el('button', { type: 'button', onclick: () => { zrodlo = id; if (wzorce) sessionStorage.setItem('lo-wzorzec', id); szukaj(); } }, nazwa, el('span', {})));
   if (wzorce) { const w = sessionStorage.getItem('lo-wzorzec'); zrodlo = wzorce.includes(w) ? w : null; }
   $('#zrodla').replaceChildren(...przyciski.values());
 }
@@ -89,7 +89,7 @@ fetch('api/stan').then(async r => {
     if (!r?.ok) { $('#blad').textContent = j?.blad || 'Serwer gry nie odpowiada.'; return null; }
     return j.zapytanie;
   };
-  wlozSciage('siem', 'Ściąga: SIEM', sciagaSiem(s.scenariusz.sciaga, { kup, wzorce: wzorce && wzorce.map(w => `${s.siem.konto}-${w}*`), szukaj: q => { $('#q').value = q; ruszaj(); }, dodaj }));
+  wlozSciage('siem', 'Ściąga: SIEM', sciagaSiem(s.scenariusz.sciaga, { kup, wzorce: wzorce && wzorce.map(w => `${s.siem.przedrostek}-${w}*`), szukaj: q => { $('#q').value = q; ruszaj(); }, dodaj }));
   wlozProcedure();
   gotowe = true; zAdresu();
   if (wzorce) {

@@ -102,7 +102,7 @@ async function nowaGra(gracz, poziom) {
   const indeksy = !!scenDla(poziom).poziomy[poziom].indeksy, wersje = scenDla(poziom).poziomy[poziom].wersje;
   // Poprzednia wersja z wyników, a nie z ostatniej sesji: tę mógł nadpisać samouczek albo gra na podstawowym.
   const poprzednia = wersje && (stara?.meta.wersja || rejestr.wyniki().filter(w => w.gracz === gracz && w.wersja).sort((a, b) => b.start - a.start)[0]?.wersja);
-  await SIEM.przygotuj(es, gracz, indeksy);
+  await SIEM.przygotuj(es, { gracz, poziom, indeksy });
   // Po poprzedniej grze konto w SOAR-ze jest tylko do odczytu. Bez cofnięcia tego gracz nie mógłby nic zrobić.
   if (po) await SOAR.dostep(soar(G.org), G, 'analyst').catch(e => { if (po.zamknieta && po.poziom !== 'samouczek') throw e; });
   await SOAR.archiwizuj(soar(G.org));
@@ -130,7 +130,7 @@ function zamknijHistorie(gracz, s) {
   if (s.zamknieta || s.proby >= 10 || zamykane.has(gracz) || startuje.has(gracz) || !G) return;
   s.proby++;
   zamykane.set(gracz, (async () => {
-    await SIEM.tylkoOdczyt(es, gracz, s.indeksy);
+    await SIEM.tylkoOdczyt(es, { gracz, poziom: s.poziom, indeksy: s.indeksy });
     await SOAR.tylkoOdczyt(soar(G.org), G, `Koniec gry. Wynik: ${s.wynik ?? 'brak'} na 100. Sprawa jest tylko do odczytu.`);
     s.zamknieta = true;
     if (skonczone.get(gracz) === s) { const m = zDysku(gracz); m.koniec.zamknieta = true; zapiszPlik(m); }
@@ -225,7 +225,7 @@ const naZywo = S => ({ ile: S.logi.length, minuta: S.logi.slice(-200).filter(l =
 // `t` z silnika skacze co KROK (15 s), `zegar` to prawdziwy czas: bez niego odliczanie na ekranie cofałoby się.
 function stan(gracz) {
   const g = gry.get(gracz), G = gracze()[gracz], s = g ? null : skonczone.get(gracz), k = s && zDysku(gracz).koniec;
-  const baza = { gracz, soar: { login: G.login, org: G.org, adres: process.env.LO_SOAR_PUBLICZNY || '/base/' }, siem: { konto: G.org, indeks: `${G.org}-*`, adres: process.env.LO_SIEM_PUBLICZNY || null, gui: process.env.LO_SIEM_GUI || null, wzorce: (g?.meta || s)?.indeksy ? [...SIEM.INDEKSY, 'alerty'] : null }, scenariusz: { tytul: scen.tytul, firma: scen.firma, wstep: scen.wstep, wprowadzenie: scen.wprowadzenie, sciaga: g ? X.sciaga(g.S, scen.sciaga) : k?.sciaga || scen.sciaga, poziomy: Object.entries(scen.poziomy).map(([id, p]) => ({ id, nazwa: p.nazwa, opis: p.opis, na_start: p.na_start, sceny: p.sceny, rozmowy: p.rozmowy, zostalo: ileZostalo(gracz, id) })) } };
+  const baza = { gracz, soar: { login: G.login, org: G.org, adres: process.env.LO_SOAR_PUBLICZNY || '/base/' }, siem: { konto: G.org, ...(p => ({ przedrostek: p, indeks: `${p}-*` }))(SIEM.przedrostek({ gracz, poziom: (g?.meta || s)?.poziom || 'samouczek' })), adres: process.env.LO_SIEM_PUBLICZNY || null, gui: process.env.LO_SIEM_GUI || null, wzorce: (g?.meta || s)?.indeksy ? [...SIEM.INDEKSY, 'alerty'] : null }, scenariusz: { tytul: scen.tytul, firma: scen.firma, wstep: scen.wstep, wprowadzenie: scen.wprowadzenie, sciaga: g ? X.sciaga(g.S, scen.sciaga) : k?.sciaga || scen.sciaga, poziomy: Object.entries(scen.poziomy).map(([id, p]) => ({ id, nazwa: p.nazwa, opis: p.opis, na_start: p.na_start, sceny: p.sceny, rozmowy: p.rozmowy, zostalo: ileZostalo(gracz, id) })) } };
   if (!g) return { ...baza, gra: k?.gra || null };
   if (!g.S.koniec) X.przesun(g.S, teraz(g.meta));
   return { ...baza, gra: widokGry(g) };
@@ -264,10 +264,10 @@ const TRASY = {
   'POST /lo/api/siem': async req => {
     const gracz = ktoTo(req), { q, minuty, zrodlo = null } = await cialo(req);
     if (typeof q !== 'string' || q.length > 1000 || ![0, 60, 1440].includes(minuty)) throw X.odmowa('złe zapytanie', 400);
-    const indeksy = !!(gry.get(gracz)?.meta || skonczone.get(gracz))?.indeksy;
+    const { poziom = 'samouczek', indeksy: osobne } = gry.get(gracz)?.meta || skonczone.get(gracz) || {}, indeksy = !!osobne;
     if (indeksy && zrodlo === null) throw X.odmowa('Wybierz wzorzec indeksu.');
     if (zrodlo !== null && ![...(indeksy ? SIEM.INDEKSY : SIEM.ZRODLA), 'alerty'].includes(zrodlo)) throw X.odmowa('nie ma takiego źródła', 400);
-    const r = await SIEM.szukaj(es, gracz, q.trim(), minuty, zrodlo, indeksy);
+    const r = await SIEM.szukaj(es, { gracz, poziom, indeksy }, q.trim(), minuty, zrodlo);
     if (!r) throw X.odmowa('SIEM nie rozumie tego zapytania. Sprawdź cudzysłowy i nawiasy.', 400);
     return { ...r, indeksy };
   },

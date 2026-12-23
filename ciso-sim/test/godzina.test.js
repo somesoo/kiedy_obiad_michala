@@ -122,7 +122,7 @@ test('SIEM: dokument ma prawdziwy czas, stałe id i organizację gracza', () => 
   assert.ok(Date.parse(d['@timestamp']) <= sesja.t0);
   assert.equal(d.event.id, `abc-${S.logi.length - 1}`);
   assert.equal(d.organization.id, 'ala');
-  assert.equal(SIEM.indeks('ala', 'siem'), 'lo-ala-siem');
+  assert.equal(SIEM.indeks({ gracz: 'ala', poziom: 'podstawowy' }, 'siem'), 'lo-ala-latwy-siem');
 });
 
 test('n8n i szablony: każdy playbook ma workflow, a zadania wskazują istniejące', () => {
@@ -489,14 +489,15 @@ test('„uruchom to za mnie" idzie przez zadanie w sprawie, a nie obok SOAR-a', 
   await SOAR.uruchom(async (m, p, b) => { if (p.startsWith('/api/v1/query')) return [{ _id: '~7', title: 'Blokada konta' }]; if (m === 'GET') return [{ id: 'r1', name: 'RunWorkflow_1_1' }]; ruchy.push([p, b.objectId, b.responderId]); }, '~9', 'Blokada konta');
   assert.deepEqual(ruchy, [['/api/connector/cortex/action', '~7', 'r1']]);
 });
+const ALA = { gracz: 'ala', poziom: 'podstawowy' };
 test('okno SIEM-u: indeks wynika z gracza, a zapytanie nie może go zmienić', async () => {
   const SIEM = require('../incydent/siem.js'), w = [];
   const es = async (m, p, c) => { w.push([p, c]); return { hits: { total: { value: 1 }, hits: [{ _source: { message: 'x' } }] }, aggregations: { zrodla: { buckets: [{ key: 'edr', doc_count: 3 }] } } }; };
-  assert.deepEqual(await SIEM.szukaj(es, 'ala', '_index:lo-bob-siem', 60), { ile: 1, wiersze: [{ message: 'x' }], zrodla: { edr: 3 } });
-  assert.equal(w[0][0], '/lo-ala-siem/_search'); assert.equal(w[0][1].query.bool.must[0].query_string.query, '_index:lo-bob-siem');
-  await SIEM.szukaj(es, 'ala', '', 0, 'alerty'); assert.equal(w[1][0], '/lo-ala-alerty/_search');
-  await SIEM.szukaj(es, 'ala', '', 0, 'edr'); assert.deepEqual(w[2][1].post_filter, { term: { 'event.module': 'edr' } });
-  assert.equal(await SIEM.szukaj(async () => ({ error: {} }), 'ala', '(', 0), null);
+  assert.deepEqual(await SIEM.szukaj(es, ALA, '_index:lo-bob-siem', 60), { ile: 1, wiersze: [{ message: 'x' }], zrodla: { edr: 3 } });
+  assert.equal(w[0][0], '/lo-ala-latwy-siem/_search'); assert.equal(w[0][1].query.bool.must[0].query_string.query, '_index:lo-bob-siem');
+  await SIEM.szukaj(es, ALA, '', 0, 'alerty'); assert.equal(w[1][0], '/lo-ala-latwy-alerty/_search');
+  await SIEM.szukaj(es, ALA, '', 0, 'edr'); assert.deepEqual(w[2][1].post_filter, { term: { 'event.module': 'edr' } });
+  assert.equal(await SIEM.szukaj(async () => ({ error: {} }), ALA, '(', 0), null);
 });
 test('prowadzenie: cele „za mnie" dodaje do sprawy albo tylko oznacza, bez powtórek', async () => {
   const SOAR = require('../incydent/soar.js'), o = [{ _id: '~1', data: 'ZAL-FS01', dataType: 'hostname', ioc: false }], ruchy = [];
@@ -557,19 +558,19 @@ test('drugie wejście trzeba wypatrzyć: przez VPN wchodzi wiele kont, ale tylko
     assert.deepEqual(Object.keys(adresy).filter(u => adresy[u].size > 1), [S.dane.dostawca]);
   }
 });
-test('indeksy: na zaawansowanym każde źródło osobno, na podstawowym razem, a nowa gra sprząta po obu', async () => {
+test('indeksy: na zaawansowanym każde źródło osobno, na podstawowym razem, a nowa gra nie rusza logów z drugiego poziomu', async () => {
   const SIEM = require('../incydent/siem.js');
   for (const indeksy of [false, true]) {
-    const w = [], es = async (m, p, c) => { w.push([m, p, c]); return { hits: { total: { value: 0 }, hits: [] } }; };
-    await SIEM.przygotuj(es, 'ala', indeksy);
-    assert.deepEqual(w.filter(x => x[0] === 'DELETE').map(x => x[1]).sort(), SIEM.WSZYSTKIE.map(co => `/lo-ala-${co}`).sort());
-    const sa = w.filter(x => x[0] === 'PUT').map(x => x[1].slice(8)); assert.deepEqual(sa.sort(), (indeksy ? [...SIEM.INDEKSY, 'alerty'] : ['siem', 'alerty']).sort());
+    const sesja = { id: 'q', gracz: 'ala', t0: 0, poziom: indeksy ? 'zaawansowany' : 'podstawowy', indeksy }, P = `lo-ala-${indeksy ? 'trudny' : 'latwy'}-`, w = [], es = async (m, p, c) => { w.push([m, p, c]); return { hits: { total: { value: 0 }, hits: [] } }; };
+    await SIEM.przygotuj(es, sesja);
+    assert.deepEqual(w.filter(x => x[0] === 'DELETE').map(x => x[1]).sort(), SIEM.WSZYSTKIE.map(co => `/${P}${co}`).sort());
+    const sa = w.filter(x => x[0] === 'PUT').map(x => x[1].slice(1 + P.length)); assert.deepEqual(sa.sort(), (indeksy ? [...SIEM.INDEKSY, 'alerty'] : ['siem', 'alerty']).sort());
     assert.ok(w.filter(x => x[0] === 'PUT').every(x => x[2].mappings.properties.source), 'adresy muszą mieć typ ip');
     const S = nowa('zaawansowany'); X.przesun(S, 59); X.wykonaj(S, { op: 'playbook', id: 'izolacja-hosta', cele: ['ZAL-FS01'] });
-    w.length = 0; await SIEM.wyslij(es, { id: 'q', gracz: 'ala', t0: 0, indeksy }, 'siem', S.logi);
-    const uzyte = new Set(w.flatMap(x => x[2].trim().split('\n').filter((_, i) => i % 2 === 0).map(l => JSON.parse(l).index._index.slice(7))));
+    w.length = 0; await SIEM.wyslij(es, sesja, 'siem', S.logi);
+    const uzyte = new Set(w.flatMap(x => x[2].trim().split('\n').filter((_, i) => i % 2 === 0).map(l => JSON.parse(l).index._index.slice(P.length))));
     assert.deepEqual([...uzyte].sort(), indeksy ? [...SIEM.INDEKSY].sort() : ['siem']);
-    w.length = 0; await SIEM.szukaj(es, 'ala', '', 0, indeksy ? 'vpn' : null, indeksy); assert.equal(w[0][1], `/lo-ala-${indeksy ? 'vpn' : 'siem'}/_search`); assert.equal(w[0][2].post_filter, undefined);
+    w.length = 0; await SIEM.szukaj(es, sesja, '', 0, indeksy ? 'vpn' : null); assert.equal(w[0][1], `/${P}${indeksy ? 'vpn' : 'siem'}/_search`); assert.equal(w[0][2].post_filter, undefined);
   }
   assert.ok(scen.poziomy.zaawansowany.indeksy); assert.ok(!scen.poziomy.podstawowy.indeksy);
 });
