@@ -47,7 +47,7 @@ for (const f of fs.readdirSync(DIR).filter(f => f.endsWith('.json'))) {
   const meta = JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8'));
   // Po zmianie scenariusza stara gra może się nie odtworzyć. Jeden taki plik nie może zatrzymać serwera
   // wszystkim: odkładamy go obok (nie kasujemy), a gracz zaczyna od nowa.
-  try { gry.set(meta.gracz, { meta, S: X.odtworz({ poziom: meta.poziom, seed: meta.seed, czas_wskazowki: meta.czas_wskazowki ?? 0 }, scenDla(meta.poziom), meta.ops, teraz(meta)) }); }
+  try { gry.set(meta.gracz, { meta, S: X.odtworz({ poziom: meta.poziom, seed: meta.seed, czas_wskazowki: meta.czas_wskazowki ?? 0, wersja: meta.wersja }, scenDla(meta.poziom), meta.ops, teraz(meta)) }); }
   catch (e) { console.error(`Gra „${meta.gracz}" nie pasuje do obecnego scenariusza, odkładam: ${e.message}`); fs.renameSync(path.join(DIR, f), path.join(DIR, `${f}.odlozona-${meta.id}`)); }
 }
 
@@ -62,13 +62,15 @@ async function nowaGra(gracz, poziom) {
     if (stara.S.koniec || stara.S.t >= 2 || stara.S.ops.length) rejestr.zanotuj(stara.meta, stara.S);
     gry.delete(gracz);
   }
-  const indeksy = !!scenDla(poziom).poziomy[poziom].indeksy;
+  const indeksy = !!scenDla(poziom).poziomy[poziom].indeksy, wersje = scenDla(poziom).poziomy[poziom].wersje;
+  // Poprzednia wersja z wyników, a nie z ostatniej sesji: tę mógł nadpisać samouczek albo gra na podstawowym.
+  const poprzednia = wersje && (stara?.meta.wersja || rejestr.wyniki().filter(w => w.gracz === gracz && w.wersja).sort((a, b) => b.start - a.start)[0]?.wersja);
   await SIEM.przygotuj(es, gracz, indeksy);
   await SOAR.archiwizuj(soar(G.org));
   const wzor = { samouczek: PB.szablonSamouczka, podstawowy: PB.szablonPodstawowy }[poziom];
   if (wzor) await soar(G.org)('POST', '/api/v1/caseTemplate', wzor(gracz), { wolno: [400] });
-  const meta = { id: crypto.randomBytes(5).toString('hex'), gracz, login: G.login, org: G.org, poziom, seed: crypto.randomBytes(6).toString('hex'), czas_wskazowki: scenDla(poziom).poziomy[poziom].czas_wskazowki ?? 0, indeksy, t0: Date.now(), ops: [], wyslane: { logi: 0, alerty: 0, zadania: 0, cele: 0, uruchom: 0, wyniki: 0 }, sprawa: null };
-  const g = { meta, S: X.nowy({ poziom, seed: meta.seed, czas_wskazowki: meta.czas_wskazowki }, scenDla(poziom)) };
+  const meta = { id: crypto.randomBytes(5).toString('hex'), gracz, login: G.login, org: G.org, poziom, seed: crypto.randomBytes(6).toString('hex'), czas_wskazowki: scenDla(poziom).poziomy[poziom].czas_wskazowki ?? 0, indeksy, ...(wersje ? { wersja: X.losujWersje(wersje, poprzednia) } : {}), t0: Date.now(), ops: [], wyslane: { logi: 0, alerty: 0, zadania: 0, cele: 0, uruchom: 0, wyniki: 0 }, sprawa: null };
+  const g = { meta, S: X.nowy({ poziom, seed: meta.seed, czas_wskazowki: meta.czas_wskazowki, wersja: meta.wersja }, scenDla(poziom)) };
   gry.set(gracz, g); zapisz(g);
   await wyslij(g);
 }
@@ -146,11 +148,13 @@ const WERSJA = sha(fs.readdirSync(PUBLIC).filter(f => /\.(js|css|html|svg)$/.tes
 const PLIKI = { '/lo/': ['index.html', 'text/html'], '/lo/ranking': ['ranking.html', 'text/html'], '/lo/ranking.js': ['ranking.js', 'text/javascript'], '/lo/ranking.css': ['ranking.css', 'text/css'], '/lo/admin': ['admin.html', 'text/html'], '/lo/admin.js': ['admin.js', 'text/javascript'], '/lo/gra.js': ['gra.js', 'text/javascript'], '/lo/samouczek.js': ['samouczek.js', 'text/javascript'], '/lo/gra.css': ['gra.css', 'text/css'], '/lo/siem': ['siem.html', 'text/html'], '/lo/siem.js': ['siem.js', 'text/javascript'], '/lo/siem.css': ['siem.css', 'text/css'], '/lo/procedura': ['procedura.html', 'text/html'], '/lo/procedura.js': ['procedura.js', 'text/javascript'], '/lo/procedura.css': ['procedura.css', 'text/css'], '/lo/logo.png': ['logo.png', 'image/png'], '/lo/sciagi.js': ['sciagi.js', 'text/javascript'], '/lo/okna.js': ['okna.js', 'text/javascript'], '/lo/scena.svg': ['scena.svg', 'image/svg+xml'], ...Object.fromEntries(['szyld-300', 'szyld-700', 'tekst-400', 'tekst-600'].map(k => [`/lo/kroje/${k}.woff`, [`kroje/${k}.woff`, 'font/woff']])) };
 
 // Taśma z logami na ekranie gry: to samo, co właśnie poszło do SIEM-a, bez pytania SIEM-a co 3 sekundy za każdego gracza.
-const naZywo = S => ({ ile: S.logi.length, minuta: S.logi.slice(-200).filter(l => l.t > S.t - 1).length, ostatnie: S.logi.slice(-40).map(l => ({ n: l.n, t: l.t, skad: l.event.dataset, tekst: l.message })) });
+const naZywo = S => ({ ile: S.logi.length, minuta: S.logi.slice(-200).filter(l => l.t > S.t - 1).length, 
+  // Na zaawansowanym treść w ogóle nie wychodzi z serwera: schowana tylko na ekranie, byłaby w podglądzie sieci.
+  ostatnie: S.pz.tasma === false ? null : S.logi.slice(-40).map(l => ({ n: l.n, t: l.t, skad: l.event.dataset, tekst: l.message })) });
 // `t` z silnika skacze co KROK (15 s), `zegar` to prawdziwy czas: bez niego odliczanie na ekranie cofałoby się.
 function stan(gracz) {
   const g = gry.get(gracz), G = gracze()[gracz];
-  const baza = { gracz, soar: { login: G.login, org: G.org, adres: process.env.LO_SOAR_PUBLICZNY || '/base/' }, siem: { konto: G.org, indeks: `${G.org}-*`, adres: process.env.LO_SIEM_PUBLICZNY || null, gui: process.env.LO_SIEM_GUI || null, wzorce: g?.meta.indeksy ? [...SIEM.INDEKSY, 'alerty'] : null }, scenariusz: { tytul: scen.tytul, firma: scen.firma, wstep: scen.wstep, wprowadzenie: scen.wprowadzenie, sciaga: scen.sciaga, poziomy: Object.entries(scen.poziomy).map(([id, p]) => ({ id, nazwa: p.nazwa, opis: p.opis, na_start: p.na_start })) } };
+  const baza = { gracz, soar: { login: G.login, org: G.org, adres: process.env.LO_SOAR_PUBLICZNY || '/base/' }, siem: { konto: G.org, indeks: `${G.org}-*`, adres: process.env.LO_SIEM_PUBLICZNY || null, gui: process.env.LO_SIEM_GUI || null, wzorce: g?.meta.indeksy ? [...SIEM.INDEKSY, 'alerty'] : null }, scenariusz: { tytul: scen.tytul, firma: scen.firma, wstep: scen.wstep, wprowadzenie: scen.wprowadzenie, sciaga: g ? X.sciaga(g.S, scen.sciaga) : scen.sciaga, poziomy: Object.entries(scen.poziomy).map(([id, p]) => ({ id, nazwa: p.nazwa, opis: p.opis, na_start: p.na_start, sceny: p.sceny })) } };
   if (!g) return { ...baza, gra: null };
   if (!g.S.koniec) X.przesun(g.S, teraz(g.meta));
   return { ...baza, gra: { ...X.widok(g.S), zegar: Math.min(teraz(g.meta), X.LIMIT), start: g.meta.t0, sprawa: g.meta.sprawa, naZywo: naZywo(g.S), opoznienie: Object.entries(g.blad || {}).filter(([, b]) => b).map(([k]) => k) } };
@@ -205,7 +209,7 @@ const TRASY = {
   'POST /lo/api/ruch': async req => {
     const gracz = ktoTo(req), { op, id, odpowiedz } = await cialo(req);
     // Playbooków stąd nie ma: akcje techniczne robi się w SOAR-ze.
-    if (!['decyzja', 'ustalenie', 'podpowiedz', 'wskazowka', 'przygotuj', 'uruchom', 'pomin', 'koniec'].includes(op)) throw X.odmowa('nieznany ruch', 400);
+    if (!['decyzja', 'ustalenie', 'podpowiedz', 'zapytanie', 'wskazowka', 'przygotuj', 'uruchom', 'pomin', 'koniec'].includes(op)) throw X.odmowa('nieznany ruch', 400);
     const r = operacja(gracz, { op, ...(id !== undefined ? { id: String(id) } : {}), ...(odpowiedz !== undefined ? { odpowiedz } : {}) });
     return { ...r, stan: stan(gracz) };
   },
@@ -225,7 +229,7 @@ async function zSoara(req, id) {
   if (!/^~\d+$/.test(zadanie || '') || !/^~\d+$/.test(sprawa || '')) throw X.odmowa('brak zadania albo sprawy', 400);
   const zbior = scenDla(gry.get(gracz)?.meta.poziom).playbooki, pb = Object.hasOwn(zbior, id) && zbior[id];
   if (!pb) throw X.odmowa('nieznany playbook', 404);
-  const cele = await SOAR.cele(soar(G.org), sprawa, pb.typ);
+  const cele = await SOAR.cele(soar(G.org), sprawa, pb);
   try { return operacja(gracz, { op: 'playbook', id, cele, zrodlo: zadanie }); }
   catch (e) { if (!e.odmowa) throw e; await SOAR.wpis(soar(G.org), zadanie, `⚠️ ${e.message}`); return { ok: false, tekst: e.message }; }
 }

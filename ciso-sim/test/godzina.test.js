@@ -130,7 +130,7 @@ test('n8n i szablony: każdy playbook ma workflow, a zadania wskazują istnieją
   assert.equal(ids.size, Object.keys(scen.playbooki).length + 1);
   for (const w of wf) for (const [z, c] of Object.entries(w.connections)) for (const n of [z, c.main[0][0].node]) assert.ok(w.nodes.some(x => x.name === n));
   const podst = [...PB.szablonPodstawowy('ala').tasks, ...Object.keys(scen.zadania).map(id => PB.zadanie('ala', id))];
-  for (const s of [{ tasks: podst }, ...PB.szablony('ala')]) assert.equal(s.tasks.filter(t => ids.has(t.workflowId)).length, Object.keys(scen.playbooki).length);
+  for (const s of [{ tasks: podst }, ...PB.szablony('ala')]) assert.equal(s.tasks.filter(t => ids.has(t.workflowId)).length, Object.values(scen.playbooki).filter(p => !p.tylko || s.name?.includes(p.tylko)).length);
   assert.ok(!PB.workflowy('ola', 'x').some(w => ids.has(w.id)), 'playbooki graczy są rozłączne');
 });
 
@@ -155,6 +155,113 @@ test('otwarte konto dostawcy: napastnik nie jest wyparty, a odtworzony HIS szyfr
   X.wykonaj(Z, { op: 'playbook', id: 'blokada-konta', cele: [Z.dane.dostawca] });
   X.przesun(Z, 60);
   assert.equal(Z.koniec.skutki['Napastnik na koniec'], 'odcięty');
+});
+
+// ── POZIOM ZAAWANSOWANY: wersje ataku, kary za szkodę, powrót napastnika, płatne podpowiedzi ──
+const WERSJE = scen.poziomy.zaawansowany.wersje;
+const trudna = (wersja, seed = 'x') => X.nowy({ poziom: 'zaawansowany', seed, wersja }, scen);
+const graj = (S, ruchy) => { for (const [t, op] of [...ruchy].sort((a, b) => a[0] - b[0])) { X.przesun(S, t); X.wykonaj(S, op); } return X.przesun(S, 60); };
+const pb = (id, ...cele) => ({ op: 'playbook', id, cele });
+
+test('wersje ataku: każda ma ślady w logach, własny początek i da się wygrać na 100', () => {
+  const pole = (S, f) => S.logi.filter(f);
+  for (const z of ZIARNA) {
+    const serwery = new Set();
+    for (const w of WERSJE) {
+      const S = trudna(w, z); serwery.add(S.serwer); X.przesun(S, 14);
+      assert.ok(pole(S, l => l.event.code === '7045' && l.host.name === S.serwer && l.user.name === S.dane.adm).length, w);
+      assert.equal(pole(S, l => l.event.code === '4624' && l.t === -1)[0].source.ip, S.stacje[S.dane.stacja].ip);
+      const start = { zalacznik: l => l.email?.attachments?.file.name === S.poczatek, vpn: l => l.event.dataset === 'zapora.vpn' && l.user.name === S.poczatek, pendrive: l => l.process?.name === S.poczatek && l.host.name === S.dane.stacja }[w];
+      assert.ok(pole(S, start).length, `${w}: początku nie ma w logach`);
+      assert.ok(pole(S, l => l.source?.ip === scen.hosty[S.serwer].ip && l.destination?.ip === S.dane.c2b).length, 'wyciek');
+      // Każde obce wejście ma w VPN dwa adresy, a uczciwe konta po jednym.
+      const adresy = {}; for (const l of pole(S, l => l.event.dataset === 'zapora.vpn')) (adresy[l.user.name] ??= new Set()).add(l.source.ip);
+      assert.deepEqual(Object.keys(adresy).filter(u => adresy[u].size > 1).sort(), S.wejscia.map(x => x.konto).sort());
+      assert.equal(pole(S, l => l.process?.name === 'wscript.exe').length, w === 'zalacznik' ? 1 : 0, 'nieotwarty mail niczego nie uruchamia');
+      assert.equal(graj(trudna(w, z), scen.automaty.wzorcowo(trudna(w, z))).koniec.wynik, 100, w);
+    }
+    assert.equal(serwery.size, 3);
+  }
+});
+test('wersja nie zdradza się na ekranie, odtwarza się i nie powtarza dwa razy z rzędu', () => {
+  for (const w of WERSJE) {
+    const S = trudna(w); X.przesun(S, 3); const ekran = JSON.stringify(X.widok(S));
+    for (const k of [S.poczatek, S.dane.stacja, S.dane.adm, S.wejscia[0].ip, `"${w}"`]) assert.ok(!ekran.includes(k), k);
+    const P = trudna(w, 'odt'); graj(P, scen.automaty.pozno(P));
+    const R = X.odtworz(P.p, scen, JSON.parse(JSON.stringify(P.ops)), 60);
+    assert.deepEqual(R.logi, P.logi); assert.deepEqual(X.widok(R), X.widok(P));
+  }
+  for (const p of WERSJE) assert.deepEqual([0, 1].map(i => X.losujWersje(WERSJE, p, () => i)), WERSJE.filter(w => w !== p));
+  const pytania = WERSJE.map(w => { const S = trudna(w); X.przesun(S, 16); return X.widok(S).ustalenia.find(u => u.id === 'zalacznik').pytanie; });
+  assert.equal(new Set(pytania).size, 1, 'pytanie nie zdradza, która to wersja');
+});
+test('samo odcięcie nie wystarcza, a blokowanie na ślepo kosztuje', () => {
+  for (const w of WERSJE) {
+    const k = a => zagrajWersje(w, a).koniec;
+    const o = k('odciecie'); assert.ok(o.wynik <= 60 && o.punkty.sledztwo === 0 && o.obrona >= 90, `${w}: ${o.wynik}`);
+    const n = k('naoslep'); assert.equal(n.punkty.kary, 30); assert.equal(n.wynik, 70);
+    assert.deepEqual(k('wzorcowo').kary, [], 'uzasadnione odcięcie nigdy nie jest karane');
+  }
+});
+const zagrajWersje = (w, a) => { const S = trudna(w); return graj(S, scen.automaty[a](S).filter(([, op]) => op.id !== 'okup_nie')); };
+test('kary: wysokość zależy od szkody, serwerownia tylko przed dowodami, szybkie cofnięcie oddaje połowę', () => {
+  const S = trudna('zalacznik'); X.przesun(S, 1);
+  X.wykonaj(S, pb('izolacja-hosta', 'ZAL-LAB01', 'ZAL-KSG-04', 'ZAL-BCK01', S.dane.stacja)); X.wykonaj(S, pb('blokada-konta', 't.kos', 'z.fil', S.dane.adm, S.dane.svc)); X.wykonaj(S, pb('blokada-adresu', '192.0.2.200', S.dane.c2a));
+  X.przesun(S, 2.25);
+  const ile = () => Object.fromEntries(S.kary.map(x => [x.cel, x.pkt - x.zwrot]));
+  assert.deepEqual(ile(), { 'ZAL-LAB01': 10, 'ZAL-KSG-04': 5, 't.kos': 10, 'z.fil': 3, '192.0.2.200': 3 });
+  assert.ok(!JSON.stringify(X.widok(S)).includes('"kary"'), 'kar nie widać przed końcem');
+  assert.ok(S.wiadomosci.some(m => m.od.includes('SOR') && m.tekst.includes('zalogować')), 'lekarz dzwoni sam');
+  assert.equal(X.wykonaj(S, pb('cofnij-blokade', 'n.duda')).ok, false, 'nie był zablokowany');
+  X.wykonaj(S, pb('cofnij-blokade', 't.kos', 'zal-lab01')); X.przesun(S, 4);
+  assert.ok(!S.konta.has('t.kos') && !S.izolowane.has('ZAL-LAB01') && S.konta.has(S.dane.adm));
+  assert.equal(ile()['t.kos'], 5); assert.equal(ile()['ZAL-LAB01'], 5);
+  assert.equal(X.wykonaj(S, pb('blokada-konta', 't.kos')).ok, true, 'cofnięte da się zablokować jeszcze raz');
+  X.przesun(S, 12); X.wykonaj(S, pb('cofnij-blokade', 'ZAL-KSG-04')); X.przesun(S, 14); assert.equal(ile()['ZAL-KSG-04'], 5, 'po czasie bez zwrotu');
+  for (const dowody of [false, true]) {
+    const T = trudna('vpn'); X.przesun(T, 1); if (dowody) X.wykonaj(T, pb('zabezpiecz-dowody', T.serwer)); X.przesun(T, 7); X.wykonaj(T, { op: 'decyzja', id: 'wylacz' }); X.przesun(T, 11);
+    assert.equal(T.kary.length, dowody ? 0 : 1);
+  }
+  const P = nowa('podstawowy'); X.przesun(P, 1); X.wykonaj(P, pb('izolacja-hosta', 'ZAL-LAB01')); X.przesun(P, 3);
+  assert.equal(P.kary.length, 0); assert.match(P.relacje.at(-1).co.join(' '), /Ostrzeżenie: ZAL-LAB01/);
+});
+test('połowiczne odcięcie: napastnik wraca przez VPN z innego konta, chyba że konto jest już zamknięte', () => {
+  for (const w of WERSJE) {
+    const S = trudna(w); X.przesun(S, 1); X.wykonaj(S, pb('izolacja-hosta', S.dane.stacja)); X.przesun(S, 2.25); const n = S.logi.length; X.przesun(S, 4);
+    const v = S.logi.slice(n).find(l => l.event.dataset === 'zapora.vpn'); assert.equal(v.user.name, S.wejscia[0].konto); assert.equal(v.event.outcome, 'success');
+    X.wykonaj(S, pb('izolacja-hosta', S.serwer)); X.przesun(S, 6); assert.equal(S.wypartyOd, null, 'został na kolejnym komputerze');
+    X.wykonaj(S, pb('blokada-konta', ...S.wejscia.map(x => x.konto))); X.przesun(S, 8); assert.notEqual(S.wypartyOd, null);
+    const T = trudna(w); X.przesun(T, 1); X.wykonaj(T, pb('blokada-konta', ...T.wejscia.map(x => x.konto))); X.przesun(T, 3); X.wykonaj(T, pb('izolacja-hosta', T.dane.stacja)); X.przesun(T, 8);
+    assert.equal(T.furtkaUzyta, null); assert.ok(T.logi.some(l => l.event.action === 'vpn-login' && l.event.outcome === 'failure' && l.user.name === T.wejscia[0].konto), 'nieudaną próbę widać w logach');
+  }
+});
+test('fałszywe tropy: podobne do prawdziwych, ale wyjaśnia je historia z poprzednich nocy, a prawdziwy nigdy nie jest fałszywy', () => {
+  for (const w of WERSJE) {
+    const S = trudna(w), dawne = S.logi.length; X.przesun(S, 14);
+    const f = Object.fromEntries(S.alerty.filter(a => /^F/.test(a.id)).map(a => [a.id, a])); assert.deepEqual(Object.keys(f).sort(), ['F1', 'F2', 'F3', 'F4', 'F5']);
+    const ip = f.F4.obs[1][1]; assert.equal(S.logi.slice(0, dawne).filter(l => l.destination?.ip === ip).length, 2);
+    const kto = f.F5.obs[1][1]; assert.equal(S.logi.slice(0, dawne).filter(l => l.event.code === '7045' && l.user.name === kto).length, 2);
+    assert.ok(!S.slady.has(f.F3.obs[0][1]));
+    assert.match(scen.decyzje.informatyk.skutek(S), new RegExp(kto));
+  }
+  assert.ok(!X.widok(nowa()).decyzje.some(d => d.id === 'informatyk'));
+});
+test('podpowiedzi na zaawansowanym kosztują punkty raz, a treści płatnych zapytań nie ma w ściądze', () => {
+  const S = trudna('zalacznik'), q = scen.sciaga.zapytania;
+  assert.ok(X.sciaga(S).zapytania.every(([, x]) => x === null));
+  for (let i = 0; i < 2; i++) assert.equal(X.wykonaj(S, { op: 'zapytanie', id: '7' }).zapytanie, q[7][1]);
+  assert.equal(X.sciaga(S).zapytania[7][1], q[7][1]); assert.throws(() => X.wykonaj(S, { op: 'zapytanie', id: 'constructor' }), e => e.odmowa);
+  for (const t of [1, 4, 8]) { X.przesun(S, t); X.wykonaj(S, { op: 'podpowiedz', id: 'konto' }); }
+  assert.equal(S.koszty.reduce((a, k) => a + k.pkt, 0), 4);
+  assert.equal(X.sciaga(nowa()).zapytania[7][1], q[7][1]); assert.throws(() => X.wykonaj(nowa(), { op: 'zapytanie', id: '7' }), e => e.odmowa);
+  assert.ok(!X.sciaga(nowa()).playbooki.some(p => p.tylko)); assert.equal(X.sciaga(nowa()).dyzur, null);
+  assert.ok(X.sciaga(S).dyzur.length && X.sciaga(S).kody.some(([k]) => k === '6416'));
+});
+test('cofnięcie blokady bierze ze sprawy tylko cele bez znacznika IOC', async () => {
+  const SOAR = require('../incydent/soar.js'), o = [['t.kos', 'other', false], ['ZAL-FS01', 'hostname', true], ['192.0.2.9', 'ip', false], ['x.dll', 'filename', false], ['a', 'other', true], ['a', 'other', false]].map(([data, dataType, ioc]) => ({ data, dataType, ioc }));
+  const api = async () => o;
+  assert.deepEqual(await SOAR.cele(api, '~1', scen.playbooki['cofnij-blokade']), ['t.kos', '192.0.2.9']);
+  assert.deepEqual(await SOAR.cele(api, '~1', scen.playbooki['izolacja-hosta']), ['ZAL-FS01']);
 });
 
 const samouczek = require('../scenariusze/S02-samouczek.godzina');
@@ -405,7 +512,7 @@ test('indeksy: na zaawansowanym każde źródło osobno, na podstawowym razem, a
 });
 test('procedura: nazwy zadań jak w SOAR-ze, wszystkie playbooki, nic z tego ataku', () => {
   const html = require('fs').readFileSync(require('path').join(__dirname, '../incydent/public/procedura.html'), 'utf8');
-  assert.deepEqual([...html.matchAll(/data-pb>([^<]+)</g)].map(m => m[1]).sort(), Object.values(scen.playbooki).map(p => p.nazwa).sort());
+  assert.deepEqual([...html.matchAll(/data-pb>([^<]+)</g)].map(m => m[1]).sort(), Object.values(scen.playbooki).filter(p => !p.tylko).map(p => p.nazwa).sort());
   for (const z of ZIARNA) for (const [k, v] of Object.entries(nowa('podstawowy', z).dane)) for (const x of [v].flat()) assert.ok(!html.includes(x), `zdradza ${k}`);
   assert.ok(!/ZAL-|10\.20\.|style=|<script>/.test(html));
 });

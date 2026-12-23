@@ -12,11 +12,14 @@
 // treść logów i alertów NIE podaje godzin z fabuły: byłyby sprzeczne z zegarem Logservera.
 
 const X = require('../incydent/silnik');
-const { log, alert, wiadomosc, wynik, zrobione, wybierz } = X;
+const { log, alert, wiadomosc, wynik, zrobione, kara, wybierz } = X;
 const PROWADZENIE = require('./S02-prowadzenie.godzina');
 
 const DOMENA = 'ZALESIE';
 const OSOBY = ['m.wrona', 'k.sikora', 'e.pawlak', 'j.lis', 'a.gajda', 'b.maj'];
+// Mają dziś dyżur i są w ściądze, żeby kara za odcięcie lekarza nie była pułapką.
+const DYZUR = [['t.kos', 'lekarz dyżurny, SOR'], ['n.duda', 'lekarz dyżurny, oddział wewnętrzny'], ['p.zych', 'diagnosta w laboratorium']];
+const ADMIN = 'adm.sieci';   // prawdziwy informatyk, który pracuje wieczorami z domu (fałszywy trop na zaawansowanym)
 const PERSONEL = ['t.kos', 'n.duda', 'p.zych', 'i.rak', 'h.bak', 'w.kruk', 'o.sowa', 'l.wilk', 's.jarosz', 'd.kania', 'r.gil', 'z.fil'];
 
 // Spis serwerów i stacji. `opieka` = ile kosztuje pacjentów minuta bez tego systemu (jednostki umowne).
@@ -65,10 +68,50 @@ const plik = (S, t, h, user, src, sciezka) => win(S, t, h, 5145, 'share-access',
 // ── PRAWDA O NAPASTNIKU ──
 const odciety = (S, h) => S.izolowane.has(h) || S.wylaczone.has(h);
 const dziala = (S, h) => !odciety(S, h) && !S.zaszyfrowane.has(h);
-const aktywne = S => S.przyczolki.filter(p => !odciety(S, p.host) && !S.adresy.has(p.c2));
+// `konto` mają tylko wejścia przez VPN: tam blokada konta zrywa sesję.
+const aktywne = S => S.przyczolki.filter(p => !odciety(S, p.host) && !S.adresy.has(p.c2) && !(p.konto && S.konta.has(p.konto)));
 const zFs = S => aktywne(S)[0];
 const konto = S => (S.maSvc && !S.konta.has(S.dane.svc) ? S.dane.svc : !S.konta.has(S.dane.adm) ? S.dane.adm : null);
-const furtka = S => !S.konta.has(S.dane.dostawca) && !S.adresy.has(S.dane.ip_vpn) && !odciety(S, 'ZAL-HIS01') && !S.wylaczone.size;
+const zamkniete = (S, w) => S.konta.has(w.konto) || S.adresy.has(w.ip);
+const furtka = S => (S.wylaczone.size ? null : S.wejscia.find(w => !zamkniete(S, w) && !odciety(S, w.cel)) || null);
+
+// ── WERSJE ATAKU (tylko poziom z `wersje`; serwer losuje, żeby za drugim razem nie grać z pamięci) ──
+// Różnią się początkiem, serwerem z pierwszego alertu i kontami, którymi napastnik wchodzi z internetu.
+//   poczatek  odpowiedź na pytanie „od czego się zaczęło"      sprawca  czyja sesja działa na pierwszym komputerze
+//   wejscia   konta VPN w rękach napastnika; pierwsze to to, którego trzeba się doszukać
+//   slady     komputery, na których naprawdę był: ich odcięcie nigdy nie jest pomyłką
+const WERSJE = ['zalacznik', 'vpn', 'pendrive'];
+function ustawWersje(S) {
+  const d = S.dane, r = X.strumien(S.p.seed, 'wersja'), his = { konto: d.dostawca, ip: d.ip_vpn, cel: 'ZAL-HIS01' };
+  Object.assign(S, { wersja: S.pz.wersje?.includes(S.p.wersja) ? S.p.wersja : 'zalacznik', serwer: 'ZAL-FS01', poczatek: d.zalacznik, sprawca: d.ofiara, wejscia: [his] });
+  if (S.wersja === 'vpn') {
+    d.stacja = `ZAL-IT-0${2 + Math.floor(r() * 3)}`;
+    Object.assign(S, { serwer: 'ZAL-PACS01', poczatek: d.dostawca, sprawca: d.dostawca, wejscia: [{ konto: d.pozostali[0], ip: d.c2b.replace(/\d+$/, x => x - 60), cel: 'ZAL-LAB01' }, his] });
+  } else if (S.wersja === 'pendrive') {
+    d.stacja = `ZAL-LAP-0${1 + Math.floor(r() * 4)}`;
+    Object.assign(S, { serwer: 'ZAL-LAB01', poczatek: wybierz(r, ['Grafik_dyzurow.exe', 'Zdjecia_konferencja.exe', 'Skany_badan.exe']), wejscia: [{ konto: 'rtg.serwis', ip: d.ip_vpn, cel: 'ZAL-PACS01' }] });
+  }
+  S.slady = new Set([d.stacja, S.serwer, S.wejscia[0].cel]);
+}
+
+// Co jest pomyłką: cel, na którym napastnika nie było i nic na to nie wskazuje. Serwer kopii i jego konto nie są nią
+// nigdy, bo chronić je zawczasu każe procedura. Zwraca, czyja to szkoda, albo null.
+function pomylka(S, pb, cel) {
+  const d = S.dane;
+  if (pb === 'izolacja-hosta') return cel === 'ZAL-BCK01' || S.slady.has(cel) || S.zaszyfrowane.has(cel) || (cel === 'ZAL-DC01' && S.maSvc) ? null : KLINICZNE.includes(cel) ? 'medyczny' : 'komputer';
+  if (pb === 'blokada-konta') return [d.adm, d.svc, S.sprawca, d.ofiara, ...S.wejscia.map(w => w.konto)].includes(cel) ? null : DYZUR.some(([u]) => u === cel) ? 'dyzur' : 'konto';
+  return [d.c2a, d.c2b, ...S.wejscia.map(w => w.ip)].includes(cel) ? null : 'adres';
+}
+const ZA_CO = { medyczny: c => `Odcięty zdrowy system medyczny: ${c}`, dyzur: c => `Zablokowane konto osoby na dyżurze: ${c}`, komputer: c => `Odcięty zdrowy komputer: ${c}`, konto: c => `Zablokowane niewinne konto: ${c}`, adres: c => `Zablokowany adres, który nie należał do napastnika: ${c}` };
+// Kary gracz nie widzi do końca, ale skutek zgłaszają ludzie: z tego ma się domyślić, że trzeba coś cofnąć.
+function ukarz(S, pb, cel) {
+  const co = pomylka(S, pb, cel);
+  if (!co || !S.pz.kary) return;
+  kara(S, { cel, tekst: ZA_CO[co](cel), pkt: S.pz.kary[co] });
+  const glos = co === 'dyzur' ? [DYZUR.find(([u]) => u === cel)[1], 'Wyrzuciło mnie z systemu i nie mogę się zalogować. Mam pacjenta, potrzebuję tego konta teraz!'] : co === 'komputer' ? ['Dyżurna pielęgniarka', 'Kolejny komputer stracił sieć, a nic złego się na nim nie działo. To potrzebne?'] : null;
+  if (glos && !(co === 'komputer' && S.glosT === S.t)) wiadomosc(S, ...glos, 'alarm');
+  if (co === 'komputer') S.glosT = S.t;
+}
 // Otwarte tylne drzwi to nadal wejście, także wtedy, gdy napastnik już raz nimi wszedł.
 const wyparty = S => !aktywne(S).length && !furtka(S);
 
@@ -143,6 +186,7 @@ function tikSzyfrowania(S) {
   if (S.gpo === 'wdrozone' && !odciety(S, 'ZAL-DC01')) { cel = kolej.find(wolny); jak = 'taskeng.exe'; }
   // Bez zasady grup zostaje ręczne uruchamianie z przyczółka: wolniej i tylko na serwerach.
   else if (zFs(S) && konto(S)) { cel = ['ZAL-FS01', 'ZAL-LAB01', 'ZAL-PACS01', 'ZAL-HIS01'].find(wolny); jak = 'services.exe'; }
+  else if (S.pz.wersje) { cel = aktywne(S).find(p => p.konto && wolny(p.host))?.host; jak = 'cmd.exe'; }
   else if (S.vendor && furtka(S) && wolny('ZAL-HIS01')) { cel = 'ZAL-HIS01'; jak = 'cmd.exe'; }
   if (cel) szyfruj(S, cel, jak);
   S.nastepnaFala = S.t + (jak === 'taskeng.exe' ? 1.25 : 3);
@@ -150,22 +194,51 @@ function tikSzyfrowania(S) {
 
 // Wyciek trwa, dopóki serwer plików ma wyjście na adres napastnika. Zablokowany adres → po chwili drugi.
 function tikWycieku(S, dt) {
-  if (S.t < minuty(S, 9) || S.szkody.gb >= 160 || !dziala(S, 'ZAL-FS01') || S.konta.has(S.dane.adm)) return;
+  if (S.t < minuty(S, 9) || S.szkody.gb >= 160 || !dziala(S, S.serwer) || S.konta.has(S.dane.adm)) return;
   const cel = [S.dane.c2b, S.dane.c2a].find(a => !S.adresy.has(a));
   if (!cel) return;
   if (cel === S.dane.c2a && S.t < S.adresy.get(S.dane.c2b) + 4) return;
   S.szkody.gb += 2.4 * dt;
-  if (S.k % 4 === 0) fw(S, S.t, HOSTY['ZAL-FS01'].ip, cel, 443, Math.round(2.4e9 * (0.95 + 0.1 * S.rnd.atak())));
+  if (S.k % 4 === 0) fw(S, S.t, HOSTY[S.serwer].ip, cel, 443, Math.round(2.4e9 * (0.95 + 0.1 * S.rnd.atak())));
   if (!S.alertWyciek && S.szkody.gb >= 8) {
     S.alertWyciek = true;
-    alert(S, { id: 'A3', tytul: 'Nietypowo duży transfer wychodzący', waga: 3, opis: 'ZAL-FS01 wysłał do internetu ponad 8 GB w kilka minut. Zwykle wysyła kilkadziesiąt MB na dobę.',
-      obs: [['hostname', 'ZAL-FS01', 'źródło transferu'], ['ip', cel, 'adres docelowy']], szukaj: `source.ip:"${HOSTY['ZAL-FS01'].ip}" AND event.dataset:"zapora.traffic"` });
+    alert(S, { id: 'A3', tytul: 'Nietypowo duży transfer wychodzący', waga: 3, opis: `${S.serwer} wysłał do internetu ponad 8 GB w kilka minut. Zwykle wysyła kilkadziesiąt MB na dobę.`,
+      obs: [['hostname', S.serwer, 'źródło transferu'], ['ip', cel, 'adres docelowy']], szukaj: `source.ip:"${HOSTY[S.serwer].ip}" AND event.dataset:"zapora.traffic"` });
   }
 }
 
 // Napastnik patrzy na swoje sesje. Utrata JEDNEJ z nich mówi mu, że go widać: przyspiesza resztę.
 // Lekcja: najpierw zakres, potem odcięcie wszystkiego naraz.
+// Na zaawansowanym nie czeka, aż straci wszystko: po utracie jednego wejścia po chwili wraca przez VPN na innym koncie
+// i zostaje na kolejnym komputerze. Wyprzedzi go ten, kto najpierw zamknie konta (ich utraty od razu nie widać).
+function tikPowrotu(S) {
+  const ile = aktywne(S).length;
+  if (ile < S.ostatnioAktywne) {
+    if (ile && !S.sploszony) { S.sploszony = S.t; for (const x of S.plan) if (!x.zrobiony) x.t = Math.max(S.t + 2, x.t - S.pz.przyspieszenie); }
+    S.powrotO = Math.min(S.powrotO ?? Infinity, S.t + (ile ? S.pz.powrot_czesciowy : S.pz.powrot));
+  }
+  if (!ile && S.wypartyOd === null) S.wypartyOd = S.t;
+  if (ile) S.wypartyOd = null;
+  S.ostatnioAktywne = ile;
+  // Pomyłkowo zdjęta blokada też otwiera mu drogę.
+  if (!ile && S.powrotO === null && furtka(S)) S.powrotO = S.t + S.pz.powrot;
+  if (S.powrotO === null || S.t < S.powrotO) return;
+  S.powrotO = null;
+  const w = S.wejscia.find(w => !zamkniete(S, w) && !odciety(S, w.cel) && !S.przyczolki.some(p => p.konto === w.konto));
+  if (!w || S.wylaczone.size) {
+    for (const x of S.wejscia) if (zamkniete(S, x) && !x.proba) { x.proba = true; vpn(S, S.t, x.konto, x.ip, false, S.konta.has(x.konto) ? 'konto wyłączone' : 'adres zablokowany'); }
+    return;
+  }
+  vpn(S, S.t, w.konto, w.ip);
+  logon(S, S.t, w.cel, w.konto, '10.20.99.7', 10);
+  proc(S, S.t, w.cel, w.konto, 'cmd.exe', 'cmd.exe /c whoami && net view', 'explorer.exe');
+  S.przyczolki.push({ host: w.cel, c2: w.ip, konto: w.konto }); S.slady.add(w.cel);
+  S.furtkaUzyta = S.t; S.furtkaWeszli = true; S.vendor = true;
+  if (!ile) { S.szyfruje = true; S.nastepnaFala = S.t + 8; }
+  S.ostatnioAktywne = aktywne(S).length;
+}
 function tikReakcji(S) {
+  if (S.pz.wersje) return tikPowrotu(S);
   const ile = aktywne(S).length;
   if (ile < S.ostatnioAktywne && ile > 0 && !S.sploszony) {
     S.sploszony = S.t;
@@ -205,7 +278,7 @@ function tikPlanu(S) {
 function tikSygnalu(S) {
   if (S.k % 12 !== 0) return;
   for (const p of S.przyczolki) {
-    if (odciety(S, p.host) || S.zaszyfrowane.has(p.host)) continue;
+    if (p.konto || odciety(S, p.host) || S.zaszyfrowane.has(p.host)) continue;
     const wolno = !S.adresy.has(p.c2);
     fw(S, S.t, ipHosta(S, p.host), p.c2, 443, wolno ? 900 + Math.floor(S.rnd.atak() * 300) : 0, wolno);
   }
@@ -236,7 +309,7 @@ function szumMinuty(S, t, gestosc) {
 }
 
 function historia(S) {
-  const d = S.dane, st = d.stacja, ipSt = S.stacje[st].ip, FS = HOSTY['ZAL-FS01'].ip;
+  const d = S.dane, st = d.stacja, ipSt = S.stacje[st].ip, FS = HOSTY['ZAL-FS01'].ip, SRV = S.serwer, wej = S.wejscia[0];
   // T−2 doby…T: gęściej w dzień roboczy, rzadziej w nocy (T = 23:47, więc doba liczona wstecz od niego).
   for (let t = -2880; t < 0; t += 1) { const g = (((23.78 + t / 60) % 24) + 24) % 24; szumMinuty(S, t, g > 7 && g < 16 ? 3.4 : 0.7); }
   for (const t of [-2860, -1420]) { win(S, t, 'ZAL-BCK01', 4624, 'logon', 'success', d.svc, { source: { ip: '127.0.0.1' }, winlog: { logon: { type: 5 } } }, `Logowanie usługi ${d.svc} na ZAL-BCK01 (nocna kopia)`); fw(S, t + 5, FS, HOSTY['ZAL-BCK01'].ip, 445, 38e9); }
@@ -246,21 +319,43 @@ function historia(S) {
   for (const [i, h] of ['ZAL-HIS01', 'ZAL-LAB01', 'ZAL-PACS01', 'ZAL-DC01'].entries()) win(S, -2050 + i * 6, h, 7045, 'service-installed', 'success', 'SYSTEM', { service: { name: 'AgentMonitoringu' } }, `Zainstalowano usługę AgentMonitoringu na ${h}`);
   vpn(S, -2300, d.dostawca, '192.0.2.77');   // tak wygląda PRAWDZIWY serwis: w dzień, z innego adresu
   logon(S, -2298, 'ZAL-HIS01', d.dostawca, '10.20.99.7', 10);
+  if (S.pz.wersje) codziennosc(S);
   // Pracownik IT pomagał rano na tej stacji: jego hasło zostało w pamięci (stąd przejęte konto).
   logon(S, -900, st, d.adm, S.stacje['ZAL-IT-01'].ip, 10);
   for (const [i, u] of [d.ofiara, ...d.pozostali].entries()) mail(S, -538 + i * 0.1, d.nadawca, `${u}@szpital-zalesie.example`, 'Faktura korygująca do zapłaty', d.zalacznik);
-  proc(S, -531, st, d.ofiara, 'wscript.exe', `wscript.exe D:\\${d.zalacznik.replace('.iso', '.js')}`, 'explorer.exe');
-  proc(S, -530.8, st, d.ofiara, 'powershell.exe', 'powershell.exe -w hidden -enc SQBFAFgA…', 'wscript.exe');
+  // W pozostałych wersjach ta sama faktura też przyszła, ale nikt jej nie otworzył: mail nie jest wtedy odpowiedzią.
+  let rodzic = 'wscript.exe';
+  if (S.wersja === 'zalacznik') proc(S, -531, st, d.ofiara, 'wscript.exe', `wscript.exe D:\\${d.zalacznik.replace('.iso', '.js')}`, 'explorer.exe');
+  else if (S.wersja === 'vpn') { vpn(S, -533, d.dostawca, d.ip_vpn); logon(S, -532, st, d.dostawca, '10.20.99.7', 10); rodzic = 'explorer.exe'; }
+  else { usb(S, -533, st, d.ofiara, 'Kingston DataTraveler'); proc(S, -531, st, d.ofiara, S.poczatek, `E:\\${S.poczatek}`, 'explorer.exe'); rodzic = S.poczatek; }
+  proc(S, -530.8, st, S.sprawca, 'powershell.exe', 'powershell.exe -w hidden -enc SQBFAFgA…', rodzic);
   for (let t = -530; t < 0; t += 5) if (S.rnd.atak() < 0.9) fw(S, t, ipSt, d.c2a, 443, 900 + Math.floor(S.rnd.atak() * 300));
-  for (const [i, c] of ['whoami /all', 'nltest /dclist:', 'net group "Domain Admins" /domain'].entries()) proc(S, -410 + i, st, d.ofiara, c.split(' ')[0] + '.exe', c, 'powershell.exe');
+  for (const [i, c] of ['whoami /all', 'nltest /dclist:', 'net group "Domain Admins" /domain'].entries()) proc(S, -410 + i, st, S.sprawca, c.split(' ')[0] + '.exe', c, 'powershell.exe');
   proc(S, -301, st, 'SYSTEM', 'rundll32.exe', 'rundll32.exe comsvcs.dll, MiniDump 640 C:\\Windows\\Temp\\d.bin full', 'powershell.exe');
   // Próba tylnych drzwi: weszli na chwilę i wyszli. Kto przejrzy VPN, znajdzie drugi adres.
-  vpn(S, -182, d.dostawca, d.ip_vpn);
-  logon(S, -181, 'ZAL-HIS01', d.dostawca, '10.20.99.7', 10);
-  logon(S, -1, 'ZAL-FS01', d.adm, ipSt);
-  win(S, -0.8, 'ZAL-FS01', 7045, 'service-installed', 'success', d.adm, { service: { name: d.usluga } }, `Zainstalowano usługę ${d.usluga} na ZAL-FS01`);
-  proc(S, -0.6, 'ZAL-FS01', 'SYSTEM', 'rundll32.exe', `rundll32.exe C:\\Windows\\Temp\\${d.dll},Start`, 'services.exe');
-  fw(S, -0.4, FS, d.c2b, 443, 1100);
+  vpn(S, -182, wej.konto, wej.ip);
+  logon(S, -181, wej.cel, wej.konto, '10.20.99.7', 10);
+  logon(S, -1, SRV, d.adm, ipSt);
+  win(S, -0.8, SRV, 7045, 'service-installed', 'success', d.adm, { service: { name: d.usluga } }, `Zainstalowano usługę ${d.usluga} na ${SRV}`);
+  proc(S, -0.6, SRV, 'SYSTEM', 'rundll32.exe', `rundll32.exe C:\\Windows\\Temp\\${d.dll},Start`, 'services.exe');
+  fw(S, -0.4, HOSTY[SRV].ip, d.c2b, 443, 1100);
+}
+// Zwykłe życie, które tłumaczy fałszywe tropy: gracz ma mieć w logach dowód, że to się dzieje co noc.
+const usb = (S, t, h, user, nazwa) => win(S, t, h, 6416, 'device-connected', 'success', user, { device: { model: { name: nazwa } } }, `Podłączono pamięć USB „${nazwa}" do ${h}`);
+const ADRES_KOPII = '192.0.2.200', ADRES_ADMINA = '192.0.2.120';
+function nocnaKopia(S, t) {
+  proc(S, t - 0.3, 'ZAL-BCK01', 'SYSTEM', 'kopia-zdalna.exe', 'kopia-zdalna.exe --magazyn=zapasowy --harmonogram=co-noc', 'taskeng.exe');
+  fw(S, t, HOSTY['ZAL-BCK01'].ip, ADRES_KOPII, 443, Math.round(21e9 + 2e9 * S.rnd.szum()));
+}
+function adminZDomu(S, t) {
+  vpn(S, t - 1, ADMIN, ADRES_ADMINA); logon(S, t - 0.8, 'ZAL-IT-01', ADMIN, '10.20.99.9', 10); logon(S, t - 0.3, 'ZAL-DC01', ADMIN, S.stacje['ZAL-IT-01'].ip);
+  win(S, t, 'ZAL-DC01', 7045, 'service-installed', 'success', ADMIN, { service: { name: 'AgentMonitoringu' } }, 'Zainstalowano usługę AgentMonitoringu na ZAL-DC01');
+}
+function codziennosc(S) {
+  for (const t of [-2877, -1437]) { nocnaKopia(S, t); adminZDomu(S, t + 2); }
+  vpn(S, -2250, 'rtg.serwis', '192.0.2.78'); logon(S, -2248, 'ZAL-PACS01', 'rtg.serwis', '10.20.99.7', 10);
+  for (const t of [-2640, -1290]) vpn(S, t, S.dane.pozostali[0], '192.0.2.115');
+  for (const [i, m] of ['SanDisk Ultra', 'Kingston DataTraveler', 'GOODRAM UME2', 'SanDisk Ultra', 'Verbatim'].entries()) usb(S, [-2410, -2095, -960, -610, -480][i], S.listaStacji[(i * 5 + 2) % S.listaStacji.length], PERSONEL[(i * 3 + 4) % PERSONEL.length], m);
 }
 
 // ── PLAYBOOKI (wywołuje je SOAR; cel = obserwabla oznaczona jako IOC) ──
@@ -272,6 +367,7 @@ const PLAYBOOKI = {
     powod: nieznany,
     skutek(S, h, z) {
       S.izolowane.set(h, S.t);
+      ukarz(S, z.id, h);
       log(S, S.t, { event: { module: 'edr', dataset: 'edr.response', action: 'host-isolated', outcome: 'success' }, host: host(S, h), message: `EDR: ${h} odizolowany od sieci` });
       wynik(S, z.id, `${h} odcięty od sieci. Pamięć i dyski nienaruszone.`, true, z.zrodlo);
       if (S.zaszyfrowane.has(h)) return;
@@ -284,7 +380,7 @@ const PLAYBOOKI = {
     opis: 'Wyłącza konto w domenie i na VPN oraz zrywa jego sesje.',
     powod: (S, u) => (S.znaneKonta.has(u) ? null : `${u}: nie ma takiego konta w domenie ZALESIE.`),
     skutek(S, u, z) {
-      S.konta.set(u, S.t);
+      S.konta.set(u, S.t); ukarz(S, z.id, u);
       win(S, S.t, 'ZAL-DC01', 4725, 'user-account-disabled', 'success', 'lo-soar', { user: { name: 'lo-soar', domain: DOMENA, target: { name: u } } }, `Wyłączono konto ${u}`);
       wynik(S, z.id, `Konto ${u} wyłączone, sesje zerwane.${u === S.dane.svc ? ' Uwaga: nocna kopia nie ruszy, dopóki nie dostanie nowego konta.' : ''}`, true, z.zrodlo);
     },
@@ -294,7 +390,7 @@ const PLAYBOOKI = {
     opis: 'Zapora odrzuca ruch do i z podanego adresu.',
     powod: (S, ip) => (ip.startsWith('10.20.') ? `${ip} to nasz adres wewnętrzny. Do odcięcia własnego komputera służy izolacja hosta.` : null),
     skutek(S, ip, z) {
-      S.adresy.set(ip, S.t);
+      S.adresy.set(ip, S.t); ukarz(S, z.id, ip);
       log(S, S.t, { event: { module: 'zapora', dataset: 'zapora.config', action: 'rule-added', outcome: 'success' }, destination: { ip }, message: `Zapora: dodano regułę DENY dla ${ip}` });
       wynik(S, z.id, `Ruch do i z ${ip} zablokowany.`, true, z.zrodlo);
     },
@@ -311,7 +407,7 @@ const PLAYBOOKI = {
     skutek(S, h, z) {
       const pelne = !S.wylaczone.has(h) && !S.odtworzone.has(h);
       S.dowody.set(h, { t: S.t, pelne });
-      const slad = h === S.dane.stacja ? `W pamięci: ${S.dane.zalacznik.replace('.iso', '.js')} i otwarte połączenie z ${S.dane.c2a}.` : h === 'ZAL-FS01' ? `W pamięci: ${S.dane.dll} i otwarte połączenie z ${S.dane.c2b}.` : 'Bez śladów obcych programów w pamięci.';
+      const slad = h === S.dane.stacja ? `W pamięci: ${S.wersja === 'vpn' ? `sesja konta ${S.poczatek}` : S.poczatek.replace('.iso', '.js')} i otwarte połączenie z ${S.dane.c2a}.` : h === S.serwer ? `W pamięci: ${S.dane.dll} i otwarte połączenie z ${S.dane.c2b}.` : 'Bez śladów obcych programów w pamięci.';
       wynik(S, z.id, pelne ? `${h}: pamięć i dysk zabezpieczone. ${slad}` : `${h}: jest tylko dysk, pamięć przepadła.`, true, z.zrodlo);
     },
   },
@@ -325,6 +421,25 @@ const PLAYBOOKI = {
       wynik(S, z.id, byla ? `Usunięto zasadę „${S.dane.gpo}".${S.konta.has(S.dane.svc) ? '' : ' Konto, które ją dodało, nadal działa.'}` : 'Brak różnic względem wczoraj, nie było czego cofać.', true, z.zrodlo);
       const g = krokT(S, 'gpo');
       if (byla && !S.konta.has(S.dane.svc)) { g.zrobiony = null; g.t = S.t + 4; }   // kto zostawia konto, zaprasza powtórkę
+    },
+  },
+  // Cele to obserwable ze zdjętym znacznikiem IOC: „to jednak nie jest złe". Poprawnych blokad dzięki temu nie rusza.
+  'cofnij-blokade': {
+    nazwa: 'Cofnięcie blokady', typ: null, cofa: true, tylko: 'zaawansowany', min: 1,
+    opis: 'Przywraca komputer, konto albo adres odcięty przez pomyłkę. Zdejmij z niego w sprawie znacznik IOC i uruchom to zadanie. Celów, które nadal są oznaczone jako IOC, nie rusza.',
+    brak: 'Nie ma czego cofać. Zdejmij znacznik IOC z komputera, konta albo adresu, który został zablokowany, i uruchom zadanie ponownie.',
+    znajdz: (S, x) => [['hostname', S.izolowane], ['konto', S.konta], ['ip', S.adresy]].map(([typ, m]) => [module.exports.normalizuj(typ, x), m]).find(([k, m]) => m.has(k))?.[0] ?? null,
+    skutek(S, cel, z) {
+      const m = [S.izolowane, S.konta, S.adresy].find(x => x.has(cel));
+      if (!m) return wynik(S, z.id, `${cel}: nie jest już zablokowany.`, false, z.zrodlo);
+      m.delete(cel);
+      for (const p of S.playbooki) if (p.cel === cel && p.id !== z.id) p.odrzucony = true;   // żeby dało się go odciąć jeszcze raz
+      if (m === S.izolowane) log(S, S.t, { event: { module: 'edr', dataset: 'edr.response', action: 'host-released', outcome: 'success' }, host: host(S, cel), message: `EDR: ${cel} z powrotem w sieci` });
+      else if (m === S.konta) win(S, S.t, 'ZAL-DC01', 4722, 'user-account-enabled', 'success', 'lo-soar', { user: { name: 'lo-soar', domain: DOMENA, target: { name: cel } } }, `Włączono konto ${cel}`);
+      else log(S, S.t, { event: { module: 'zapora', dataset: 'zapora.config', action: 'rule-removed', outcome: 'success' }, destination: { ip: cel }, message: `Zapora: usunięto regułę DENY dla ${cel}` });
+      wynik(S, z.id, `${cel}: blokada cofnięta.`, true, z.zrodlo);
+      const k = S.kary.findLast(x => x.cel === cel && !x.zwrot);
+      if (k && S.t - k.t <= S.pz.kary.na_zwrot) k.zwrot = k.pkt / 2;
     },
   },
   'odtworz-z-kopii': {
@@ -393,8 +508,13 @@ function poPlaybooku(S, id, cele) {
   } else if (id === 'odtworz-z-kopii') {
     co.push(`${x}: ${wiele ? 'znowu działają' : 'znowu działa'}, bez płacenia okupu.`);
     if (!wyparty(S) || S.gpo === 'wdrozone') { napastnik = 'Widzi, że serwer wrócił, i może zaszyfrować go drugi raz.'; zostalo.push('wejście do szpitala'); }
+  } else if (id === 'cofnij-blokade') {
+    co.push(`${x}: znowu ${wiele ? 'działają' : 'działa'}, blokada zdjęta.`);
   } else return null;
   if (!S.pz.prowadzenie) return { tytul: 'Wykonane', co };
+  // Podstawowy tylko ostrzega: punktów to tu nie kosztuje.
+  const zdrowe = ['izolacja-hosta', 'blokada-konta', 'blokada-adresu'].includes(id) ? cele.filter(c => pomylka(S, id, c)) : [];
+  if (zdrowe.length) co.push(`Ostrzeżenie: ${iLista(zdrowe)} nie ${zdrowe.length > 1 ? 'miały' : 'miało'} nic wspólnego z atakiem, a ktoś mógł tego potrzebować. Na poziomie zaawansowanym traci się za to punkty.`);
   if (zostalo.length) dalej ??= 'Zamknij mu też to, zanim zdąży tego użyć.';
   return { rodzaj: uwaga || zostalo.length ? 'czesc' : 'dobrze', tytul: uwaga ? 'Wykonane, ale to niewiele zmienia' : zostalo.length ? 'Udało się, ale to nie koniec' : 'Dobrze zrobione!',
     co, napastnik, zostalo: zostalo.length ? `Nadal ma: ${iLista(zostalo)}.` : null, dalej };
@@ -424,9 +544,11 @@ const DECYZJE = {
     skutek: S => (dziala(S, 'ZAL-HIS01') ? 'Listy pacjentów i leków wydrukowane, formularze na oddziałach.' : 'Mamy formularze, ale list leków już nie wydrukuję. Odtwarzamy z pamięci i z kart przy łóżkach.') },
   pracownik: { gdy: S => !!S.ustalenia.stacja, nazwa: 'Zadzwoń do osoby z tej stacji', opis: 'Zapytaj, co działo się po południu, bez szukania winnego.', min: 2, kto: 'Pracownik rejestracji',
     powod: S => (S.ustalenia.stacja ? null : 'nie wiesz jeszcze, od którego komputera się zaczęło'),
-    skutek: S => `Tak, po południu przyszła mailem faktura. Po otwarciu nic się nie pokazało. Dostali ją też inni. Rano był u mnie informatyk i logował się na swoje konto.` },
+    skutek: S => S.wersja === 'vpn' ? 'Tu dyżurka informatyków. Po południu nikt przy tym komputerze nie siedział, a ekran sam się odblokował. Myśleliśmy, że to serwis z zewnątrz. Rano kolega logował się tam na konto administratora.' : S.wersja === 'pendrive' ? 'Tak, to mój laptop. Po południu znalazłam na parkingu pendrive i chciałam sprawdzić, czyj jest. Otworzyłam z niego plik, ale nic się nie pokazało. Rano był u mnie informatyk i logował się na swoje konto.' : `Tak, po południu przyszła mailem faktura. Po otwarciu nic się nie pokazało. Dostali ją też inni. Rano był u mnie informatyk i logował się na swoje konto.` },
   dostawca: { gdy: S => 'pytanie:furtka' in S.odkryte, nazwa: 'Zadzwoń do dostawcy HIS', opis: 'Numer alarmowy serwisu. Zapytaj, kto od nich jest teraz w Waszej sieci.', min: 2, kto: 'Serwis HIS',
-    skutek: S => `Od nas? Nikt. Ostatni raz łączyliśmy się dwa dni temu, w południe. Jeśli dziś ktoś wchodził na ${S.dane.dostawca}, to nie my. Wyłączcie to konto.` },
+    skutek: S => S.wersja === 'pendrive' ? `Od nas? Nikt. Ostatni raz łączyliśmy się dwa dni temu na konto ${S.dane.dostawca} i u Was widać to samo. Sprawdźcie inne firmy, które mają do Was zdalny dostęp.` : `Od nas? Nikt. Ostatni raz łączyliśmy się dwa dni temu, w południe. Jeśli dziś ktoś wchodził na ${S.dane.dostawca}, to nie my. Wyłączcie to konto.` },
+  informatyk: { gdy: S => !!S.falsz?.has('F5'), widoczna: S => !!S.pz.wersje, nazwa: 'Zadzwoń do informatyka', opis: 'Ma dziś dyżur pod telefonem w domu. Zapytaj, czy sam coś teraz robi w sieci.', min: 1, kto: 'Informatyk',
+    skutek: () => `Tak, co wieczór wchodzę z domu na konto ${ADMIN} i aktualizuję agenta monitoringu. Dziś też. Żadnego innego konta teraz nie używam.` },
   dfir: { gdy: S => S.bck || S.t >= 12, nazwa: 'Wezwij zespół reagowania', opis: 'Firma, z którą szpital ma umowę. Przyjadą nad ranem, ale zdalnie spojrzą w logi już teraz.', min: 2, kto: 'Zespół reagowania',
     skutek: S => { S.dfirT = S.t + 8; return 'Jedziemy, będziemy przed szóstą. Zdalnie rzucimy okiem na logi, dajcie nam kilka minut. Niczego nie formatujcie.'; } },
   csirt: { gdy: S => (zrobione(S, 'dyrektor') !== null && !!S.ustalenia.konto) || S.t >= 14, po: 'Zespół, który pomaga szpitalom przy atakach, dostał ostrzeżenie i przekaże je innym.', nazwa: 'Wczesne ostrzeżenie do CSIRT CeZ', opis: 'Krótkie i niepełne wystarczy. Termin to 24 h od wykrycia, uzupełnienie do 72 h.', min: 3, kto: 'CSIRT CeZ',
@@ -437,7 +559,8 @@ const DECYZJE = {
     powod: S => (zrobione(S, 'dyrektor') === null ? 'komunikat w imieniu szpitala zatwierdza dyrektor' : null),
     skutek: () => 'Poszło na stronę i do dyspozytora medycznego. Następna informacja o szóstej.' },
   wylacz: { gdy: S => S.zaszyfrowane.size > 0 || S.t >= 10, nazwa: 'Wyłącz serwerownię', opis: 'Główny wyłącznik. Zatrzymuje wszystko naraz: atak, HIS, laboratorium i logowanie. Pamięć serwerów przepada.', min: 3, kto: 'Ochrona',
-    skutek: S => { for (const h of Object.keys(HOSTY)) if (h !== 'ZAL-SOR-01' && h !== 'ZAL-KSG-02') S.wylaczone.set(h, S.t); return 'Zrobione, w serwerowni cisza. Na oddziałach też nic nie działa.'; } },
+    skutek: S => { if (!S.dowody.get(S.serwer)?.pelne) { S.bezDowodow = true; if (S.pz.kary) kara(S, { cel: 'serwerownia', tekst: 'Serwerownia wyłączona przed zebraniem dowodów', pkt: S.pz.kary.serwerownia }); }
+      for (const h of Object.keys(HOSTY)) if (h !== 'ZAL-SOR-01' && h !== 'ZAL-KSG-02') S.wylaczone.set(h, S.t); return `Zrobione, w serwerowni cisza. Na oddziałach też nic nie działa.${S.bezDowodow ? ' Nikt nie skopiował wcześniej pamięci serwerów, więc te ślady przepadły.' : ''}`; } },
   okup_nie: { po: 'Dyrektor zna Twoje zdanie. Decyzja należy do niego.', nazwa: 'Doradź, żeby nie płacić', opis: 'Notatka dla dyrektora: odtwarzamy z tego, co mamy, i przygotowujemy się na publikację danych.', min: 1, kto: 'Dyrektor', widoczna: S => S.zaszyfrowane.size > 0 || zrobione(S, 'okup_nie') !== null,
     powod: S => (S.wykonane.okup_tak ? 'dyrektor zna już Twoje zdanie' : null), skutek: () => 'Zgoda. Nie będziemy płacić z publicznych pieniędzy za obietnicę złodzieja.' },
   okup_tak: { po: 'Dyrektor zna Twoje zdanie. Decyzja należy do niego.', nazwa: 'Doradź, żeby zapłacić', opis: 'Notatka dla dyrektora: zapłata może skrócić przestój.', min: 1, kto: 'Dyrektor', widoczna: S => S.zaszyfrowane.size > 0 || zrobione(S, 'okup_tak') !== null,
@@ -448,17 +571,20 @@ const DECYZJE = {
 const czysc = x => x.toLowerCase().replace(/^.*\\/, '').replace(/@.*$/, '').trim();
 const rowne = klucz => (S, o) => czysc(o) === String(S.dane[klucz]).toLowerCase();
 const USTALENIA = {
-  konto: { pytanie: 'Czyim kontem napastnik zalogował się na serwer plików?', sprawdz: rowne('adm'), po: 'To konto informatyka. Ktoś używa jego hasła.',
-    podpowiedzi: ['Kto logował się zdalnie na ZAL-FS01 tuż przed pierwszym alertem?', 'Zdarzenie 4624 na ZAL-FS01, typ logowania 3. Porównaj je z chwilą instalacji usługi (7045).', S => `host.name:"ZAL-FS01" AND event.code:"7045". Konto jest w polu user.name.`] },
-  stacja: { gdy: S => !!S.ustalenia.konto || S.t >= 6, pytanie: 'Z którego komputera wszedł na serwer plików?', sprawdz: (S, o) => o.toUpperCase().trim() === S.dane.stacja, po: 'Tu napastnik siedzi od popołudnia i stąd wchodzi dalej. Ten komputer trzeba będzie odciąć.',
-    podpowiedzi: ['Logowanie na serwer plików przyszło z jakiegoś adresu. Czyj on jest?', 'Weź source.ip z tego logowania i poszukaj go w host.ip.', S => `host.ip:"${S.stacje[S.dane.stacja].ip}". Nazwa jest w host.name.`] },
-  zalacznik: { gdy: S => !!S.ustalenia.stacja || S.t >= 16, pytanie: 'Jak nazywał się załącznik, od którego się zaczęło?', sprawdz: (S, o) => czysc(o).replace(/\.\w+$/, '') === S.dane.zalacznik.toLowerCase().replace(/\.\w+$/, ''), po: 'Ten sam mail dostały jeszcze inne osoby.',
-    podpowiedzi: ['Co uruchomiono na tej stacji, zanim zaczęła łączyć się z obcym adresem?', 'Procesy (edr.process) z tej stacji z popołudnia. Szukaj programu, który uruchomił PowerShella.', () => 'process.name:"wscript.exe", a potem poczta: event.dataset:"poczta.gateway" i pole email.attachments.file.name.'] },
-  wyciek: { gdy: S => S.alertWyciek || S.szkody.gb > 5 || S.t >= 12, pytanie: 'Na jaki adres wychodzą pliki z serwera plików?', sprawdz: rowne('c2b'), po: 'Tam trafiają skradzione pliki. To inny adres niż ten, z którym rozmawia pierwszy komputer.',
-    podpowiedzi: ['Który nasz serwer wysyła dziś najwięcej w świat i dokąd?', 'Zapora: ruch z 10.20.1.20, posortowany po network.bytes. Pomiń ruch do naszych adresów 10.20.*.', () => 'source.ip:"10.20.1.20" AND NOT destination.ip:"10.20.0.0/16"'] },
+  konto: { pytanie: S => `Czyim kontem napastnik zalogował się na ${S.pz.wersje ? `serwer ${S.serwer}` : 'serwer plików'}?`, sprawdz: rowne('adm'), po: 'To konto informatyka. Ktoś używa jego hasła.',
+    podpowiedzi: [S => `Kto logował się zdalnie na ${S.serwer} tuż przed pierwszym alertem?`, S => `Zdarzenie 4624 na ${S.serwer}, typ logowania 3. Porównaj je z chwilą instalacji usługi (7045).`, S => `host.name:"${S.serwer}" AND event.code:"7045". Konto jest w polu user.name.`] },
+  stacja: { gdy: S => !!S.ustalenia.konto || S.t >= 6, pytanie: S => `Z którego komputera wszedł na ${S.pz.wersje ? `serwer ${S.serwer}` : 'serwer plików'}?`, sprawdz: (S, o) => o.toUpperCase().trim() === S.dane.stacja, po: 'Tu napastnik siedzi od popołudnia i stąd wchodzi dalej. Ten komputer trzeba będzie odciąć.',
+    podpowiedzi: [S => (S.pz.wersje ? 'Logowanie na ten serwer przyszło z jakiegoś adresu. Czyj on jest?' : 'Logowanie na serwer plików przyszło z jakiegoś adresu. Czyj on jest?'), 'Weź source.ip z tego logowania i poszukaj go w host.ip.', S => `host.ip:"${S.stacje[S.dane.stacja].ip}". Nazwa jest w host.name.`] },
+  zalacznik: { gdy: S => !!S.ustalenia.stacja || S.t >= 16, pytanie: S => (S.pz.wersje ? 'Od czego się zaczęło? Podaj nazwę pliku albo konta, którym napastnik dostał się na pierwszy komputer.' : 'Jak nazywał się załącznik, od którego się zaczęło?'), sprawdz: (S, o) => S.wersja === 'vpn' ? czysc(o) === S.poczatek : S.wersja === 'pendrive' ? czysc(o).replace(/\.exe$/, '') === S.poczatek.toLowerCase().replace('.exe', '') : czysc(o).replace(/\.\w+$/, '') === S.dane.zalacznik.toLowerCase().replace(/\.\w+$/, ''), po: S => ({ zalacznik: 'Ten sam mail dostały jeszcze inne osoby.', vpn: 'Ktoś zna hasło tego konta i wszedł prosto z internetu, bez żadnego maila.', pendrive: 'Program był na pendrivie, który ktoś podłączył po południu.' })[S.wersja],
+    podpowiedzi: ['Co uruchomiono na tej stacji, zanim zaczęła łączyć się z obcym adresem?', S => `Procesy (edr.process) z tej stacji z popołudnia. Szukaj programu, który uruchomił PowerShella.${S.pz.wersje ? ' Sprawdź też, czy ktoś tuż przed tym nie wszedł przez VPN albo nie podłączył pendrive\'a (kod 6416).' : ''}`, S => S.wersja === 'vpn' ? `host.name:"${S.dane.stacja}" AND winlog.logon.type:10. Konto jest w polu user.name.` : S.wersja === 'pendrive' ? `host.name:"${S.dane.stacja}" AND event.code:"6416", a potem programy uruchomione z dysku E:` : 'process.name:"wscript.exe", a potem poczta: event.dataset:"poczta.gateway" i pole email.attachments.file.name.'] },
+  wyciek: { gdy: S => S.alertWyciek || S.szkody.gb > 5 || S.t >= 12, pytanie: S => `Na jaki adres wychodzą pliki z ${S.pz.wersje ? `serwera ${S.serwer}` : 'serwera plików'}?`, sprawdz: rowne('c2b'), po: 'Tam trafiają skradzione pliki. To inny adres niż ten, z którym rozmawia pierwszy komputer.',
+    podpowiedzi: ['Który nasz serwer wysyła dziś najwięcej w świat i dokąd?', S => `Zapora: ruch z ${HOSTY[S.serwer].ip}, posortowany po network.bytes. Pomiń ruch do naszych adresów 10.20.*.`, S => `source.ip:"${HOSTY[S.serwer].ip}" AND NOT destination.ip:"10.20.0.0/16"`] },
   uslugowe: { gdy: S => S.maSvc, pytanie: 'Które konto usługowe przejęto na serwerze kopii?', sprawdz: rowne('svc'), po: 'To konto może wszystko na każdym komputerze szpitala, więc jest bardzo groźne w obcych rękach.',
     podpowiedzi: ['Czym loguje się nocna kopia? I czy to konto robi dziś coś innego niż zwykle?', 'Logowania na ZAL-BCK01 z typem 5 (usługa).', () => 'host.name:"ZAL-BCK01" AND winlog.logon.type:5'] },
-  furtka: { gdy: S => (S.pz.prowadzenie && !!S.ustalenia.stacja) || !!S.ustalenia.zalacznik || ['pracownik', 'dostawca'].some(id => zrobione(S, id) !== null) || S.vendor || S.t >= 10, pytanie: 'Jakim jeszcze kontem ktoś obcy wchodził dziś z zewnątrz?', sprawdz: rowne('dostawca'), po: 'To drugie wejście do szpitala. Dopóki jest otwarte, napastnik może wrócić.',
+  furtka: { gdy: S => (S.pz.prowadzenie && !!S.ustalenia.stacja) || !!S.ustalenia.zalacznik || ['pracownik', 'dostawca'].some(id => zrobione(S, id) !== null) || S.vendor || S.t >= 10, pytanie: 'Jakim jeszcze kontem ktoś obcy wchodził dziś z zewnątrz?',
+    // Gdy napastnik ma dwa konta VPN, uznajemy oba, ale nie to, które gracz podał już jako początek ataku.
+    sprawdz: (S, o) => S.wejscia.some((w, i) => w.konto === czysc(o) && (!i || !S.ustalenia.zalacznik)),
+    po: S => (S.ustalenia.furtka && czysc(S.ustalenia.furtka.odpowiedz) !== S.wejscia[0].konto ? 'To jedno z wejść do szpitala. Sprawdź, czy ktoś nie wchodzi też na inne konto.' : 'To drugie wejście do szpitala. Dopóki jest otwarte, napastnik może wrócić.'),
     podpowiedzi: ['Kto w ogóle może wejść do nas z internetu? Czy wszyscy wchodzili dziś ze swoich zwykłych adresów?', 'Logi VPN z ostatnich trzech dni. Porównaj adresy tego samego konta.', () => 'event.dataset:"zapora.vpn"'] },
 };
 
@@ -467,8 +593,8 @@ const dzialal = S => S.playbooki.length > 0 || Object.keys(S.wykonane).length > 
 const ZASADY = [
   { id: 'zakres', tytul: 'Odcięcie napastnika od szpitala', waga: 14, sprawdz: S => (S.wypartyOd === null || !dzialal(S) ? 0 : S.szyfrowanieOd !== null && S.wypartyOd > S.szyfrowanieOd ? 0.3 : 1),
     dlaczego: 'Jego program działał na dwóch komputerach naraz. Gdy odetniesz jeden, napastnik zobaczy, że ktoś go ściga, i przyspieszy.' },
-  { id: 'furtka', tytul: 'Zamknięcie drugiego wejścia', waga: 9, sprawdz: S => S.konta.has(S.dane.dostawca) || S.adresy.has(S.dane.ip_vpn) ? (S.furtkaWeszli ? 0.5 : 1) : 0,
-    dlaczego: 'Firma serwisująca HIS wchodziła z internetu na samo hasło, a napastnik je znał. Dopóki to wejście jest otwarte, może wrócić.' },
+  { id: 'furtka', tytul: 'Zamknięcie drugiego wejścia', waga: 9, sprawdz: S => S.wejscia.filter(w => zamkniete(S, w)).length / S.wejscia.length * (S.furtkaWeszli ? 0.5 : 1),
+    dlaczego: S => (S.wersja !== 'zalacznik' ? `Napastnik znał hasła do VPN: ${S.wejscia.map(w => w.konto).join(', ')}. Dopóki choć jedno z tych wejść jest otwarte, może wrócić.` : 'Firma serwisująca HIS wchodziła z internetu na samo hasło, a napastnik je znał. Dopóki to wejście jest otwarte, może wrócić.') },
   { id: 'konta', tytul: 'Zablokowanie przejętych kont', waga: 9, // Konto kopii liczy się dopiero wtedy, gdy napastnik miał do niego dostęp: kto wyrzucił go wcześniej, nie ma czego blokować.
     sprawdz: S => { const l = [S.dane.adm, ...(S.bck || S.maSvc ? [S.dane.svc] : [])]; return l.filter(k => S.konta.has(k)).length / l.length; },
     dlaczego: 'Po odcięciu komputera skradzione hasło nadal działa, tylko z innego miejsca.' },
@@ -478,19 +604,20 @@ const ZASADY = [
     dlaczego: 'HIS, laboratorium, RTG i SOR to systemy, bez których szpital nie może leczyć.' },
   { id: 'wyciek', tytul: 'Zatrzymanie wycieku', waga: 9, sprawdz: S => dzialal(S) && (S.szkody.gb < 15 ? 1 : Math.max(0, 1 - (S.szkody.gb - 15) / 65)),
     dlaczego: 'Szyfrowanie da się odkręcić z kopii. Danych, które wyszły, nie odzyska nikt.' },
-  { id: 'opieka', tytul: 'Leczenie bez przerw', waga: 9, sprawdz: S => (dzialal(S) ? 1 - S.szkody.opieka / 40 : 0),
+  { id: 'opieka', tytul: 'Leczenie bez przerw', waga: 9, sprawdz: S => (dzialal(S) ? 1 - Math.max(0, S.szkody.opieka - (S.pz.opieka_luz || 0)) / 40 : 0),
     dlaczego: 'Odcięty system też utrudnia leczenie. Gdy oddziały mają wcześniej listy na papierze, możesz odcinać bez szkody dla pacjentów.' },
-  { id: 'dowody', tytul: 'Zabezpieczenie dowodów', waga: 7, sprawdz: S => [S.dane.stacja, 'ZAL-FS01'].some(h => S.dowody.get(h)?.pelne),
+  { id: 'dowody', tytul: 'Zabezpieczenie dowodów', waga: 7, grupa: 'sledztwo',
+    sprawdz: S => { const n = [S.dane.stacja, S.serwer].filter(h => S.dowody.get(h)?.pelne).length; return S.pz.podzial ? n / 2 : n > 0; },
     dlaczego: 'Bez kopii pamięci i dysku nie wiadomo, co wykradziono, a więc i kogo zawiadomić.' },
-  { id: 'dyrektor', tytul: 'Telefon do dyrektora na czas', waga: 6, sprawdz: S => { const t = zrobione(S, 'dyrektor'); return t === null ? 0 : t <= 20 ? 1 : 0.5; },
+  { id: 'dyrektor', tytul: 'Telefon do dyrektora na czas', waga: 6, grupa: 'sledztwo', sprawdz: S => { const t = zrobione(S, 'dyrektor'); return t === null ? 0 : t <= 20 ? 1 : 0.5; },
     dlaczego: 'Decyzje o pacjentach, pieniądzach i mediach nie należą do dyżurnego IT.' },
-  { id: 'csirt', tytul: 'Ostrzeżenie dla CSIRT CeZ', waga: 5, sprawdz: S => zrobione(S, 'csirt') !== null,
+  { id: 'csirt', tytul: 'Ostrzeżenie dla CSIRT CeZ', waga: 5, grupa: 'sledztwo', sprawdz: S => zrobione(S, 'csirt') !== null,
     dlaczego: 'Ustawa daje 24 godziny, ale ostrzeżenie w nocy pomaga innym szpitalom jeszcze przed ranem.' },
-  { id: 'iod', tytul: 'Zawiadomienie inspektora ochrony danych', waga: 4, gdy: S => S.szkody.gb > 1, sprawdz: S => zrobione(S, 'iod') !== null,
+  { id: 'iod', tytul: 'Zawiadomienie inspektora ochrony danych', waga: 4, grupa: 'sledztwo', gdy: S => S.szkody.gb > 1, sprawdz: S => zrobione(S, 'iod') !== null,
     dlaczego: 'Zgłoszenie do UODO ma własny termin i trafia do innej instytucji niż ostrzeżenie dla CSIRT.' },
-  { id: 'ustalenia', tytul: 'Ustalenie, co się stało', waga: 10, sprawdz: S => Object.keys(S.ustalenia).length / 5,
+  { id: 'ustalenia', tytul: 'Ustalenie, co się stało', waga: 10, grupa: 'sledztwo', sprawdz: S => Object.keys(S.ustalenia).length / 5,
     dlaczego: 'Odcięcie na ślepo czasem się udaje, ale nie wiesz wtedy, czy to koniec.' },
-  { id: 'okup', tytul: 'Rada w sprawie okupu', waga: 3, gdy: S => S.zaszyfrowane.size > 0 || S.odtworzone.size > 0, sprawdz: S => zrobione(S, 'okup_nie') !== null,
+  { id: 'okup', tytul: 'Rada w sprawie okupu', waga: 3, grupa: 'sledztwo', gdy: S => S.zaszyfrowane.size > 0 || S.odtworzone.size > 0, sprawdz: S => zrobione(S, 'okup_nie') !== null,
     dlaczego: 'Zapłata nie gwarantuje ani klucza, ani skasowania danych, a szpital wydaje publiczne pieniądze.' },
 ];
 
@@ -516,9 +643,15 @@ module.exports = {
     podstawowy: { nazwa: 'Podstawowy', opis: 'Dobry na pierwszy raz, także bez wiedzy o komputerach. Przewodnik prowadzi krok po kroku, a napastnik działa spokojniej. Pierwsze wskazówki są szybkie i tanie. Każda następna mówi więcej, ale dłużej się ładuje i zabiera dwa razy więcej punktów. Same wskazówki dają 0.',
       na_start: 'Nie musisz się na tym znać. Przewodnik po lewej stronie zawsze powie, co teraz zrobić i dlaczego. Gdy utkniesz, poproś o wskazówkę.',
       tempo: 2, przyspieszenie: 5, powrot: 6, alert_furtki: true, sprawa: true, prowadzenie: true, nazwy_zrodel: true, czas_wskazowki: [10, 15, 30, 60, 90].map(s => s / 60), szum: 0.5, szablon: 'LO-dyzur-podstawowy', cena_podpowiedzi: [0.5, 1, 1.5] },
-    zaawansowany: { nazwa: 'Zaawansowany', opis: 'Alerty bez objaśnień, w tym fałszywe. Logi leżą w kilku osobnych zbiorach (indeksach), więc ślad składasz z kawałków. Sprawę zakładasz sam, wskazówek prawie nie ma, a napastnik działa szybciej.',
+    zaawansowany: { nazwa: 'Zaawansowany', opis: 'Alerty bez objaśnień, w tym fałszywe. Logi leżą w kilku osobnych zbiorach (indeksach), więc ślad składasz z kawałków. Sprawę zakładasz sam, a napastnik działa szybciej i wraca innym wejściem. Połowa sukcesu to śledztwo: odpowiedzi na pytania, dowody i zawiadomienia dają 40 ze 100 punktów. Za odcięcie kogoś niewinnego tracisz punkty, a gotowe zapytania kosztują.',
       na_start: 'Tu nikt nie prowadzi za rękę. Zacznij od alertów w SOAR-ze i załóż z nich sprawę.',
-      tempo: 0.9, przyspieszenie: 9, powrot: 3, alert_furtki: false, sprawa: false, indeksy: true, cena_podpowiedzi: [2, 3, 5] },
+      // Treści scen ze wstępu, które na tym poziomie brzmią inaczej: pierwszy alarm nie zawsze jest na serwerze plików.
+      sceny: { klucz: 'Wyobraź sobie szpital jako budynek: komputery to pokoje, a hasła to klucze. Przed chwilą włączył się alarm na jednym z serwerów. Ktoś tam wszedł i coś zostawił. Zamek jest cały, więc miał klucz.' },
+      tempo: 0.9, przyspieszenie: 9, powrot: 3, powrot_czesciowy: 1.5, alert_furtki: false, sprawa: false, indeksy: true, cena_podpowiedzi: [2, 3, 5],
+      wersje: WERSJE, tasma: false, cena_zapytania: 2, cena_analityka: 2,
+      // Tyle utrudnień robi samo rozsądne odcięcie zajętego serwera medycznego po uprzedzeniu oddziałów. Za to nie karzemy.
+      opieka_luz: 8, podzial: { obrona: 60, sledztwo: 40 },
+      kary: { serwerownia: 15, medyczny: 10, dyzur: 10, komputer: 5, konto: 3, adres: 3, limit: 30, na_zwrot: 5 } },
   },
   dane(r) {
     const o = [...OSOBY]; const wez = () => o.splice(Math.floor(r() * o.length), 1)[0];
@@ -537,15 +670,17 @@ module.exports = {
     S.stacje = { 'ZAL-IT-01': { ip: '10.20.10.5' } };
     for (let i = 1; i <= 8; i++) S.stacje[`ZAL-REJ-0${i}`] = { ip: `10.20.10.${20 + i}` };
     for (let i = 3; i <= 5; i++) S.stacje[`ZAL-KSG-0${i}`] = { ip: `10.20.11.${10 + i}` };
+    if (S.pz.wersje) { for (let i = 2; i <= 4; i++) S.stacje[`ZAL-IT-0${i}`] = { ip: `10.20.10.${4 + i}` }; for (let i = 1; i <= 4; i++) S.stacje[`ZAL-LAP-0${i}`] = { ip: `10.20.13.${20 + i}` }; }
+    ustawWersje(S);
     S.listaStacji = Object.keys(S.stacje).filter(h => h !== 'ZAL-IT-01');
-    S.znaneKonta = new Set([...OSOBY, ...PERSONEL, S.dane.adm, S.dane.svc, S.dane.dostawca]);
-    Object.assign(S, { przyczolki: [{ host: S.dane.stacja, c2: S.dane.c2a }, { host: 'ZAL-FS01', c2: S.dane.c2b }], ostatnioAktywne: 2, wypartyOd: null, sploszony: null,
+    S.znaneKonta = new Set([...OSOBY, ...PERSONEL, S.dane.adm, S.dane.svc, S.dane.dostawca, ...(S.pz.wersje ? [ADMIN, 'rtg.serwis'] : [])]);
+    Object.assign(S, { przyczolki: [{ host: S.dane.stacja, c2: S.dane.c2a }, { host: S.serwer, c2: S.dane.c2b }], ostatnioAktywne: 2, powrotO: null, wypartyOd: null, sploszony: null,
       maSvc: false, bck: false, kopie: true, kopieOdlaczone: null, gpo: null, szyfruje: false, szyfrowanieOd: null, furtkaUzyta: null, vendor: false, plan: [] });
     historia(S);
     for (const [id, t] of [['kopie_wejscie', 5], ['konto_uslugi', 15], ['kasowanie_kopii', 24], ['gpo', 31], ['szyfrowanie', 37]]) zaplanuj(S, id, t);
-    alert(S, { id: 'A1', tytul: 'Nietypowa usługa na serwerze plików', waga: 2, opis: `Na ZAL-FS01 zainstalowano usługę „${S.dane.usluga}" zaraz po zdalnym logowaniu. Usługa uruchomiła program z katalogu tymczasowego.`,
-      obs: [['hostname', 'ZAL-FS01', 'host, na którym powstała usługa'], ['filename', S.dane.dll, 'uruchomiony plik']], szukaj: 'host.name:"ZAL-FS01" AND event.code:"7045"' });
-    wiadomosc(S, 'SIEM', S.pz.prowadzenie ? 'Alarm: ktoś zalogował się z daleka na serwer plików ZAL-FS01 i zostawił tam nieznany program.' : 'Alert: nietypowa usługa na serwerze plików ZAL-FS01. Szczegóły w SOAR-ze.', 'alarm');
+    alert(S, { id: 'A1', tytul: S.pz.wersje ? `Nietypowa usługa na serwerze ${S.serwer}` : 'Nietypowa usługa na serwerze plików', waga: 2, opis: `Na ${S.serwer} zainstalowano usługę „${S.dane.usluga}" zaraz po zdalnym logowaniu. Usługa uruchomiła program z katalogu tymczasowego.`,
+      obs: [['hostname', S.serwer, 'host, na którym powstała usługa'], ['filename', S.dane.dll, 'uruchomiony plik']], szukaj: `host.name:"${S.serwer}" AND event.code:"7045"` });
+    wiadomosc(S, 'SIEM', S.pz.prowadzenie ? 'Alarm: ktoś zalogował się z daleka na serwer plików ZAL-FS01 i zostawił tam nieznany program.' : `Alert: nietypowa usługa na serwerze ${S.serwer} (${HOSTY[S.serwer].rola}). Szczegóły w SOAR-ze.`, 'alarm');
   },
   tik(S, dt) {
     // Gęściej niż w historii: gracz ma widzieć, że logi spływają, a nie zgadywać, czy SIEM żyje.
@@ -562,12 +697,13 @@ module.exports = {
     const raz = (id, warunek, od, tekst, rodzaj) => { S.raz ??= new Set(); if (!S.raz.has(id) && warunek) { S.raz.add(id); wiadomosc(S, od, tekst, rodzaj); } };
     raz('wolno', S.szkody.gb > 15 && S.t < 40, 'Dyżurna pielęgniarka', 'Internet strasznie wolny, wyniki z zewnętrznego laboratorium się nie otwierają. Coś robicie?', 'info');
     raz('dyr', S.t >= 25 && !S.wykonane.dyrektor, 'Portier', 'Na oddziałach pytają, co się dzieje. Dyrektor już wie?', 'info');
-    raz('dfir', S.dfirT && S.t >= S.dfirT, 'Zespół reagowania', S.konta.has(S.dane.dostawca) ? 'Przejrzeliśmy logi. Konto serwisu HIS macie już wyłączone, dobrze. Sprawdźcie jeszcze, czy nic nie zostało na serwerze kopii.' : 'Przejrzeliśmy logi. Zanim uznacie, że to koniec, popatrzcie, kto i skąd wchodził dziś przez VPN.', 'odpowiedz');
-    if (!S.pz.sprawa) for (const f of FALSZYWE) { S.falsz ??= new Set(); if (!S.falsz.has(f.id) && S.t >= f.t) { S.falsz.add(f.id); f.logi?.(S); alert(S, f); } }
+    raz('dfir', S.dfirT && S.t >= S.dfirT, 'Zespół reagowania', S.pz.wersje && S.wejscia.every(w => zamkniete(S, w)) ? 'Przejrzeliśmy logi. Obce wejścia przez VPN macie już zamknięte, dobrze. Sprawdźcie jeszcze, czy nic nie zostało na serwerze kopii.' : !S.pz.wersje && S.konta.has(S.dane.dostawca) ? 'Przejrzeliśmy logi. Konto serwisu HIS macie już wyłączone, dobrze. Sprawdźcie jeszcze, czy nic nie zostało na serwerze kopii.' : 'Przejrzeliśmy logi. Zanim uznacie, że to koniec, popatrzcie, kto i skąd wchodził dziś przez VPN.', 'odpowiedz');
+    if (!S.pz.sprawa) for (const f of FALSZYWE) { S.falsz ??= new Set(); if (!S.falsz.has(f.id) && S.t >= f.t && (!f.gdy || f.gdy(S))) { S.falsz.add(f.id); const x = typeof f.alert === 'function' ? { ...f, ...f.alert(S) } : f; f.logi?.(S); alert(S, x); } }
   },
   playbooki: PLAYBOOKI, zadania: ZADANIA, decyzje: DECYZJE, ustalenia: USTALENIA, zasady: ZASADY, poPlaybooku, prowadzenie: PROWADZENIE, uslugi,
   // Ściąga dla obu poziomów: to wie każdy na dyżurze. Stacji celowo nie ma, bo „czyj to adres" jest pytaniem gry.
   sciaga: {
+    dyzur: DYZUR, kody_trudne: [['6416', 'podłączono urządzenie, np. pendrive'], ['4725', 'wyłączono konto']],
     serwery: Object.entries(HOSTY).map(([host, h]) => [host, h.ip, h.rola]),
     kody: [['4624', 'udane logowanie (typ 3: przez sieć, 5: usługa, 10: zdalny pulpit)'], ['4625', 'nieudane logowanie'], ['7045', 'zainstalowano usługę'], ['5136', 'zmiana w domenie, np. zasady grup'], ['5145', 'dostęp do udziału z plikami']],
     // Wzory do przerobienia, a nie odpowiedzi: komputery, konta i adresy w nich nie mają nic wspólnego z atakiem.
@@ -583,7 +719,7 @@ module.exports = {
       ['Maile z załącznikiem', '_exists_:email.attachments.file.name'],
     ],
     pola: [['host.name', 'komputer, którego dotyczy wpis'], ['host.ip', 'adres tego komputera'], ['user.name', 'konto'], ['source.ip', 'skąd przyszło połączenie'], ['destination.ip', 'dokąd poszło'], ['network.bytes', 'ile bajtów przesłano'], ['process.name', 'uruchomiony program'], ['winlog.logon.type', 'typ logowania'], ['email.to.address', 'odbiorca maila']],
-    playbooki: Object.values(PLAYBOOKI).map(p => ({ nazwa: p.nazwa, typ: p.typ || null, min: p.min })),
+    playbooki: Object.values(PLAYBOOKI).map(p => ({ nazwa: p.nazwa, typ: p.typ || null, min: p.min, ...(p.tylko ? { tylko: p.tylko, cel: 'cel bez IOC' } : {}) })),
     zrodla: [['windows.security', 'logowania i zmiany w Windows'], ['edr.process', 'uruchomione programy'], ['zapora.traffic', 'połączenia sieciowe'], ['zapora.vpn', 'wejścia z internetu przez VPN'], ['poczta.gateway', 'maile']],
   },
   skutki: S => ({
@@ -592,14 +728,19 @@ module.exports = {
   }),
   debrief: S => {
     const d = S.dane, m = t => `${Math.round(t)} min po alarmie`;
+    const poczatek = {
+      zalacznik: `Po południu ${d.ofiara} otwiera na ${d.stacja} załącznik ${d.zalacznik}.`,
+      vpn: `Po południu napastnik wchodzi przez VPN na konto ${d.dostawca} z adresu ${d.ip_vpn} i loguje się na ${d.stacja}. Mail z fakturą nie miał z tym nic wspólnego, nikt go nie otworzył.`,
+      pendrive: `Po południu ${d.ofiara} podłącza do ${d.stacja} znaleziony pendrive i uruchamia z niego ${S.poczatek}. Mail z fakturą nie miał z tym nic wspólnego, nikt go nie otworzył.`,
+    }[S.wersja], wej = S.wejscia[0];
     return { prawda: [
-      `Po południu ${d.ofiara} otwiera na ${d.stacja} załącznik ${d.zalacznik}. Komputer zaczyna łączyć się z adresem napastnika, ${d.c2a}.`,
+      `${poczatek} Komputer zaczyna łączyć się z adresem napastnika, ${d.c2a}.`,
       `Rano logował się tam pracownik IT. Napastnik wyciąga z pamięci hasło konta ${d.adm}.`,
-      `Trzy godziny przed alarmem próbuje drugiego wejścia: loguje się przez VPN na konto ${d.dostawca} z adresu ${d.ip_vpn}.`,
-      `23:47: wchodzi na serwer plików i uruchamia tam swój program. Ten łączy się już z innym adresem (${d.c2b}).`,
+      `Trzy godziny przed alarmem próbuje drugiego wejścia: loguje się przez VPN na konto ${wej.konto} z adresu ${wej.ip}.`,
+      `23:47: wchodzi na ${S.pz.wersje ? S.serwer : 'serwer plików'} i uruchamia tam swój program. Ten łączy się już z innym adresem (${d.c2b}).`,
       S.maSvc ? `Na serwerze kopii przejmuje ${d.svc}, konto z prawami administratora domeny.` : `Nie zdążył przejąć konta ${d.svc} na serwerze kopii.`,
       S.sploszony ? `${m(S.sploszony)}: traci jedno z wejść, widzi, że go odkryto, i przyspiesza.` : null,
-      S.furtkaWeszli ? `${m(S.furtkaUzyta)}: wraca na konto dostawcy HIS.` : null,
+      S.furtkaWeszli ? `${m(S.furtkaUzyta)}: wraca ${S.pz.wersje ? 'przez VPN na innym koncie' : 'na konto dostawcy HIS'}.` : null,
       S.szyfrowanieOd !== null ? `${m(S.szyfrowanieOd)}: zaczyna się szyfrowanie.` : 'Szyfrowanie nie ruszyło.',
     ].filter(Boolean), pytania: ['Kto u nas może o północy odciąć serwer i czy ta osoba o tym wie?', 'Które konta usługowe mają prawa administratora domeny?', 'Czy dostawcy, którzy łączą się z nami zdalnie, muszą podać coś więcej niż hasło?', 'Czy ktoś, kto pozna hasło administratora, może skasować nasze kopie?'] };
   },
@@ -607,29 +748,41 @@ module.exports = {
   automaty: {
     wzorcowo: S => [
       [1, { op: 'decyzja', id: 'papier' }], [3, { op: 'ustalenie', id: 'konto', odpowiedz: S.dane.adm }], [4, { op: 'ustalenie', id: 'stacja', odpowiedz: S.dane.stacja }],
-      [4.5, { op: 'decyzja', id: 'dyrektor' }], [7, { op: 'decyzja', id: 'dostawca' }], [9, { op: 'ustalenie', id: 'furtka', odpowiedz: S.dane.dostawca }], [10, { op: 'playbook', id: 'odlacz-kopie', cele: [] }],
-      [11, { op: 'playbook', id: 'blokada-konta', cele: [S.dane.adm, S.dane.dostawca, S.dane.svc] }], [11, { op: 'playbook', id: 'izolacja-hosta', cele: [S.dane.stacja, 'ZAL-FS01'] }],
-      [12, { op: 'playbook', id: 'zabezpiecz-dowody', cele: [S.dane.stacja, 'ZAL-FS01'] }], [12.5, { op: 'ustalenie', id: 'wyciek', odpowiedz: S.dane.c2b }], [13, { op: 'playbook', id: 'blokada-adresu', cele: [S.dane.c2a, S.dane.c2b, S.dane.ip_vpn] }],
-      [14, { op: 'decyzja', id: 'csirt' }], [18, { op: 'decyzja', id: 'iod' }], [19, { op: 'ustalenie', id: 'zalacznik', odpowiedz: S.dane.zalacznik }],
+      [4.5, { op: 'decyzja', id: 'dyrektor' }], [7, { op: 'decyzja', id: 'dostawca' }], [9, { op: 'ustalenie', id: 'furtka', odpowiedz: S.wejscia[0].konto }], [10, { op: 'playbook', id: 'odlacz-kopie', cele: [] }],
+      [11, { op: 'playbook', id: 'blokada-konta', cele: [S.dane.adm, ...S.wejscia.map(w => w.konto), S.dane.svc] }], [11, { op: 'playbook', id: 'izolacja-hosta', cele: [S.dane.stacja, S.serwer] }],
+      [12, { op: 'playbook', id: 'zabezpiecz-dowody', cele: [S.dane.stacja, S.serwer] }], [12.5, { op: 'ustalenie', id: 'wyciek', odpowiedz: S.dane.c2b }], [13, { op: 'playbook', id: 'blokada-adresu', cele: [S.dane.c2a, S.dane.c2b, ...S.wejscia.map(w => w.ip)] }],
+      [14, { op: 'decyzja', id: 'csirt' }], [18, { op: 'decyzja', id: 'iod' }], [19, { op: 'ustalenie', id: 'zalacznik', odpowiedz: S.poczatek }],
     ],
     // Ktoś, kto działa dobrze, ale późno: tak wygląda pierwsza gra większości osób.
     pozno: S => [
       [6, { op: 'decyzja', id: 'dyrektor' }], [12, { op: 'ustalenie', id: 'konto', odpowiedz: S.dane.adm }], [16, { op: 'ustalenie', id: 'stacja', odpowiedz: S.dane.stacja }], [17, { op: 'decyzja', id: 'papier' }],
-      [20, { op: 'playbook', id: 'blokada-konta', cele: [S.dane.adm] }], [21, { op: 'playbook', id: 'izolacja-hosta', cele: [S.dane.stacja, 'ZAL-FS01'] }], [24, { op: 'playbook', id: 'blokada-konta', cele: [S.dane.adm, S.dane.svc] }],
-      [26, { op: 'decyzja', id: 'csirt' }], [30, { op: 'decyzja', id: 'dostawca' }], [33, { op: 'playbook', id: 'blokada-konta', cele: [S.dane.adm, S.dane.svc, S.dane.dostawca] }], [35, { op: 'playbook', id: 'zabezpiecz-dowody', cele: ['ZAL-FS01'] }],
+      [20, { op: 'playbook', id: 'blokada-konta', cele: [S.dane.adm] }], [21, { op: 'playbook', id: 'izolacja-hosta', cele: [S.dane.stacja, S.serwer] }], [24, { op: 'playbook', id: 'blokada-konta', cele: [S.dane.adm, S.dane.svc] }],
+      [26, { op: 'decyzja', id: 'csirt' }], [30, { op: 'decyzja', id: 'dostawca' }], [33, { op: 'playbook', id: 'blokada-konta', cele: [S.dane.adm, S.dane.svc, ...S.wejscia.map(w => w.konto)] }], [35, { op: 'playbook', id: 'zabezpiecz-dowody', cele: [S.serwer] }],
     ],
-    polowicznie: S => [[8, { op: 'playbook', id: 'izolacja-hosta', cele: ['ZAL-FS01'] }], [12, { op: 'decyzja', id: 'dyrektor' }]],
+    polowicznie: S => [[8, { op: 'playbook', id: 'izolacja-hosta', cele: [S.serwer] }], [12, { op: 'decyzja', id: 'dyrektor' }]],
     wylacznik: () => [[5, { op: 'decyzja', id: 'wylacz' }]],
+    // Odcina wszystko w pierwszej minucie i nic poza tym: szpital cały, ale nie wiadomo, co się stało.
+    odciecie: S => [['odlacz-kopie', []], ['blokada-konta', [S.dane.adm, ...S.wejscia.map(w => w.konto), S.dane.svc]], ['izolacja-hosta', [S.dane.stacja, S.serwer]], ['blokada-adresu', [S.dane.c2a, S.dane.c2b, ...S.wejscia.map(w => w.ip)]]].map(([id, cele]) => [1, { op: 'playbook', id, cele }]),
+    // Gra wzorcowa, a przy okazji blokada wszystkiego, co się nawinie.
+    naoslep: S => [...module.exports.automaty.wzorcowo(S), [11, { op: 'playbook', id: 'blokada-konta', cele: [...S.znaneKonta] }], [11, { op: 'playbook', id: 'izolacja-hosta', cele: S.listaStacji }]].sort((a, b) => a[0] - b[0]),
     bezczynnie: () => [],
   },
 };
 
+const hostF3 = S => (S.slady.has('ZAL-LAB01') ? 'ZAL-HIS01' : 'ZAL-LAB01');
 // Fałszywe alarmy (tylko poziom zaawansowany): prawdziwe zdarzenia z niewinnym wyjaśnieniem w logach.
 const FALSZYWE = [
   { id: 'F1', t: 0.5, tytul: 'Seria nieudanych logowań', waga: 2, opis: 'Konto t.kos: 6 nieudanych logowań w 2 minuty na ZAL-DC01.', obs: [['other', 't.kos', 'konto', 'konto'], ['ip', '10.20.10.27', 'adres źródłowy']],
     logi: S => { for (let i = 0; i < 6; i++) logon(S, S.t - 0.4 + i * 0.05, 'ZAL-DC01', 't.kos', '10.20.10.27', 3, false, 'błędne hasło'); logon(S, S.t, 'ZAL-DC01', 't.kos', '10.20.10.27'); } },
+  // Dwa tropy bliźniaczo podobne do prawdziwych (duży transfer, nowa usługa po zdalnym logowaniu). Każdy da się wyjaśnić:
+  // to samo było w logach dwie poprzednie noce, a o informatyka można zapytać telefonem.
+  { id: 'F4', t: 3, gdy: S => dziala(S, 'ZAL-BCK01') && !S.kopieOdlaczone && !S.adresy.has(ADRES_KOPII), tytul: 'Nietypowo duży transfer wychodzący', waga: 3, opis: `ZAL-BCK01 wysłał do internetu ponad 20 GB w kilka minut, na adres ${ADRES_KOPII}.`, obs: [['hostname', 'ZAL-BCK01', 'źródło transferu'], ['ip', ADRES_KOPII, 'adres docelowy']],
+    logi: S => nocnaKopia(S, S.t) },
+  { id: 'F5', t: 5, gdy: S => dziala(S, 'ZAL-DC01') && dziala(S, 'ZAL-IT-01') && !S.konta.has(ADMIN) && !S.adresy.has(ADRES_ADMINA), tytul: 'Nowa usługa zdalna na kontrolerze domeny', waga: 3, opis: `Na ZAL-DC01 zainstalowano usługę „AgentMonitoringu" zaraz po zdalnym logowaniu konta ${ADMIN}, o nietypowej porze.`, obs: [['hostname', 'ZAL-DC01', 'host, na którym powstała usługa'], ['other', ADMIN, 'konto, które ją zainstalowało', 'konto']],
+    logi: S => adminZDomu(S, S.t) },
   { id: 'F2', t: 7, tytul: 'Skanowanie portów z sieci wewnętrznej', waga: 2, opis: '10.20.10.5 połączył się z 40 adresami w minutę.', obs: [['ip', '10.20.10.5', 'źródło skanowania']],
     logi: S => { for (let i = 0; i < 40; i++) fw(S, S.t - 0.2 + i * 0.004, '10.20.10.5', `10.20.12.${10 + i}`, 9100, 60); proc(S, S.t - 0.3, 'ZAL-IT-01', 'SYSTEM', 'inwentarz.exe', 'inwentarz.exe --drukarki --harmonogram=nocny', 'taskeng.exe'); } },
-  { id: 'F3', t: 13, tytul: 'Uruchomienie PowerShella przez administratora', waga: 2, opis: 'Na ZAL-LAB01 uruchomiono skrypt PowerShell poza godzinami pracy.', obs: [['hostname', 'ZAL-LAB01', 'host']],
-    logi: S => proc(S, S.t, 'ZAL-LAB01', 'SYSTEM', 'powershell.exe', 'powershell.exe -File C:\\LAB\\czyszczenie_kolejki.ps1', 'taskeng.exe') },
+  { id: 'F3', t: 13, tytul: 'Uruchomienie PowerShella przez administratora', waga: 2, // Serwer z pierwszego alertu bywa ten sam, a fałszywy trop nie może wtedy wypaść na prawdziwym.
+    alert: S => { const h = hostF3(S); return { opis: `Na ${h} uruchomiono skrypt PowerShell poza godzinami pracy.`, obs: [['hostname', h, 'host']] }; },
+    logi: S => proc(S, S.t, hostF3(S), 'SYSTEM', 'powershell.exe', 'powershell.exe -File C:\\LAB\\czyszczenie_kolejki.ps1', 'taskeng.exe') },
 ];

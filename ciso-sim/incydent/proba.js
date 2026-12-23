@@ -2,8 +2,8 @@
 const X = require('./silnik');
 const scen = require('../scenariusze/S02-piatek.godzina');
 
-function zagraj(poziom, automat, seed) {
-  const S = X.nowy({ poziom, seed }, scen);
+function zagraj(poziom, automat, seed, wersja) {
+  const S = X.nowy({ poziom, seed, wersja }, scen);
   for (const [t, op] of scen.automaty[automat](S)) { X.przesun(S, t); try { X.wykonaj(S, op); } catch (e) { if (!e.odmowa) throw e; } }
   return X.przesun(S, X.LIMIT);
 }
@@ -40,11 +40,11 @@ if (require.main === module) {
   const N = Number(process.argv[2]) || 20;
   for (const co of [1, 1.5, 2, 2.5, 3, 4]) { const w = Array.from({ length: N }, (_, i) => prowadz(i + 1, co).S.koniec.obrona).sort((x, y) => x - y); console.log(`za przewodnikiem, krok co ${co} min: obrona ${w[0]}–${w[N - 1]} (mediana ${w[N >> 1]})`); }
   for (const co of [0.5, 1]) { const w = Array.from({ length: N }, (_, i) => prowadz(i + 1, co, 'podstawowy', true)), o = w.map(x => x.S.koniec.obrona).sort((x, y) => x - y), n = w.map(x => x.kroki.filter(k => !k.odmowa).length); console.log(`same wskazówki z ładowaniem, akcja ${co} min: obrona ${o[0]}–${o[N - 1]} (mediana ${o[N >> 1]}), kroków ${Math.min(...n)}–${Math.max(...n)}`); }
-  for (const poziom of X.POZIOMY) for (const a of Object.keys(scen.automaty)) {
+  for (const poziom of X.POZIOMY) for (const wersja of scen.poziomy[poziom].wersje || [undefined]) for (const a of Object.keys(scen.automaty)) {
     const w = []; let S;
-    for (let i = 0; i < N; i++) { S = zagraj(poziom, a, i + 1); w.push(S.koniec.wynik); }
+    for (let i = 0; i < N; i++) { S = zagraj(poziom, a, i + 1, wersja); w.push(S.koniec.wynik); }
     w.sort((x, y) => x - y);
-    console.log(`${poziom.padEnd(13)} ${a.padEnd(12)} wynik ${w[0]}–${w[N - 1]} (mediana ${w[N >> 1]}) · logi ${S.logi.length} · alerty ${S.alerty.map(x => `${x.id}@${x.t}`).join(' ')}`);
+    console.log(`${poziom.padEnd(13)} ${wersja ? `${wersja.padEnd(10)} ` : ''}${a.padEnd(12)} wynik ${w[0]}–${w[N - 1]} (mediana ${w[N >> 1]}) · logi ${S.logi.length} · alerty ${S.alerty.map(x => `${x.id}@${x.t}`).join(' ')}`);
     console.log('   ', Object.entries(S.koniec.skutki).map(([k, v]) => `${k}: ${v}`).join(' · '));
     console.log('   ', S.koniec.zasady.map(z => `${z.id}=${z.czesc === null ? '–' : z.czesc.toFixed(2)}`).join(' '));
   }

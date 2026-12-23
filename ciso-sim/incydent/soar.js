@@ -66,7 +66,12 @@ async function uruchom(api, sprawa, tytul) {
 }
 
 // Cele playbooka: obserwable sprawy oznaczone przez gracza jako IOC, właściwego typu.
-async function cele(api, sprawa, typ) {
+// Playbook cofający (`cofa`) działa odwrotnie: na to, z czego gracz znacznik IOC zdjął.
+async function cele(api, sprawa, { typ, cofa }) {
+  if (cofa) {
+    const o = (await zeSprawy(api, sprawa, 'observables')).filter(x => typeof x.data === 'string'), zle = new Set(o.filter(x => x.ioc).map(x => x.data));
+    return o.filter(x => !zle.has(x.data) && Object.values(TYPY).flat().includes(x.dataType)).map(x => x.data);
+  }
   if (!typ) return [];
   const o = await zeSprawy(api, sprawa, 'observables');
   return o.filter(x => x.ioc && TYPY[typ].includes(x.dataType) && typeof x.data === 'string').map(x => x.data);

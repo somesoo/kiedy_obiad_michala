@@ -25,17 +25,58 @@ Bezczynność też jest decyzją: atak toczy się do końca sam.
 
 ## 22.2. Poziomy
 
-Ten sam incydent, ta sama prawda. Różni się to, ile podaje się na tacy.
+Na podstawowym incydent jest zawsze ten sam. Na zaawansowanym losuje się jedna z trzech wersji ataku i mniej podaje się na tacy.
 
 | | Podstawowy | Zaawansowany |
 |---|---|---|
-| Alerty | same trafiają do jednej sprawy, z obserwablami i gotowym wyszukiwaniem | surowe, osobno, w tym trzy fałszywe |
+| Alerty | same trafiają do jednej sprawy, z obserwablami i gotowym wyszukiwaniem | surowe, osobno, w tym pięć fałszywych |
 | Sprawa | założona | zakłada ją gracz z alertu i sam wybiera szablon |
 | Zadania | na start trzy, kolejne dochodzą, gdy stają się potrzebne; także „cofnij się po śladach" czy „powiadom ludzi" | same narzędzia, wszystkie od razu |
 | Logi na start | ok. 1800, w jednym indeksie | ok. 5200, w pięciu osobnych indeksach |
 | Wejście dostawcy | ma własny alert | trzeba je znaleźć |
 | Tempo napastnika | dwa razy wolniejsze (×2 czasu) | szybsze (×0,9), mocniej przyspiesza po spłoszeniu |
-| Podpowiedź | 0,5 / 1 / 1,5 min | 2 / 3 / 5 min |
+| Podpowiedź | 0,5 / 1 / 1,5 min | 2 / 3 / 5 min, ostatnia także −2 pkt |
+| Wersja ataku | załącznik | załącznik, VPN dostawcy albo pendrive |
+| Gotowe zapytania w ściądze | za darmo | −2 pkt za każde, składnia i spisy za darmo |
+| Logi na żywo na ekranie gry | treść wpisów | tylko liczba wpisów |
+| Odcięcie kogoś niewinnego | ostrzeżenie | kara |
+
+### Poziom zaawansowany: wersje, kary i powrót napastnika
+
+Gracze techniczni kończyli ten poziom ze stoma punktami: fabuła była ta sama co na podstawowym, taśma logów na starcie pokazywała
+konto i adresy napastnika, a blokowanie wszystkiego naraz nic nie kosztowało. Stąd zmiany.
+
+**Trzy wersje ataku** (`ustawWersje`). Serwer losuje je przy starcie i nie daje tej samej dwa razy z rzędu.
+
+| Wersja | Początek | Serwer z alertu | Konta VPN napastnika |
+|---|---|---|---|
+| `zalacznik` | faktura na stacji rejestracji | ZAL-FS01 | dostawca HIS |
+| `vpn` | konto dostawcy HIS, wejście na stację informatyków | ZAL-PACS01 | dostawca HIS i konto pracownika |
+| `pendrive` | program z pendrive'a na laptopie | ZAL-LAB01 | serwis RTG |
+
+Mail z fakturą przychodzi zawsze, ale otwarto go tylko w pierwszej. Pytanie „od czego się zaczęło" brzmi wszędzie tak samo, żeby nie zdradzać wersji.
+
+**Wynik = bezpieczeństwo (60) + śledztwo (40) − kary − podpowiedzi.** Śledztwo to odpowiedzi na pytania, dowody z obu komputerów
+i zawiadomienia. Osobnego raportu gracz nie pisze (decyzja właściciela): dowodem pracy są odpowiedzi.
+
+| Kara za szkodę | Punkty |
+|---|---|
+| wyłączenie serwerowni przed zebraniem dowodów | 15 |
+| odcięcie zdrowego systemu medycznego albo konta osoby na dyżurze | 10 |
+| odcięcie innego zdrowego komputera | 5 |
+| blokada niewinnego konta albo adresu | 3 |
+
+- Razem najwyżej 30. Samo odcięcie zajętego komputera nigdy nie jest karane, nawet przed dowodami: pamięć i dysk zostają.
+- Serwer kopii i jego konto można odciąć zawczasu bez kary, bo każe tak procedura.
+- Kar nie widać do końca gry, bo inaczej blokowanie na próbę zdradzałoby, co należy do napastnika. O skutku mówią ludzie: dzwoni lekarz, który nie może się zalogować.
+- Zadanie **Cofnięcie blokady** zdejmuje blokadę z celów, z których gracz zdjął znacznik IOC. W ciągu 5 minut oddaje połowę kary.
+- Osoby na dyżurze są w obu ściągach, żeby kara nie była pułapką.
+
+**Napastnik wraca.** Gdy straci jedno wejście, po 1,5 minuty wchodzi przez VPN na innym koncie i zostaje na kolejnym komputerze.
+Wyprzedzi go ten, kto najpierw zablokuje konta, bo tej straty od razu nie widzi. SOAR nie ma sztucznych limitów: można działać naraz.
+
+**Fałszywe tropy** wyglądają jak prawdziwe, ale da się je wyjaśnić: kopia zdalna wysyła ponad 20 GB co noc na ten sam adres,
+a informatyk co wieczór instaluje agenta z domu (można do niego zadzwonić).
 
 Liczby żyją w `poziomy` w pliku scenariusza. Podpowiedź kosztuje czas: starszy
 analityk zajmuje telefon, więc w tej chwili nie zadzwonisz do dyrektora (`docs/21-…`, 21.3). Na podstawowym zabiera też
@@ -249,15 +290,19 @@ są na starym SIEM-ie (`usun` zrób **przed** utworzeniem pliku). Port 9200 musi
 
 ## 22.5. Ocena
 
+Na zaawansowanym wynik liczy się inaczej, patrz 22.2.
+
 Zasady z wagami (`ZASADY` w scenariuszu) patrzą na to, co się stało, a nie na wybrane opcje, więc
 nie jest to quiz (`docs/18-…`). Wyniki automatów (`node incydent/proba.js 5`, mediany):
 
 | Styl | Podstawowy | Zaawansowany |
 |---|---|---|
 | wzorcowo | 100 | 100 |
-| dobrze, ale późno | 86 | 67 |
-| wyłącza wszystko | 34 | 34 |
-| odcina tylko serwer z alertu | 34 | 14 |
+| dobrze, ale późno | 86 | 56 |
+| wzorcowo i blokuje wszystkich na ślepo | 100 | 70 |
+| odcina wszystko w 1. minucie i nic więcej | 71 | 55–59 |
+| wyłącza wszystko | 34 | 13 |
+| odcina tylko serwer z alertu | 34 | 14–17 |
 | nic nie robi | 0 | 0 |
 
 To automaty, które znają rozwiązanie. **Trudności dla ludzi jeszcze nikt nie zmierzył**: pierwsze

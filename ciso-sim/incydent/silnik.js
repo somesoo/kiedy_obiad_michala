@@ -39,7 +39,7 @@ function nowy(p, scen) {
     ustalenia: {}, podpowiedzi: {}, bledne: {}, blokadaOdp: 0,
     logi: [], alerty: [], wiadomosci: [], wyniki: [], relacje: [], ops: [], teraz: 0,
     odkryte: {}, zadaniaSoar: [], wskazowki: {}, laduje: null, przerobione: new Set(), pominiete: new Set(), celeSoar: [], uruchomSoar: [],
-    szkody: { opieka: 0, gb: 0 },
+    szkody: { opieka: 0, gb: 0 }, kary: [], koszty: [], zapytania: new Set(),
     rnd: { szum: strumien(p.seed, 'szum'), atak: strumien(p.seed, 'atak') },
   };
   scen.start(S);
@@ -115,18 +115,32 @@ function zamknij(S, powod) {
   S.logi.length = nLogi; S.alerty.length = nAlerty;   // dalszy ciąg liczy się do wyniku, ale nie idzie do SIEM-a
   const o = ocen(S), samodzielnosc = S.pz.prowadzenie ? samodzielnie(S) : null;
   // `obrona` = jak wyszło szpitalowi, `wynik` = ile z tego jest zasługą gracza, a nie wskazówek.
-  S.koniec = { powod, t, gotowce: gotowce(S), ...o, obrona: o.wynik, samodzielnosc, wynik: samodzielnosc === null || o.wynik === null ? o.wynik : Math.round(o.wynik * samodzielnosc) };
+  S.koniec = { powod, t, gotowce: gotowce(S), ...o, obrona: o.obrona ?? o.wynik, samodzielnosc, wynik: samodzielnosc === null || o.wynik === null ? o.wynik : Math.round(o.wynik * samodzielnosc) };
 }
+
+// Kara jest za szkodę, a nie za samo działanie, i liczy się tylko na poziomie z `kary`. Do końca dyżuru gracz jej nie
+// widzi: inaczej blokowanie na próbę byłoby tanim sposobem sprawdzenia, co należy do napastnika.
+const kara = (S, k) => { if (S.pz.kary) S.kary.push({ t: S.t, zwrot: 0, ...k }); };
+const koszt = (S, co, pkt) => { if (pkt) S.koszty.push({ t: S.t, co, pkt }); };
+const suma = (l, f) => l.reduce((a, x) => a + f(x), 0);
 
 function ocen(S) {
   const zasady = S.scen.zasady.map(z => {
     const w = !z.gdy || z.gdy(S) ? z.sprawdz(S) : null;       // null = nie dotyczy tej rozgrywki
-    return { id: z.id, tytul: z.tytul, waga: z.waga, czesc: w === null ? null : Math.max(0, Math.min(1, Number(w))), dlaczego: z.dlaczego };
+    return { id: z.id, tytul: z.tytul, waga: z.waga, czesc: w === null ? null : Math.max(0, Math.min(1, Number(w))), dlaczego: wartosc(S, z.dlaczego), grupa: z.grupa || 'obrona' };
   });
   const licza = zasady.filter(z => z.czesc !== null);
-  const max = licza.reduce((a, z) => a + z.waga, 0);
-  return { wynik: max ? Math.round(100 * licza.reduce((a, z) => a + z.waga * z.czesc, 0) / max) : null,   // samouczek nie ma zasad, więc i oceny
-    zasady, skutki: S.scen.skutki(S), debrief: S.scen.debrief(S) };
+  const ulamek = l => { const max = suma(l, z => z.waga); return max ? suma(l, z => z.waga * z.czesc) / max : null; };
+  const calosc = ulamek(licza), p = S.pz.podzial;
+  let punkty = {};
+  if (p) {
+    // Uratowany szpital to nie wszystko: bez śledztwa (odpowiedzi, dowody, zawiadomienia) nie ma stu punktów.
+    const obrona = p.obrona * ulamek(licza.filter(z => z.grupa === 'obrona')), sledztwo = p.sledztwo * ulamek(licza.filter(z => z.grupa === 'sledztwo'));
+    const kary = Math.min(S.pz.kary.limit, suma(S.kary, k => k.pkt - k.zwrot)), podpowiedzi = suma(S.koszty, k => k.pkt);
+    punkty = { obrona: Math.round(100 * obrona / p.obrona), wynik: Math.max(0, Math.round(obrona + sledztwo - kary - podpowiedzi)), punkty: { obrona, sledztwo, z: p, kary, podpowiedzi }, kary: S.kary.map(k => ({ ...k })) };
+  }
+  return { wynik: calosc === null ? null : Math.round(100 * calosc),   // samouczek nie ma zasad, więc i oceny
+    ...punkty, zasady, skutki: S.scen.skutki(S), debrief: S.scen.debrief(S) };
 }
 
 // ── OPERACJE GRACZA ──
@@ -164,13 +178,13 @@ const zrobione = (S, id) => S.wykonane[id]?.t ?? null;
 function playbook(S, id, cele, zrodlo) {
   const pb = wez(S.scen.playbooki, id);
   if (!pb) throw odmowa(`nieznany playbook „${id}"`, 404);
-  const lista = pb.typ ? [...new Set((cele || []).map(c => S.scen.normalizuj(pb.typ, c)).filter(Boolean))] : [null];
+  const lista = pb.cofa ? [...new Set((cele || []).map(c => pb.znajdz(S, c)).filter(Boolean))] : pb.typ ? [...new Set((cele || []).map(c => S.scen.normalizuj(pb.typ, c)).filter(Boolean))] : [null];
   // Playbook bez celu (np. cofnięcie zasad grup) wolno powtórzyć, gdy poprzedni już się skończył:
   // napastnik potrafi wprowadzić zmianę jeszcze raz.
-  const nowe = lista.filter(c => (c === null ? !S.zadania.some(x => x.skutek === 'playbook' && x.id === id) : !S.playbooki.some(x => x.id === id && x.cel === c && !x.odrzucony)));
+  const nowe = lista.filter(c => (c === null || pb.cofa ? !S.zadania.some(x => x.skutek === 'playbook' && x.id === id && x.cel === c) : !S.playbooki.some(x => x.id === id && x.cel === c && !x.odrzucony)));
   S.playbooki.push(...nowe.map(cel => ({ id, cel, t: S.t })));
   if (!lista.length) {
-    const tekst = `Brak celu. Dodaj w sprawie obserwablę typu „${pb.typ === 'konto' ? 'other' : pb.typ}" (${pb.przyklad}), oznacz ją jako IOC i uruchom zadanie ponownie.`;
+    const tekst = pb.brak || `Brak celu. Dodaj w sprawie obserwablę typu „${pb.typ === 'konto' ? 'other' : pb.typ}" (${pb.przyklad}), oznacz ją jako IOC i uruchom zadanie ponownie.`;
     wynik(S, id, tekst, false, zrodlo);
     return { ok: false, tekst };
   }
@@ -198,7 +212,7 @@ function ustalenie(S, id, odpowiedz) {
   if (S.ustalenia[id]) throw odmowa('już ustalone');
   if (typeof odpowiedz !== 'string' || !odpowiedz.trim() || odpowiedz.length > 200) throw odmowa('odpowiedź: krótki tekst', 400);
   if (S.t < S.blokadaOdp) throw odmowa('Sprawdzasz jeszcze poprzedni, fałszywy trop. Spróbuj za chwilę.');
-  if (u.sprawdz(S, odpowiedz.trim())) { S.ustalenia[id] = { t: S.t, odpowiedz: odpowiedz.trim(), podpowiedzi: S.podpowiedzi[id] || 0 }; relacja(S, { tytul: 'Zgadza się!', nazwa: wartosc(S, u.pytanie), co: [`${wartosc(S, u.pytanie)} ${odpowiedz.trim()}`, u.po].filter(Boolean) }, krokiGdy(S, k => k.pole === 'siem' && k.id === id)); return { zgadza: true, tekst: u.po || 'Zgadza się.' }; }
+  if (u.sprawdz(S, odpowiedz.trim())) { S.ustalenia[id] = { t: S.t, odpowiedz: odpowiedz.trim(), podpowiedzi: S.podpowiedzi[id] || 0 }; relacja(S, { tytul: 'Zgadza się!', nazwa: wartosc(S, u.pytanie), co: [`${wartosc(S, u.pytanie)} ${odpowiedz.trim()}`, wartosc(S, u.po)].filter(Boolean) }, krokiGdy(S, k => k.pole === 'siem' && k.id === id)); return { zgadza: true, tekst: wartosc(S, u.po) || 'Zgadza się.' }; }
   // Zła odpowiedź kosztuje minutę: bez tego zgadywanie adresów byłoby darmowe.
   S.bledne[id] = (S.bledne[id] || 0) + 1;
   S.blokadaOdp = S.t + 1;
@@ -217,11 +231,26 @@ function podpowiedz(S, id) {
   if (S.linia) throw odmowa(`trwa: ${S.linia.co}`);
   S.podpowiedzi[id] = n + 1;
   S.linia = { co: 'rozmowa ze starszym analitykiem', od: S.t, do: S.t + S.pz.cena_podpowiedzi[n] };
+  if (n === u.podpowiedzi.length - 1) koszt(S, 'Ostatnia podpowiedź analityka', S.pz.cena_analityka);   // mówi już prawie wprost
   const x = u.podpowiedzi[n];
   const tekst = typeof x === 'function' ? x(S) : x;
   wiadomosc(S, 'Starszy analityk', tekst, 'odpowiedz');
   return { tekst };
 }
+
+// Gotowe zapytanie ze ściągi. Kupione zostaje: ściąga jest otwarta w dwóch kartach i drugie kliknięcie nie może kosztować.
+function zapytanie(S, id) {
+  const cena = S.pz.cena_zapytania, l = S.scen.sciaga?.zapytania || [], i = /^\d{1,2}$/.test(String(id)) ? Number(id) : -1;
+  if (!cena || !l[i]) throw odmowa('nie ma takiego zapytania', 404);
+  if (!S.zapytania.has(i)) { S.zapytania.add(i); koszt(S, `Gotowe zapytanie: ${l[i][0].toLowerCase()}`, cena); }
+  return { tekst: null, zapytanie: l[i][1] };
+}
+const sciaga = (S, s = S.scen.sciaga) => ({ ...s, playbooki: s.playbooki.filter(p => !p.tylko || p.tylko === S.p.poziom),
+  // Dyżur i kody z poziomu z karami są potrzebne tylko tam.
+  ...(S.pz.kary ? { kody: [...s.kody, ...s.kody_trudne] } : { dyzur: null }),
+  ...(S.pz.cena_zapytania && !S.koniec ? { cena: S.pz.cena_zapytania, zapytania: s.zapytania.map(([o, q], i) => [o, S.zapytania.has(i) ? q : null]) } : {}) });
+// Ten sam gracz nie dostaje dwa razy z rzędu tej samej wersji ataku.
+const losujWersje = (wersje, poprzednia, los = n => crypto.randomInt(n)) => { const l = wersje.filter(w => w !== poprzednia); return l[los(l.length)]; };
 
 // ── PROWADZENIE ZA RĘKĘ (poziom z `prowadzenie`; treść: scenariusze/*-prowadzenie.godzina.js) ──
 // Bieżący krok to pierwszy, który ma sens i nie jest zrobiony. Pominięte wracają na koniec.
@@ -305,6 +334,7 @@ const OP = {
   playbook: (S, o) => playbook(S, o.id, o.cele, o.zrodlo),
   ustalenie: (S, o) => ustalenie(S, o.id, o.odpowiedz),
   podpowiedz: (S, o) => podpowiedz(S, o.id),
+  zapytanie: (S, o) => zapytanie(S, o.id),
   koniec: S => { zamknij(S, 'gracz'); return { tekst: 'Koniec dyżuru.' }; },
 };
 function wykonaj(S, op) {
@@ -343,7 +373,7 @@ function widok(S) {
     decyzje: Object.entries(S.scen.decyzje).filter(([, d]) => !d.widoczna || d.widoczna(S))
       .map(([id, d]) => ({ id, nazwa: d.nazwa, opis: d.opis, min: d.min, powod: powodDecyzji(S, id), t: zrobione(S, id), od: odkryte(S, 'decyzja', id) })),
     ustalenia: Object.entries(S.scen.ustalenia).filter(([id]) => odkryte(S, 'pytanie', id) !== null).map(([id, u]) => ({ id, pytanie: wartosc(S, u.pytanie), od: odkryte(S, 'pytanie', id), ustalone: !!S.ustalenia[id], odpowiedz: S.ustalenia[id]?.odpowiedz ?? null, podpowiedzi: S.podpowiedzi[id] || 0,
-      cena: S.pz.cena_podpowiedzi[S.podpowiedzi[id] || 0] ?? null })),
+      cena: S.pz.cena_podpowiedzi[S.podpowiedzi[id] || 0] ?? null, pkt: (S.podpowiedzi[id] || 0) === u.podpowiedzi.length - 1 ? S.pz.cena_analityka || 0 : 0 })),
     playbooki: S.wyniki.map(({ t, playbook: id, tekst, ok }) => ({ t, nazwa: S.scen.playbooki[id].nazwa, tekst, ok })),
     zadania: S.zadaniaSoar.map(z => ({ t: z.t, nazwa: S.scen.zadania[z.id].nazwa || S.scen.playbooki[z.id].nazwa })),
     relacje: S.koniec ? S.relacje.filter(r => r.t <= S.koniec.t) : S.relacje,   // reszta godziny toczyła się już bez gracza
@@ -353,4 +383,4 @@ function widok(S) {
   };
 }
 
-module.exports = { krokTeraz, KROK, LIMIT: LIMIT_CZEKANIA, POZIOMY, nowy, przesun, wykonaj, odtworz, widok, log, alert, wiadomosc, wynik, zrobione, strumien, wybierz, odmowa };
+module.exports = { krokTeraz, KROK, LIMIT: LIMIT_CZEKANIA, POZIOMY, nowy, przesun, wykonaj, odtworz, widok, log, alert, wiadomosc, wynik, zrobione, kara, sciaga, losujWersje, strumien, wybierz, odmowa };

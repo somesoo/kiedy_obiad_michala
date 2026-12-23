@@ -55,7 +55,7 @@ function wprowadzenie(p) {
   const w = stan.scenariusz.wprowadzenie;
   const rys = id => { const svg = document.createElementNS(SVG, 'svg'), use = document.createElementNS(SVG, 'use'); svg.setAttribute('viewBox', '0 0 160 90'); svg.setAttribute('aria-hidden', 'true'); use.setAttribute('href', `#s-${id}`); svg.append(use); return svg; };
   pokaz('wprowadzenie');
-  $('#sceny').replaceChildren(...w.sceny.map(s => el('li', {}, rys(s.rys), el('div', {}, el('h2', {}, s.tytul), el('p', {}, s.tekst)))));
+  $('#sceny').replaceChildren(...w.sceny.map(s => el('li', {}, rys(s.rys), el('div', {}, el('h2', {}, s.tytul), el('p', {}, p.sceny?.[s.rys] ?? s.tekst)))));
   $('#narzedzia').replaceChildren(...w.narzedzia.map(n => el('li', {}, el('h3', {}, n.nazwa, el('span', {}, n.jak)), el('p', {}, n.tekst))));
   $('#na-start').textContent = p.na_start;
   const b = $('#zaczynam'); b.disabled = false; b.textContent = 'Zaczynam dyżur'; b.onclick = () => zacznij(p.id);
@@ -92,7 +92,7 @@ function ustalenia(lista) {
     if (u.ustalone && x.li.isConnected) { const byloOtwarte = x.li.open; x.li.remove(); x.li.open = false; if (byloOtwarte) { const n = $('#ustalenia details'); if (n) n.open = true; } }
     x.pomoc.hidden = !!stan.gra.krok;   // tu podpowiada przewodnik
     x.pomoc.disabled = u.cena === null || !!stan.gra.linia;
-    x.pomoc.textContent = u.cena === null ? 'Więcej podpowiedzi nie ma' : `Zapytaj starszego analityka (${ileMin(u.cena)}${stan.gra.krok ? ', liczy się jak wskazówka' : ''})`;
+    x.pomoc.textContent = u.cena === null ? 'Więcej podpowiedzi nie ma' : `Zapytaj starszego analityka (${ileMin(u.cena)}${u.pkt ? `, −${u.pkt} pkt` : ''}${stan.gra.krok ? ', liczy się jak wskazówka' : ''})`;
   }
   $('#ustalone').replaceChildren(...lista.filter(u => u.ustalone).flatMap(u => [el('dt', {}, u.pytanie), el('dd', {}, u.odpowiedz)]));
 }
@@ -172,10 +172,10 @@ function gra(s) {
     $('#soar-login').textContent = soarTuz() ? 'Otworzy się w nowej karcie, już zalogowany.' : `Zaloguj się jako ${s.soar.login}, hasło to samo.`;
     $('#poziom').textContent = uczy ? 'Ćwiczenie' : `Poziom: ${s.scenariusz.poziomy.find(p => p.id === g.poziom).nazwa.toLowerCase()}`;
     $('#koniec').textContent = uczy ? 'Przerwij samouczek' : 'Zakończ dyżur';
-    wlozSciage('siem', 'Ściąga: SIEM', sciagaSiem(s.scenariusz.sciaga, { wzorce: s.siem.wzorce && s.siem.wzorce.map(w => `${s.siem.konto}-${w}*`), szukaj: otworzSiem, dodatek: zTerminala('host.name:"ZAL-HIS01" AND event.code:"4624"') }));
+    wlozSciage('siem', 'Ściąga: SIEM', sciagaSiem(s.scenariusz.sciaga, { kup: async i => (await ruch({ op: 'zapytanie', id: i }))?.zapytanie, wzorce: s.siem.wzorce && s.siem.wzorce.map(w => `${s.siem.konto}-${w}*`), szukaj: otworzSiem, dodatek: zTerminala('host.name:"ZAL-HIS01" AND event.code:"4624"') }));
     wlozSciage('soar', 'Ściąga: SOAR', sciagaSoar(s.scenariusz.sciaga, { otworz: otworzSoar }));
     wlozProcedure().then(jest => { $('#p-procedura').hidden = !jest; });
-    tasmaDo = 0; $('#tasma').hidden = uczy;
+    tasmaDo = 0; $('#tasma').hidden = uczy; $('#tasma ol').hidden = !g.naZywo?.ostatnie; $('#tasma ol').replaceChildren();
   }
   zegarOd = performance.now() - g.zegar * 60000; paski(g.trwa); tik();
   $('#opoznienie').hidden = !g.opoznienie.length;
@@ -205,7 +205,7 @@ function gra(s) {
 
   const fokus = document.activeElement?.dataset?.id;
   const wiersz = d => {
-    const b = el('button', { disabled: !!d.powod, onclick: async () => { if (d.id === 'wylacz' && !await zapytaj('To zatrzyma HIS, laboratorium i logowanie w całym szpitalu. Włączenie potrwa godziny. Wyłączyć?')) return; ruch({ op: 'decyzja', id: d.id }); } }, el('b', {}, d.nazwa), el('span', {}, `${d.min} min`));
+    const b = el('button', { disabled: !!d.powod, onclick: async () => { if (d.id === 'wylacz' && !await zapytaj('To zatrzyma HIS, laboratorium i logowanie w całym szpitalu. Włączenie potrwa godziny. Przepadnie też pamięć serwerów, więc dowody zabezpiecz wcześniej. Wyłączyć?')) return; ruch({ op: 'decyzja', id: d.id }); } }, el('b', {}, d.nazwa), el('span', {}, `${d.min} min`));
     b.dataset.id = d.id;
     return el('li', {}, b, el('p', {}, swieze(d.od) && el('span', { className: 'nowe' }, 'nowe'), d.powod && !d.powod.startsWith('trwa') ? `${d.opis} Teraz niedostępne: ${d.powod}.` : d.opis));
   };
@@ -258,6 +258,7 @@ let tasmaDo = 0;
 const ZRODLO = { windows: 'Windows', edr: 'EDR', zapora: 'Zapora', poczta: 'Poczta' };
 function tasma(t) {
   const n = stan.gra.naZywo; if (!n || $('#tasma').hidden) return;
+  if (!n.ostatnie) { $('#tasma-ile').textContent = `${n.ile.toLocaleString('pl-PL')} wpisów, w ostatniej minucie ${n.minuta}. Treść jest w SIEM-ie.`; return; }
   const widac = n.ostatnie.filter(l => l.t <= t - 0.3).sort((a, b) => a.t - b.t).slice(-4), klucz = widac.map(l => l.n).join();
   $('#tasma-ile').textContent = `${n.ile.toLocaleString('pl-PL')} wpisów, w ostatniej minucie ${n.minuta}`;
   if (klucz === tasmaDo) return;
@@ -276,6 +277,7 @@ function tik() {
 }
 setInterval(tik, 1000);
 
+const ulamek = x => String(x).replace('.', ',');
 const nowaGra = () => el('button', { onclick: () => { nowa = true; przyjmij(stan); } }, 'Zagraj jeszcze raz');
 function wynik(s) {
   if (!pokaz('wynik')) return;
@@ -285,11 +287,12 @@ function wynik(s) {
     el('div', { className: 'gorawyniku' }, el('div', { className: 'punkty' }, String(k.wynik), el('small', {}, ' / 100')),
       el('div', {}, el('p', { className: 'firma' }, k.powod === 'czas' ? 'Minęła godzina, dyżur zakończony' : `Dyżur zakończony o ${godzina(k.t)}`), el('h1', {}, k.obrona >= 80 ? 'Szpital działa' : k.obrona >= 50 ? 'Udało się, ale nie bez strat' : 'Ciężka noc'),
         k.samodzielnosc !== null && el('p', {}, k.samodzielnosc === 1 ? 'Bez wskazówek, więc cały wynik jest Twój.' : `Obrona szpitala: ${k.obrona} na 100. Po odliczeniu wskazówek zostaje z tego ${Math.round(k.samodzielnosc * 100)}%.`),
+        k.punkty && el('p', {}, `Bezpieczeństwo szpitala: ${Math.round(k.punkty.obrona)} z ${k.punkty.z.obrona}. Śledztwo: ${Math.round(k.punkty.sledztwo)} z ${k.punkty.z.sledztwo}.${k.punkty.kary ? ` Kary: −${ulamek(k.punkty.kary)}.` : ''}${k.punkty.podpowiedzi ? ` Podpowiedzi: −${ulamek(k.punkty.podpowiedzi)}.` : ''}`),
         el('div', { className: 'co-dalej' }, el('a', { className: 'przycisk glowny', href: `ranking#${encodeURIComponent(s.gracz)}` }, 'Przejdź do rankingu'), nowaGra())),
       el('dl', {}, ...Object.entries(k.skutki).flatMap(([a, b]) => [el('dt', {}, a), el('dd', {}, b)]))),
     el('section', { className: 'szpital', 'aria-label': 'Szpital na koniec' }, el('ul', { className: 'budynek' }, ...pokoje(s.gra.uslugi))),
     el('div', { className: 'dwie' },
-      el('section', {}, el('h2', {}, 'Co zadecydowało'), el('ul', { className: 'zasady' }, ...k.zasady.filter(z => z.czesc !== null).map(z => { const [kl, tx] = ocena(z); return el('li', { className: kl }, el('span', { className: 'ocena' }, tx), el('div', {}, el('b', {}, z.tytul), el('p', {}, z.dlaczego))); }))),
+      el('section', {}, el('h2', {}, 'Co zadecydowało'), el('ul', { className: 'zasady' }, ...k.zasady.filter(z => z.czesc !== null).map(z => { const [kl, tx] = ocena(z); return el('li', { className: kl }, el('span', { className: 'ocena' }, tx), el('div', {}, el('b', {}, z.tytul), el('p', {}, z.dlaczego))); }), ...(k.kary || []).map(x => el('li', { className: x.zwrot ? 'czesc' : 'nie' }, el('span', { className: 'ocena' }, `−${ulamek(x.pkt - x.zwrot)} pkt`), el('div', {}, el('b', {}, x.tekst), el('p', {}, x.zwrot ? 'Blokada szybko cofnięta, więc połowa kary wraca.' : `Stało się to o ${godzina(x.t)}.`)))))),
       el('section', {}, el('h2', {}, 'Twoje kroki'), el('div', { className: 'historia' }, ...wpisyHistorii(s.gra).reverse().map(wierszHistorii)), el('h2', {}, 'Co naprawdę się stało'), el('ol', { className: 'prawda' }, ...k.debrief.prawda.map(x => el('li', {}, x))),
         el('h2', {}, 'Do rozmowy w zespole'), el('ul', { className: 'pytania' }, ...k.debrief.pytania.map(x => el('li', {}, x))),
         nowaGra())));

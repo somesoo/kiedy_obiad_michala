@@ -84,7 +84,12 @@ fetch('api/stan').then(async r => {
   if (!r.ok) throw new Error(r.status === 401 ? 'Zaloguj się w grze i odśwież tę stronę.' : 'Serwer gry nie odpowiada. Odśwież stronę.');
   const s = await r.json();
   rysujZrodla(s.siem);
-  wlozSciage('siem', 'Ściąga: SIEM', sciagaSiem(s.scenariusz.sciaga, { wzorce: wzorce && wzorce.map(w => `${s.siem.konto}-${w}*`), szukaj: q => { $('#q').value = q; ruszaj(); }, dodaj }));
+  const kup = async i => {
+    const r = await fetch('api/ruch', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: 'zapytanie', id: String(i) }) }).catch(() => null), j = await r?.json().catch(() => null);
+    if (!r?.ok) { $('#blad').textContent = j?.blad || 'Serwer gry nie odpowiada.'; return null; }
+    return j.zapytanie;
+  };
+  wlozSciage('siem', 'Ściąga: SIEM', sciagaSiem(s.scenariusz.sciaga, { kup, wzorce: wzorce && wzorce.map(w => `${s.siem.konto}-${w}*`), szukaj: q => { $('#q').value = q; ruszaj(); }, dodaj }));
   wlozProcedure();
   gotowe = true; zAdresu();
 }).catch(e => { $('#blad').textContent = e instanceof TypeError ? 'Serwer gry nie odpowiada. Odśwież stronę.' : e.message; });

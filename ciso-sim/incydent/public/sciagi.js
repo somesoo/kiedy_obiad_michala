@@ -13,18 +13,26 @@ const rysunekSoar = zadanie => el('ol', { className: 'klik' },
 
 const TYPY = { hostname: 'komputer', konto: 'konto', ip: 'adres' };
 // `szukaj(q)` rusza z gotowym zapytaniem, `dodaj(q)` dokłada warunek do tego, co już wpisane.
-function sciagaSiem(s, { szukaj, dodaj = szukaj, dodatek = null, wzorce = null }) {
+// Na zaawansowanym gotowe zapytanie kosztuje: `kup(i)` oddaje jego treść, a wiersz zamienia się w zwykły.
+function sciagaSiem(s, { szukaj, dodaj = szukaj, dodatek = null, wzorce = null, kup = null }) {
+  const gotowe = (opis, q) => el('button', { type: 'button', onclick: () => szukaj(q) }, el('span', {}, opis), el('code', {}, q));
+  const wzor = ([opis, q], i) => {
+    const li = el('li', {});
+    li.append(q !== null ? gotowe(opis, q) : el('button', { type: 'button', onclick: async e => { const b = e.currentTarget; b.disabled = true; const t = await kup(i); if (t) li.replaceChildren(gotowe(opis, t)); else b.disabled = false; } }, el('span', {}, opis), el('code', {}, `Pokaż zapytanie (−${s.cena} pkt)`)));
+    return li;
+  };
   const wpis = (q, opis, co) => el('li', {}, el('button', { type: 'button', onclick: () => co(q) }, el('code', {}, q), el('span', {}, opis)));
   const spis = (tytul, wiersze, co) => el('details', {}, el('summary', {}, tytul), el('ul', { className: 'wzory' }, ...wiersze.map(([q, opis]) => wpis(q, opis, co))));
   return [
     // Nazwy mówią same za siebie, a co w którym leży, gracz na trudnym poziomie ustala sam.
     wzorce && el('section', {}, el('h3', {}, 'Wzorce indeksów'), el('p', {}, 'Każde źródło ma osobny indeks. Zapytanie przeszukuje tylko ten, który wybierzesz.'), el('ul', { className: 'indeksy' }, ...wzorce.map(w => el('li', {}, el('code', {}, w))))),
-    el('p', {}, 'Kliknij zapytanie, a wyszukiwarka je uruchomi. Potem zmień w nim nazwę na swoją.'),
-    el('ul', { className: 'wzory' }, ...s.zapytania.map(([opis, q]) => el('li', {}, el('button', { type: 'button', onclick: () => szukaj(q) }, el('span', {}, opis), el('code', {}, q))))),
+    el('p', {}, s.cena ? `Gotowe zapytanie kosztuje ${s.cena} pkt, raz. Składnia i spisy niżej są za darmo.` : 'Kliknij zapytanie, a wyszukiwarka je uruchomi. Potem zmień w nim nazwę na swoją.'),
+    el('ul', { className: 'wzory' }, ...s.zapytania.map(wzor)),
     el('h3', {}, 'Jak pisać'),
     el('dl', { className: 'skladnia' }, ...[['pole:"wartość"', 'dokładnie ta wartość w tym polu'], ['A AND B', 'oba warunki naraz'], ['A OR B', 'jeden albo drugi'], ['NOT A', 'wszystko oprócz tego'], ['host.name:ZAL-REJ*', 'gwiazdka zastępuje końcówkę'], ['samo słowo', 'szuka w treści wpisu']].flatMap(([a, b]) => [el('dt', {}, a), el('dd', {}, b)])),
     el('h3', {}, 'Spisy'),
     spis('Serwery', s.serwery.map(([h, ip, r]) => [`host.name:"${h}"`, `${r}, ${ip}`]), dodaj),
+    s.dyzur && spis('Kto ma dziś dyżur', s.dyzur.map(([u, r]) => [`user.name:"${u}"`, r]), dodaj),
     spis('Kody zdarzeń', s.kody.map(([k, o]) => [`event.code:"${k}"`, o]), dodaj),
     spis('Skąd są logi', s.zrodla.map(([z, o]) => [`event.dataset:"${z}"`, o]), dodaj),
     el('details', {}, el('summary', {}, 'Co jest w którym polu'), el('dl', { className: 'skladnia' }, ...s.pola.flatMap(([p, o]) => [el('dt', {}, p), el('dd', {}, o)])), el('p', {}, 'Nasze adresy zaczynają się od 10.20.')),
@@ -40,7 +48,9 @@ function sciagaSoar(s, { otworz }) {
       el('table', {}, ...[['komputer', 'typ hostname'], ['konto', 'typ other, tag konto'], ['adres', 'typ ip']].map(([a, b]) => el('tr', {}, el('th', {}, a), el('td', {}, b))))),
     krok('2. Uruchom zadanie', el('button', { type: 'button', onclick: () => otworz('tasks') }, 'Otwórz zadania w SOAR-ze'), rysunekSoar('Izolacja hosta')),
     krok('3. Poczekaj na wynik', el('p', {}, 'Pasek postępu i wynik pojawią się w grze. Ten sam wynik jest w dzienniku zadania w SOAR-ze.')),
-    krok('Co na czym działa', el('table', {}, ...s.playbooki.map(p => el('tr', {}, el('th', {}, p.nazwa), el('td', {}, p.typ ? TYPY[p.typ] : 'bez celu'), el('td', {}, `${String(p.min).replace('.', ',')} min`))))),
+    krok('Co na czym działa', el('table', {}, ...s.playbooki.map(p => el('tr', {}, el('th', {}, p.nazwa), el('td', {}, p.cel || (p.typ ? TYPY[p.typ] : 'bez celu')), el('td', {}, `${String(p.min).replace('.', ',')} min`))))),
+    s.playbooki.some(p => p.tylko) && krok('Pomyłka?', el('p', {}, 'Odcięcie zdrowego komputera albo konta kosztuje punkty. Zdejmij z niego gwiazdkę IOC i uruchom ', el('b', {}, 'Cofnięcie blokady'), '. Kto zdąży w 5 minut, odzyska połowę.'),
+      el('p', {}, 'Te osoby mają dziś dyżur i nie mogą stracić dostępu:'), el('table', {}, ...s.dyzur.map(([u, r]) => el('tr', {}, el('th', {}, u), el('td', {}, r))))),
     krok('Nie działa?', el('p', {}, el('b', {}, '„Brak celu": '), 'cel nie ma gwiazdki IOC albo ma inny typ, niż trzeba.'),
       el('p', {}, el('b', {}, '„Już obsłużone": '), 'zadanie działa tylko na nowe cele. Zaznacz kolejny.'),
       el('p', {}, el('b', {}, 'Nie ma sprawy: '), 'na poziomie zaawansowanym najpierw załóż ją z alertu i wybierz szablon LO-ransomware-zaawansowany.')),

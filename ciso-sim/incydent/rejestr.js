@@ -69,7 +69,7 @@ module.exports = dane => {
     const f = path.join(k.wyniki, `${meta.id}.json`);
     if (fs.existsSync(f)) return;
     fs.mkdirSync(k.wyniki, { recursive: true });
-    zapisz(f, { gracz: meta.gracz, poziom: meta.poziom, start: meta.t0, kiedy: meta.t0 + (S.koniec ? S.koniec.t : S.t) * 60000, wynik: S.koniec ? S.koniec.wynik : null, gotowce: S.koniec?.gotowce ?? null });
+    zapisz(f, { gracz: meta.gracz, poziom: meta.poziom, ...(meta.wersja ? { wersja: meta.wersja } : {}), start: meta.t0, kiedy: meta.t0 + (S.koniec ? S.koniec.t : S.t) * 60000, wynik: S.koniec ? S.koniec.wynik : null, gotowce: S.koniec?.gotowce ?? null });
   }
   const usunGracza = nick => {
     for (const f of wKatalogu(k.wyniki)) if (f.endsWith('.json') && czytaj(path.join(k.wyniki, f), {}).gracz === nick) fs.rmSync(path.join(k.wyniki, f), { force: true });
