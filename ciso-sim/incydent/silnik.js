@@ -37,7 +37,7 @@ function nowy(p, scen) {
     dowody: new Map(), odtworzone: new Map(),
     zadania: [], linia: null, wykonane: {}, playbooki: [],
     ustalenia: {}, podpowiedzi: {}, bledne: {}, blokadaOdp: 0,
-    logi: [], alerty: [], wiadomosci: [], wyniki: [], ops: [],
+    logi: [], alerty: [], wiadomosci: [], wyniki: [], relacje: [], ops: [], teraz: 0,
     odkryte: {}, zadaniaSoar: [], wskazowki: {}, laduje: null, przerobione: new Set(), pominiete: new Set(), celeSoar: [], uruchomSoar: [],
     szkody: { opieka: 0, gb: 0 },
     rnd: { szum: strumien(p.seed, 'szum'), atak: strumien(p.seed, 'atak') },
@@ -62,6 +62,10 @@ function odkryj(S) {
 }
 const odkryte = (S, rodzaj, id) => S.odkryte[`${rodzaj}:${id}`] ?? null;
 
+// Relacja = okienko na środku ekranu: co się właśnie udało, co się zmieniło i (na podstawowym) co zauważył
+// napastnik. To skutek, który już zaszedł, a nie ocena wyboru. Treść daje scenariusz; bez treści okienka nie ma.
+const relacja = (S, r) => { if (r) S.relacje.push({ n: S.relacje.length, t: S.t, rodzaj: 'dobrze', co: [], napastnik: null, dalej: null, ...r }); };
+
 // Pomocnicy scenariusza: wszystko, co „wychodzi" z gry, idzie przez te cztery listy. Listy tylko
 // rosną — kursor wysyłki (SIEM, SOAR) to po prostu indeks.
 const log = (S, t, pola) => { S.logi.push({ t, n: S.logi.length, ...pola }); };
@@ -71,12 +75,17 @@ const wynik = (S, playbook, tekst, ok, zrodlo) => { S.wyniki.push({ t: S.t, n: S
 
 function krok(S) {
   S.k++; S.t = S.k * KROK;
+  doladuj(S);   // wskazówka, która doszła między krokami, liczy się przed zmianą świata, tak samo na żywo i przy odtwarzaniu
   // Kończą się zadania rozpoczęte wcześniej (playbook trwa, rozmowa trwa).
   const gotowe = S.zadania.filter(z => z.do <= S.t + 1e-9);
   S.zadania = S.zadania.filter(z => z.do > S.t + 1e-9);
   for (const z of gotowe) z.skutek === 'playbook' ? S.scen.playbooki[z.id].skutek(S, z.cel, z) : zakonczDecyzje(S, z.id);
   if (S.linia && S.linia.do <= S.t + 1e-9) S.linia = null;
   S.scen.tik(S, KROK);
+  // Po tiku, bo dopiero w nim napastnik zauważa stratę. Cele skończone naraz to jedno działanie i jedno okienko.
+  const skonczone = new Map();
+  for (const z of gotowe) if (z.skutek === 'playbook') skonczone.set(z.id, [...(skonczone.get(z.id) || []), z.cel]);
+  for (const [id, cele] of skonczone) relacja(S, S.scen.poPlaybooku?.(S, id, cele));
   doladuj(S);
   odkryj(S);
 }
@@ -84,6 +93,9 @@ function krok(S) {
 function przesun(S, t) {
   const cel = Math.min(t, LIMIT_CZEKANIA);
   while (!S.koniec && (S.k + 1) * KROK <= cel + 1e-9) krok(S);
+  // Świat zmienia się co KROK, ale wskazówka ładująca się 10 s potrzebuje dokładniejszego zegara niż 15 s.
+  S.teraz = Math.max(S.teraz, cel);
+  if (!S.koniec) doladuj(S);
   if (!S.koniec && S.t >= LIMIT_CZEKANIA - 1e-9) zamknij(S, 'czas');
   return S;
 }
@@ -135,6 +147,8 @@ function zakonczDecyzje(S, id) {
   S.wykonane[id].t = S.t;
   const tekst = S.scen.decyzje[id].skutek(S);
   if (tekst) wiadomosc(S, S.scen.decyzje[id].kto || 'Ty', tekst, 'odpowiedz');
+  const po = S.scen.decyzje[id].po;
+  if (po) relacja(S, { tytul: 'Załatwione', co: [po] });
 }
 const zrobione = (S, id) => S.wykonane[id]?.t ?? null;
 
@@ -175,7 +189,7 @@ function ustalenie(S, id, odpowiedz) {
   if (S.ustalenia[id]) throw odmowa('już ustalone');
   if (typeof odpowiedz !== 'string' || !odpowiedz.trim() || odpowiedz.length > 200) throw odmowa('odpowiedź: krótki tekst', 400);
   if (S.t < S.blokadaOdp) throw odmowa('Sprawdzasz jeszcze poprzedni, fałszywy trop. Spróbuj za chwilę.');
-  if (u.sprawdz(S, odpowiedz.trim())) { S.ustalenia[id] = { t: S.t, odpowiedz: odpowiedz.trim(), podpowiedzi: S.podpowiedzi[id] || 0 }; return { zgadza: true, tekst: u.po || 'Zgadza się.' }; }
+  if (u.sprawdz(S, odpowiedz.trim())) { S.ustalenia[id] = { t: S.t, odpowiedz: odpowiedz.trim(), podpowiedzi: S.podpowiedzi[id] || 0 }; relacja(S, { tytul: 'Zgadza się!', co: [`${wartosc(S, u.pytanie)} ${odpowiedz.trim()}`, u.po].filter(Boolean) }); return { zgadza: true, tekst: u.po || 'Zgadza się.' }; }
   // Zła odpowiedź kosztuje minutę: bez tego zgadywanie adresów byłoby darmowe.
   S.bledne[id] = (S.bledne[id] || 0) + 1;
   S.blokadaOdp = S.t + 1;
@@ -219,13 +233,16 @@ function samodzielnie(S) {
   const l = S.scen.prowadzenie.filter(k => S.przerobione.has(k.id) || odsloniete(S, k));
   return l.length ? l.reduce((a, k) => a + zostaje(odsloniete(S, k), k.wskazowki.length), 0) / l.length : 1;
 }
+// Czas ładowania: jedna liczba albo lista na kolejne wskazówki (pierwsze szybko, mocniejsze dłużej).
+const czasWskazowki = (S, n) => { const c = S.pz.czas_wskazowki; return (Array.isArray(c) ? c[Math.min(n, c.length - 1)] : c) || 0; };
+const chwila = S => Math.max(S.t, S.teraz);
 function wskazowka(S, id) {
   const k = biezacy(S, id), n = S.wskazowki[id] || 0;
   if (n >= k.wskazowki.length) throw odmowa('dokładniej już się nie da');
-  const czas = S.pz.czas_wskazowki || 0;
+  const czas = czasWskazowki(S, n);
   if (!czas) { S.wskazowki[id] = n + 1; return { tekst: null }; }
   if (S.laduje?.krok === id) throw odmowa('Wskazówka jeszcze się ładuje.');
-  S.laduje = { krok: id, od: S.t, do: S.t + czas };
+  S.laduje = { krok: id, od: chwila(S), do: chwila(S) + czas };
   return { tekst: null };
 }
 // Wskazówka się ładuje, żeby opłacało się w tym czasie szukać samemu: kto znajdzie wcześniej, nic nie płaci,
@@ -234,7 +251,7 @@ function doladuj(S) {
   const l = S.laduje;
   if (!l) return;
   if (S.pominiete.has(l.krok) || !naTeraz(S).some(k => k.id === l.krok)) S.laduje = null;
-  else if (S.t >= l.do - 1e-9) { S.wskazowki[l.krok] = (S.wskazowki[l.krok] || 0) + 1; S.laduje = null; }
+  else if (chwila(S) >= l.do - 1e-9) { S.wskazowki[l.krok] = (S.wskazowki[l.krok] || 0) + 1; S.laduje = null; }
 }
 function zaznacz(S, k) {
   const w = k.wskazowki.find(x => x.cele), nowe = w ? w.cele(S).filter(c => !S.celeSoar.some(x => x.krok === k.id && x.cel === c)) : [];
@@ -265,7 +282,7 @@ function widokKroku(S) {
   // Nic na teraz: albo to już wszystko, albo następny krok dopiero nadejdzie.
   if (!k) return { id: null, zrobione, wszystko: S.scen.prowadzenie.every(x => (x.kiedy && !x.kiedy(S)) || x.gotowe(S)) };
   const n = S.wskazowki[k.id] || 0, m = odsloniete(S, k), ile = k.wskazowki.length;
-  return { id: k.id, zostaje: zostaje(m, ile), po_nastepnej: n < ile ? zostaje(Math.max(m, n + 1), ile) : null, tytul: k.tytul, po_co: k.po_co, pole: k.pole, ile: k.wskazowki.length, laduje: S.laduje?.krok === k.id ? { od: S.laduje.od, do: S.laduje.do } : null, zrobione, mozna_pominac: naTeraz(S).length > 1,
+  return { id: k.id, zostaje: zostaje(m, ile), po_nastepnej: n < ile ? zostaje(Math.max(m, n + 1), ile) : null, tytul: k.tytul, po_co: k.po_co, pole: k.pole, ile: k.wskazowki.length, czas_nastepnej: czasWskazowki(S, n), laduje: S.laduje?.krok === k.id ? { od: S.laduje.od, do: S.laduje.do } : null, zrobione, mozna_pominac: naTeraz(S).length > 1,
     wskazowki: k.wskazowki.slice(0, n).map(w => { const a = w.akcja?.(S); return { tekst: wartosc(S, w.tekst), soar: w.soar ?? null, zapytanie: wartosc(S, w.zapytanie) ?? null, logi: (w.logi?.(S) || []).map(l => ({ t: l.t, tekst: l.message })),
       akcja: a ? { ...a, zrobione: a.op === 'uruchom' ? swiezo(S, k.id) : a.op === 'przygotuj' && w.cele(S).every(c => S.celeSoar.some(x => x.krok === k.id && x.cel === c)) } : null }; }) };
 }
@@ -284,9 +301,9 @@ const OP = {
 function wykonaj(S, op) {
   if (S.koniec) throw odmowa('incydent jest już zakończony');
   if (!wez(OP, op.op)) throw odmowa(`nieznana operacja ${op.op}`, 400);
-  const k = S.k;   // przed ruchem: „koniec" przewija zegar do końca godziny, a odtworzenie musi zacząć go w tym samym miejscu
+  const teraz = S.teraz, k = S.k;   // przed ruchem: „koniec" przewija zegar do końca godziny, a odtworzenie musi zacząć go w tym samym miejscu
   const r = OP[op.op](S, op);
-  S.ops.push({ ...op, k });
+  S.ops.push({ ...op, k, chwila: teraz });
   // Od razu, nie na końcu: warunek `kiedy` potrafi po zrobieniu kroku zgasnąć (cofnięta zmiana w zasadach grup).
   if (S.pz.prowadzenie) for (const x of S.scen.prowadzenie) if ((!x.kiedy || x.kiedy(S)) && x.gotowe(S)) S.przerobione.add(x.id);
   doladuj(S);
@@ -296,7 +313,8 @@ function wykonaj(S, op) {
 
 function odtworz(p, scen, ops, t) {
   const S = nowy(p, scen);
-  for (const o of ops) { przesun(S, o.k * KROK); const { k, ...op } = o; wykonaj(S, op); }
+  for (const o of ops) { przesun(S, o.chwila ?? o.k * KROK); const { k, chwila, ...op } = o;   // zapisy sprzed zmiany znają tylko numer kroku
+    wykonaj(S, op); }
   return przesun(S, t);
 }
 
@@ -315,10 +333,11 @@ function widok(S) {
     linia: S.linia && { co: S.linia.co, zostalo: Math.max(0, S.linia.do - S.t) }, trwa: trwa(S),
     decyzje: Object.entries(S.scen.decyzje).filter(([, d]) => !d.widoczna || d.widoczna(S))
       .map(([id, d]) => ({ id, nazwa: d.nazwa, opis: d.opis, min: d.min, powod: powodDecyzji(S, id), t: zrobione(S, id), od: odkryte(S, 'decyzja', id) })),
-    ustalenia: Object.entries(S.scen.ustalenia).filter(([id]) => odkryte(S, 'pytanie', id) !== null).map(([id, u]) => ({ id, pytanie: u.pytanie, od: odkryte(S, 'pytanie', id), ustalone: !!S.ustalenia[id], odpowiedz: S.ustalenia[id]?.odpowiedz ?? null, podpowiedzi: S.podpowiedzi[id] || 0,
+    ustalenia: Object.entries(S.scen.ustalenia).filter(([id]) => odkryte(S, 'pytanie', id) !== null).map(([id, u]) => ({ id, pytanie: wartosc(S, u.pytanie), od: odkryte(S, 'pytanie', id), ustalone: !!S.ustalenia[id], odpowiedz: S.ustalenia[id]?.odpowiedz ?? null, podpowiedzi: S.podpowiedzi[id] || 0,
       cena: S.pz.cena_podpowiedzi[S.podpowiedzi[id] || 0] ?? null })),
     playbooki: S.wyniki.map(({ t, playbook: id, tekst, ok }) => ({ t, nazwa: S.scen.playbooki[id].nazwa, tekst, ok })),
     zadania: S.zadaniaSoar.map(z => ({ t: z.t, nazwa: S.scen.zadania[z.id].nazwa || S.scen.playbooki[z.id].nazwa })),
+    relacje: S.koniec ? [] : S.relacje,
     liczniki: { logi: S.logi.length, alerty: S.alerty.length },
     koniec: S.koniec, krok: S.koniec ? null : widokKroku(S),
   };

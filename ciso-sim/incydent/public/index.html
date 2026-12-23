@@ -19,6 +19,11 @@
   <symbol id="p-ZAL-DC01" viewBox="0 0 96 60"><path d="M30 4h36v56H30z"/><path d="M76 24h12v16H76z"/><path class="kreska" d="M48 17a6 6 0 016 6c0 3-2 4-3 6l2 12H43l2-12c-1-2-3-3-3-6a6 6 0 016-6zM79 29h6M79 34h6"/></symbol>
   <symbol id="p-ZAL-BCK01" viewBox="0 0 96 60"><path d="M10 12c0-9 34-9 34 0v44c0 6-34 6-34 0zM54 20h34v14H54zM54 38h34v14H54z"/><path class="kreska" d="M11 26c4 5 28 5 32 0M11 40c4 5 28 5 32 0M59 27h14M59 45h14M81 27h2M81 45h2"/></symbol>
   <symbol id="p-ZAL-SZK-01" viewBox="0 0 96 60"><path d="M16 3h64v30H16zM18 60l4-17h14l4 17h-4l-2-9H24l-2 9zM56 60l4-17h14l4 17h-4l-2-9H62l-2 9z"/><path class="kreska" d="M24 12h30M24 19h44M24 26h22"/></symbol>
+  <!-- Cztery obrazki wprowadzenia: dyżurka nocą, obcy z kluczem, kłódka na drzwiach, troje drzwi do zamknięcia. -->
+  <symbol id="s-noc" viewBox="0 0 160 90"><path class="tlo" d="M0 0h160v90H0z"/><path class="zloto" d="M31 12a13 13 0 1012 18 11 11 0 01-12-18z"/><path class="mur" d="M66 16h84v62H66z"/><path class="zloto" d="M100 42h16v16h-16z"/><path class="noc" d="M76 25h12v10H76zM102 25h12v10h-12zM128 25h12v10h-12zM76 45h12v10H76zM128 45h12v10h-12zM76 63h12v15H76zM128 63h12v15h-12z"/><path class="noc" d="M104 58v-4a4 4 0 018 0v4z"/><circle class="noc" cx="108" cy="47.5" r="3"/><path class="ziel" d="M103 5h10v4h4v6h-4v4h-10v-4h-4V9h4z"/><path class="mur" d="M0 78h160v12H0z"/></symbol>
+  <symbol id="s-klucz" viewBox="0 0 160 90"><path class="tlo" d="M0 0h160v90H0z"/><path class="zloto" d="M98 12h44v66H98z"/><path class="noc" d="M98 12l-24 8v66l24-8z"/><path class="mur" d="M108 22h24v14h-24zM108 41h24v14h-24zM108 60h24v14h-24z"/><circle class="szary" cx="40" cy="28" r="11"/><path class="szary" d="M20 78V56c0-9 8-14 20-14s18 4 20 10l12 1v7l-16 1v17z"/><path class="noc" d="M29 24h22v5H29z"/><path class="linia" d="M72 56h14M82 56v5M86 56v6"/><circle class="linia" cx="68" cy="56" r="5"/><path class="mur" d="M0 78h160v12H0z"/></symbol>
+  <symbol id="s-klodka" viewBox="0 0 160 90"><path class="tlo" d="M0 0h160v90H0z"/><path class="mur" d="M10 14h36v64H10zM62 14h36v64H62zM114 14h36v64h-36z"/><path class="obrecz" d="M20 44v-7a8 8 0 0116 0v7M72 44v-7a8 8 0 0116 0v7M124 44v-7a8 8 0 0116 0v7"/><path class="czerw" d="M16 43h24v19H16zM68 43h24v19H68zM120 43h24v19h-24z"/><path class="noc" d="M26 49h4v7h-4zM78 49h4v7h-4zM130 49h4v7h-4z"/><path class="mur" d="M0 78h160v12H0z"/></symbol>
+  <symbol id="s-drzwi" viewBox="0 0 160 90"><path class="tlo" d="M0 0h160v90H0z"/><path class="zieldrzwi" d="M10 14h36v64H10zM62 14h36v64H62z"/><path class="zloto" d="M114 14h36v64h-36z"/><path class="noc" d="M114 14l16 7v64l-16-7z"/><path class="ptak" d="M20 45l6 7 11-13M72 45l6 7 11-13"/><path class="mur" d="M0 78h160v12H0z"/><path class="noc" d="M114 78l16 7v-7z"/></symbol>
 </svg>
 
 <main id="logowanie" class="plakat" hidden>
@@ -59,6 +64,14 @@
   </div>
 </main>
 
+<main id="wprowadzenie" hidden>
+  <h1>Zanim zaczniesz</h1>
+  <ol id="sceny"></ol>
+  <h2>Masz trzy narzędzia</h2>
+  <ul id="narzedzia"></ul>
+  <div class="start"><p id="na-start"></p><p>Zegar ruszy, gdy klikniesz.</p><div><button type="button" class="glowny" id="zaczynam">Zaczynam dyżur</button><button type="button" id="do-poziomow">Wróć do wyboru poziomu</button></div></div>
+</main>
+
 <div id="gra" hidden>
   <header>
     <div class="zegar"><strong id="zegar">23:47</strong><span id="zostalo"></span></div>
@@ -94,6 +107,7 @@
 </div>
 
 <main id="wynik" hidden></main>
+<section id="okienko" role="status" aria-live="polite" hidden><div></div><button type="button">Dalej</button></section>
 <div id="dymek" role="status" aria-live="polite"></div>
 <dialog id="pytanie"><p></p><div><button value="nie">Wróć</button><button value="tak" class="glowny">Tak</button></div></dialog>
 <dialog id="haslo-soar"><form><p>Podaj hasło do gry, a SOAR otworzy się już zalogowany.</p><input name="haslo" type="password" autocomplete="current-password" aria-label="Hasło" required><p class="blad" role="alert"></p><div><button type="button" id="soar-nie">Wróć</button><button class="glowny">Otwórz SOAR</button></div></form></dialog>

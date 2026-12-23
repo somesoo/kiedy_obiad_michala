@@ -58,7 +58,7 @@ async function szukaj({ cicho = false } = {}) {
 let ostatnie = '', pyta = false, gotowe = false;   // `gotowe`: wiadomo już, jakie są źródła
 setInterval(async () => { if (!gotowe || pyta || document.hidden || !$('#zywo').checked || $('#blad').textContent.startsWith('SIEM nie rozumie')) return; pyta = true; await szukaj({ cicho: true }); pyta = false; }, 3000);
 function wiersz(d) {
-  const skad = [d.source?.ip, d.destination?.ip].filter(Boolean), b = el('button', { type: 'button', className: 'link', title: 'Pokaż wszystkie pola' }, czas(d['@timestamp']));
+  const skad = [d.source?.domain ? `${d.source.domain} (${d.source.ip})` : d.source?.ip, d.destination?.ip].filter(Boolean), b = el('button', { type: 'button', className: 'link', title: 'Pokaż wszystkie pola' }, czas(d['@timestamp']));
   b.setAttribute('aria-expanded', 'false');
   const tr = el('tr', {}, el('td', {}, b), el('td', {}, d.host?.name || ''), el('td', {}, d.user?.name || ''), el('td', {}, d.destination?.ip ? `${skad.length > 1 ? skad[0] : ''} → ${d.destination.ip}` : skad[0] || ''), el('td', {}, `${d.rule?.name ? `${d.rule.name}. ` : ''}${d.message || ''}`));
   tr.dataset.t = d['@timestamp'];

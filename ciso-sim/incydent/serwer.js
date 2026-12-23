@@ -142,7 +142,7 @@ const naZywo = S => ({ ile: S.logi.length, minuta: S.logi.slice(-200).filter(l =
 // `t` z silnika skacze co KROK (15 s), `zegar` to prawdziwy czas: bez niego odliczanie na ekranie cofałoby się.
 function stan(gracz) {
   const g = gry.get(gracz), G = gracze()[gracz];
-  const baza = { gracz, soar: { login: G.login, org: G.org, adres: process.env.LO_SOAR_PUBLICZNY || '/base/' }, siem: { konto: G.org, indeks: `${G.org}-*`, adres: process.env.LO_SIEM_PUBLICZNY || null, gui: process.env.LO_SIEM_GUI || null, wzorce: g?.meta.indeksy ? [...SIEM.INDEKSY, 'alerty'] : null }, scenariusz: { tytul: scen.tytul, firma: scen.firma, wstep: scen.wstep, sciaga: scen.sciaga, poziomy: Object.entries(scen.poziomy).map(([id, p]) => ({ id, nazwa: p.nazwa, opis: p.opis })) } };
+  const baza = { gracz, soar: { login: G.login, org: G.org, adres: process.env.LO_SOAR_PUBLICZNY || '/base/' }, siem: { konto: G.org, indeks: `${G.org}-*`, adres: process.env.LO_SIEM_PUBLICZNY || null, gui: process.env.LO_SIEM_GUI || null, wzorce: g?.meta.indeksy ? [...SIEM.INDEKSY, 'alerty'] : null }, scenariusz: { tytul: scen.tytul, firma: scen.firma, wstep: scen.wstep, wprowadzenie: scen.wprowadzenie, sciaga: scen.sciaga, poziomy: Object.entries(scen.poziomy).map(([id, p]) => ({ id, nazwa: p.nazwa, opis: p.opis, na_start: p.na_start })) } };
   if (!g) return { ...baza, gra: null };
   if (!g.S.koniec) X.przesun(g.S, teraz(g.meta));
   return { ...baza, gra: { ...X.widok(g.S), zegar: Math.min(teraz(g.meta), X.LIMIT), start: g.meta.t0, sprawa: g.meta.sprawa, naZywo: naZywo(g.S), opoznienie: Object.entries(g.blad || {}).filter(([, b]) => b).map(([k]) => k) } };

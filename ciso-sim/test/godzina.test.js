@@ -334,16 +334,21 @@ test('prowadzenie: cele „za mnie" dodaje do sprawy albo tylko oznacza, bez pow
   for (let i = 0; i < 2; i++) { await SOAR.oznacz(api, '~9', { typ: 'hostname', cel: 'ZAL-FS01' }); await SOAR.oznacz(api, '~9', { typ: 'konto', cel: 'adm.x' }); }
   assert.deepEqual(ruchy, ['PATCH /api/v1/observable/~1', 'POST /api/v1/case/~9/observable']);
 });
-test('wskazówka ładuje się minutę, a kto znajdzie odpowiedź wcześniej, nic za nią nie płaci', () => {
+test('wskazówki ładują się 10 s, 15 s i coraz dłużej, a kto znajdzie odpowiedź wcześniej, nic za nią nie płaci', () => {
   const S = nowa(); X.przesun(S, 1);
   const id = X.krokTeraz(S).id, w = () => X.widok(S).krok;
   X.wykonaj(S, { op: 'wskazowka', id });
-  assert.equal(w().wskazowki.length, 0); assert.deepEqual(w().laduje, { od: 1, do: 2 }); assert.equal(w().zostaje, 1);
+  assert.equal(w().wskazowki.length, 0); assert.deepEqual(w().laduje, { od: 1, do: 1 + 10 / 60 }); assert.equal(w().zostaje, 1);
   assert.throws(() => X.wykonaj(S, { op: 'wskazowka', id }), e => e.odmowa);
-  X.przesun(S, 2); assert.equal(w().wskazowki.length, 1); assert.equal(w().laduje, null); assert.ok(w().zostaje < 1);
-  X.wykonaj(S, { op: 'wskazowka', id }); X.przesun(S, 2.5);
+  X.przesun(S, 1.16); assert.equal(w().wskazowki.length, 0);
+  // Silnik zmienia świat co 15 s, ale wskazówka dochodzi dokładnie po 10 s, a nie na najbliższym kroku.
+  X.przesun(S, 1.17); assert.equal(w().wskazowki.length, 1); assert.equal(w().laduje, null); assert.ok(w().zostaje < 1);
+  X.wykonaj(S, { op: 'wskazowka', id }); assert.ok(Math.abs(w().laduje.do - w().laduje.od - 0.25) < 1e-9); X.przesun(S, 1.3);
   X.wykonaj(S, { op: 'ustalenie', id: 'konto', odpowiedz: S.dane.adm });
   X.przesun(S, 5); assert.equal(S.wskazowki[id], 1, 'druga nie doszła, bo krok był już zrobiony');
+  const c = scen.poziomy.podstawowy.czas_wskazowki; for (let i = 1; i < c.length; i++) assert.ok(c[i] > c[i - 1]);
+  assert.ok(c.length >= Math.max(...scen.prowadzenie.map(k => k.wskazowki.length)));
+  assert.deepEqual(X.widok(X.odtworz({ poziom: 'podstawowy', seed: 'x' }, scen, JSON.parse(JSON.stringify(S.ops)), 5)), X.widok(S));
   const { prowadz } = require('../incydent/proba'), { S: B } = prowadz('czeka', 1, 'podstawowy', true);
   assert.ok(B.koniec.obrona >= 75, `same wskazówki: ${B.koniec.obrona}`); assert.equal(B.koniec.wynik, 0);
   assert.deepEqual(X.widok(X.odtworz({ poziom: 'podstawowy', seed: 'czeka' }, scen, B.ops, 60)), X.widok(B));
@@ -403,4 +408,30 @@ test('procedura: nazwy zadań jak w SOAR-ze, wszystkie playbooki, nic z tego ata
   assert.deepEqual([...html.matchAll(/data-pb>([^<]+)</g)].map(m => m[1]).sort(), Object.values(scen.playbooki).map(p => p.nazwa).sort());
   for (const z of ZIARNA) for (const [k, v] of Object.entries(nowa('podstawowy', z).dane)) for (const x of [v].flat()) assert.ok(!html.includes(x), `zdradza ${k}`);
   assert.ok(!/ZAL-|10\.20\.|style=|<script>/.test(html));
+});
+test('okienko: połowa roboty mówi, co zostało i co zauważył napastnik, całość jest zielona', () => {
+  for (const z of ZIARNA) {
+    const S = nowa('podstawowy', z), pb = (id, ...cele) => { const n = S.relacje.length; X.wykonaj(S, { op: 'playbook', id, cele }); X.przesun(S, S.t + 2.25); assert.equal(S.relacje.length, n + 1, 'cele uruchomione razem to jedno okienko'); return S.relacje.at(-1); };
+    X.przesun(S, 1);
+    let r = pb('blokada-konta', S.dane.adm); assert.equal(r.rodzaj, 'czesc'); assert.match(r.zostalo, /VPN/);
+    r = pb('blokada-konta', 't.kos'); assert.match(r.napastnik, /^Nic\./); assert.equal(r.rodzaj, 'czesc');
+    r = pb('izolacja-hosta', 'ZAL-FS01'); assert.equal(r.rodzaj, 'czesc'); assert.match(r.napastnik, /spieszyć/); assert.match(r.zostalo, /drugi komputer/); assert.ok(S.sploszony !== null);
+    for (const k of ['stacja', 'dostawca', 'c2a', 'ip_vpn']) assert.ok(!JSON.stringify(S.relacje).includes(S.dane[k]), `okienko zdradza ${k}`);
+    r = pb('blokada-konta', S.dane.dostawca); assert.equal(r.rodzaj, 'dobrze');
+    r = pb('izolacja-hosta', S.dane.stacja); assert.equal(r.rodzaj, 'dobrze'); assert.equal(r.zostalo, null);
+  }
+  const Z = nowa('zaawansowany'); X.przesun(Z, 1); X.wykonaj(Z, { op: 'playbook', id: 'izolacja-hosta', cele: ['ZAL-FS01'] }); X.przesun(Z, 3);
+  assert.equal(Z.relacje[0].napastnik, null); assert.ok(!Z.relacje[0].zostalo, 'na zaawansowanym gracz sam ustala, ile wejść zostało');
+});
+test('wprowadzenie i nazwy komputerów: historia nie zdradza ataku, a drugi krok to jedno zapytanie i jeden wpis', () => {
+  const html = require('fs').readFileSync(require('path').join(__dirname, '../incydent/public/index.html'), 'utf8');
+  for (const s of scen.wprowadzenie.sceny) assert.ok(html.includes(`id="s-${s.rys}"`), s.rys);
+  for (const z of ZIARNA) {
+    const S = nowa('podstawowy', z), tekst = JSON.stringify([scen.wprowadzenie, scen.wstep, scen.poziomy]);
+    for (const [k, v] of Object.entries(S.dane)) for (const x of [v].flat()) assert.ok(!tekst.includes(x), k);
+    const w = S.logi.filter(l => l.host?.name === 'ZAL-FS01' && l.event.code === '4624' && l.user.name === S.dane.adm);
+    assert.equal(w.length, 1); assert.equal(w[0].source.domain, S.dane.stacja); assert.ok(w[0].message.includes(S.dane.stacja));
+    assert.ok(new Set(S.logi.filter(l => l.source?.domain).map(l => l.source.domain)).size > 5, 'nazwę mają wszystkie logowania, nie tylko obce');
+    assert.ok(!nowa('zaawansowany', z).logi.some(l => l.source?.domain));
+  }
 });

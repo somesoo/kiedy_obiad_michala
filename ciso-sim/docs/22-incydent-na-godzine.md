@@ -44,9 +44,16 @@ punkty jak wskazówka przewodnika, bo mówi to samo i inaczej byłby darmowym ob
 ### Prowadzenie za rękę (tylko poziom podstawowy)
 
 Z boku ekranu, tam gdzie w samouczku, jest zawsze **jeden bieżący krok**: co się stało, dlaczego to ważne i co zrobić.
-Każde kliknięcie zamawia dokładniejszą wskazówkę. **Ładuje się minutę** (`czas_wskazowki`), a w tym czasie warto szukać samemu:
-kto znajdzie odpowiedź wcześniej, nic nie płaci. Bez tego klikanie do gotowca było najszybszą drogą przez cały incydent
-(pierwsza próba na żywo: wszystko zrobione w 23 minuty). Kolejne wskazówki:
+Każde kliknięcie zamawia dokładniejszą wskazówkę. Pierwsza ładuje się **10 s**, druga **15 s**, a kolejne 30, 60 i 90 s
+(`czas_wskazowki`): prosta podpowiedź ma przyjść od razu, a gotowe rozwiązanie dopiero po chwili. W tym czasie warto szukać samemu,
+bo kto znajdzie odpowiedź wcześniej, nic nie płaci. Dawniej każda ładowała się minutę i na prostą podpowiedź czekało się za długo.
+Klikanie do gotowca jest przez to szybsze niż dawniej, ale nadal daje 0 punktów.
+
+Wskazówki są pisane dla kogoś, kto **nie pracuje w SOC**: mówią, co kliknąć i w której kolumnie patrzeć, a obce słowa wyjaśniają od razu.
+Nazwy pól są tylko w samych zapytaniach. Drugi krok („z którego komputera wszedł") jest na podstawowym jednym zapytaniem: wpis
+o logowaniu podaje tam nazwę komputera (`nazwy_zrodel`), a nie sam adres. Na zaawansowanym nadal trzeba sprawdzić, czyj to adres.
+
+Kolejne wskazówki:
 
 1. **kierunek**: czego i gdzie szukać;
 2. **zapytanie** do wklejenia w SIEM-ie;
@@ -71,7 +78,7 @@ wskazówka kosztuje dwa razy tyle co poprzednia, a wszystkie razem całą pulę:
 | 4 | 0% | – | – |
 
 Samodzielność to średnia z kroków, które gracz zrobił albo podejrzał. Kto tylko klika wskazówki do końca, ma więc 0, także
-gdy skończy przed czasem, choć szpital zwykle uratuje (obrona 83–95, gdy na każdą wskazówkę czeka do końca; `incydent/proba.js`).
+gdy skończy przed czasem, choć szpital zwykle uratuje (obrona ok. 100, gdy na każdą wskazówkę czeka do końca; `incydent/proba.js`).
 Ekran pokazuje cenę przed kliknięciem, a ekran końcowy obie liczby osobno. Na zaawansowanym wynik = obrona. Treść: `scenariusze/S02-prowadzenie.godzina.js`.
 
 **Ściągi** wysuwają się z prawej krawędzi na obu poziomach i nic nie kosztują. SIEM: gotowe zapytania do przerobienia, składnia,
@@ -83,6 +90,16 @@ W samym SOAR-ze ściągi nie ma, bo to cudzy ekran: zostaje w karcie gry.
 
 Przewodnik obwodzi na żółto pole bieżącego kroku (SIEM, telefon albo SOAR), ale **niczego nie chowa**. Wersja, która
 pokazywała tylko jedno pole naraz, odpadła po próbie: bez całej sytuacji na ekranie gra traciła sens.
+
+### Wprowadzenie i okienka
+
+Przed startem, na obu poziomach, jest **wprowadzenie**: cztery obrazki z historią (szpital jako budynek, hasła jako klucze) i trzy narzędzia
+jednym zdaniem. Zegar jeszcze stoi. Treść: `wprowadzenie` i `na_start` w scenariuszu; mówi tyle, ile sam alarm.
+
+**Okienko na środku** pojawia się, gdy skutek naprawdę zajdzie: dobra odpowiedź, zakończona rozmowa, wynik z SOAR-a. Zielone znaczy
+„załatwione". Złote pojawia się na podstawowym, gdy napastnikowi coś jeszcze zostało, np. po odcięciu jednego z dwóch komputerów, i mówi,
+**co się zmieniło, co zauważył napastnik i co mu zostało**. Zdania biorą się ze stanu silnika (`poPlaybooku`). Na zaawansowanym jest tylko sam skutek,
+bo ustalenie, ile wejść zostało, należy tam do gracza. Okienko nie blokuje gry; krótkie znika po 7 s.
 
 ### Co i kiedy się pojawia
 
@@ -120,7 +137,7 @@ zdradza o właściwym ataku. Ćwiczenie samo zamyka się po godzinie.
 
 1. W `/lo/` kliknij „Zarejestruj się", wybierz nazwę i hasło **tylko do tej gry**. Konto tworzy się 1–2 minuty
    (gdy prowadzący zatwierdza zgłoszenia, dopiero po jego zgodzie), a potem gra otwiera się sama. To samo hasło działa w SOAR-ze (`/base/`) i w SIEM-ie.
-2. Wybierz poziom. Zegar rusza od razu i nie da się go zatrzymać.
+2. Wybierz poziom i przeczytaj wprowadzenie. Zegar rusza po „Zaczynam dyżur" i nie da się go zatrzymać.
 3. Alert w SOAR-ze mówi, od czego zacząć. Szukaj dalej w swoich indeksach `lo-<gracz>-*`.
 4. Żeby coś odciąć: dodaj do sprawy obserwablę, **zaznacz ją jako IOC**, a potem w zadaniu
    (np. „Izolacja hosta") uruchom responder `RunWorkflow`. Playbook bierze na cel wszystkie obserwable

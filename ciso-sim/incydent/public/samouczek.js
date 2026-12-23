@@ -96,12 +96,12 @@ function prowadzenie(p, g) {
   const zostalo = k.id ? k.ile - k.wskazowki.length : 0;
   const procent = x => `${Math.round(x * 100)}%`;
   // Pasek zamiast przycisku: wskazówka już jedzie, a gracz widzi, ile ma czasu na własne szukanie.
-  const przycisk = !k.id || !zostalo ? null : k.laduje ? el('div', { className: 'laduje' }, el('div', {}, el('b', {}, 'Wskazówka się ładuje'), el('span', {})), el('progress', { max: 1, value: 0, 'aria-label': 'Wskazówka się ładuje' }), el('p', {}, 'Szukaj dalej. Jeśli znajdziesz wcześniej, nic nie kosztuje.')) : el('button', { className: k.wskazowki.length ? '' : 'glowny', onclick: () => ruch({ op: 'wskazowka', id: k.id }) }, zostalo === 1 ? 'Pokaż gotowe rozwiązanie' : k.wskazowki.length ? 'Pokaż dokładniej' : 'Jak to zrobić?');
+  const przycisk = !k.id || !zostalo ? null : k.laduje ? el('div', { className: 'laduje' }, el('div', {}, el('b', {}, 'Wskazówka się ładuje'), el('span', {})), el('progress', { max: 1, value: 0, 'aria-label': 'Wskazówka się ładuje' }), el('p', {}, 'Szukaj dalej. Jeśli zdążysz wcześniej, ta wskazówka nic nie kosztuje.')) : el('button', { className: k.wskazowki.length ? '' : 'glowny', onclick: () => ruch({ op: 'wskazowka', id: k.id }) }, zostalo === 1 ? 'Pokaż gotowe rozwiązanie' : k.wskazowki.length ? 'Pokaż dokładniej' : 'Jak to zrobić?');
   p.replaceChildren(...[el('p', { className: 'ktory' }, `Krok ${k.zrobione.length + (k.id ? 1 : 0)}`),
     el('h2', {}, k.id ? k.tytul : k.wszystko ? 'Zrobione wszystko, co trzeba' : 'Chwila oddechu'),
     el('p', { className: 'po-co' }, k.id ? k.po_co : k.wszystko ? 'Popatrz jeszcze chwilę, czy nikt nie próbuje wrócić. Jeśli jest spokój, kliknij „Zakończ fazę ostrą" i zobacz, co naprawdę się stało.' : 'Na teraz nie ma nic pilnego. Kolejny krok pojawi się tu sam.'),
     k.id && el('ol', { className: 'wskazowki', 'aria-live': 'polite' }, ...k.wskazowki.map(wsk)),
-    k.id && el('p', { className: 'cena' }, k.po_nastepnej === null ? `Punkty za ten krok: ${procent(k.zostaje)}.` : `Punkty za ten krok: ${procent(k.zostaje)}. Po następnej wskazówce: ${procent(k.po_nastepnej)}. Ładuje się minutę.`),
+    k.id && el('p', { className: 'cena' }, k.po_nastepnej === null ? `Punkty za ten krok: ${procent(k.zostaje)}.` : `Punkty za ten krok: ${procent(k.zostaje)}. Po następnej wskazówce: ${procent(k.po_nastepnej)}.${k.czas_nastepnej && !k.laduje ? ` Poczekasz na nią ${Math.round(k.czas_nastepnej * 60)} s.` : ''}`),
     przycisk, k.mozna_pominac && el('button', { className: 'link', onclick: () => ruch({ op: 'pomin', id: k.id }) }, 'Zostaw to na później'),
     k.zrobione.length > 0 && el('details', { className: 'zrobione-kroki', open: zrobioneOtwarte }, el('summary', {}, 'Co już zrobione'), el('ul', {}, ...k.zrobione.map(t => el('li', {}, t))))].filter(Boolean));
   tikWskazowki();

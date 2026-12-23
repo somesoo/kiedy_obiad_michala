@@ -26,7 +26,8 @@ for (const b of document.querySelectorAll('#pytanie button')) b.onclick = () => 
 function pokaz(nazwa) {
   if (widok === nazwa) return false;
   widok = nazwa;
-  for (const id of ['logowanie', 'poczekalnia', 'gra', 'wynik']) $(`#${id}`).hidden = id !== nazwa;
+  if (nazwa !== 'gra') zamknijOkienka();
+  for (const id of ['logowanie', 'poczekalnia', 'wprowadzenie', 'gra', 'wynik']) $(`#${id}`).hidden = id !== nazwa;
   scrollTo(0, 0);
   pokazSciagi(nazwa === 'gra');
   return true;
@@ -36,7 +37,7 @@ const godzina = t => { const m = (23 * 60 + 47 + Math.floor(t)) % 1440; return `
 const ileMin = m => (m < 1 ? 'pół minuty' : `ok. ${String(m).replace('.', ',')} min`);
 
 async function ruch(dane) {
-  try { const r = await api('POST', 'ruch', dane); if (r.tekst && !['podpowiedz', 'koniec', 'wskazowka'].includes(dane.op)) dymek(r.tekst); przyjmij(r.stan); return r; }
+  try { const r = await api('POST', 'ruch', dane); if (r.tekst && !['podpowiedz', 'koniec', 'wskazowka'].includes(dane.op) && !r.zgadza) dymek(r.tekst); przyjmij(r.stan); return r; }
   catch (e) { dymek(e.message); return null; }
 }
 
@@ -44,13 +45,24 @@ function poczekalnia(s) {
   pokaz('poczekalnia');
   $('#poziomy').replaceChildren(el('section', { className: 'poziom nauka' }, el('h2', {}, 'Pierwszy raz? Samouczek'), el('p', {}, 'Próbny alarm na prawdziwych narzędziach: jeden telefon, jedno zapytanie w SIEM-ie, jeden playbook w SOAR-ze. Bez zegara i bez oceny.'),
     el('button', { onclick: () => zacznij('samouczek') }, 'Przećwicz narzędzia')), ...s.scenariusz.poziomy.map(p => el('section', { className: 'poziom' }, el('h2', {}, p.nazwa), el('p', {}, p.opis),
-    el('button', { className: 'glowny', onclick: () => zacznij(p.id) }, 'Zacznij dyżur'))));
+    el('button', { className: 'glowny', onclick: () => wprowadzenie(p) }, 'Zacznij dyżur'))));
 }
+// Historia przed startem: zegar jeszcze stoi, więc można ją spokojnie przeczytać albo opowiedzieć w sali.
+function wprowadzenie(p) {
+  const w = stan.scenariusz.wprowadzenie;
+  const rys = id => { const svg = document.createElementNS(SVG, 'svg'), use = document.createElementNS(SVG, 'use'); svg.setAttribute('viewBox', '0 0 160 90'); svg.setAttribute('aria-hidden', 'true'); use.setAttribute('href', `#s-${id}`); svg.append(use); return svg; };
+  pokaz('wprowadzenie');
+  $('#sceny').replaceChildren(...w.sceny.map(s => el('li', {}, rys(s.rys), el('div', {}, el('h2', {}, s.tytul), el('p', {}, s.tekst)))));
+  $('#narzedzia').replaceChildren(...w.narzedzia.map(n => el('li', {}, el('h3', {}, n.nazwa, el('span', {}, n.jak)), el('p', {}, n.tekst))));
+  $('#na-start').textContent = p.na_start;
+  const b = $('#zaczynam'); b.disabled = false; b.textContent = 'Zaczynam dyżur'; b.onclick = () => zacznij(p.id);
+}
+$('#do-poziomow').onclick = () => poczekalnia(stan);
 async function zacznij(poziom) {
   if (stan.gra && stan.gra.poziom !== 'samouczek' && !await zapytaj('Nowa gra czyści Twoje logi w SIEM-ie i zamyka poprzednią sprawę w SOAR-ze. Zacząć?')) return;
-  const p = document.querySelectorAll('#poziomy button'); p.forEach(b => { b.disabled = true; b.textContent = 'Przygotowuję szpital…'; });
+  const p = document.querySelectorAll('#poziomy button, #zaczynam'); p.forEach(b => { b.disabled = true; b.textContent = 'Przygotowuję szpital…'; });
   try { nowa = false; pytania = null; przyjmij(await api('POST', 'start', { poziom })); }
-  catch (e) { $('#poczekalnia .blad').textContent = e.message; poczekalnia(stan); }
+  catch (e) { poczekalnia(stan); $('#poczekalnia .blad').textContent = e.message; }
 }
 
 let pytania = null, nowa = false;
@@ -97,12 +109,37 @@ const pokoje = uslugi => uslugi.map(u => {
   return el('li', { className: `pokoj ${STANY[u.stan] ?? 'uwaga'}` }, el('div', { className: 'okno' }, svg), el('div', { className: 'podpis' }, el('span', { className: 'nazwa' }, u.nazwa), el('small', {}, u.host), el('span', { className: 'stan' }, u.stan)));
 });
 
+// ── OKIENKO NA ŚRODKU: co się udało, co się zmieniło i co zauważył napastnik ──
+// Nie blokuje gry i nie zabiera fokusu, bo zegar płynie, a gracz może właśnie coś wpisywać. Samo znika tylko wtedy,
+// gdy jest krótkie: wiadomość o tym, co zauważył napastnik, trzeba zdążyć przeczytać. Reszta czeka w kolejce.
+let relacjeDo = 0, okienka = [], okienkoT;
+function noweOkienka(g) {
+  okienka.push(...g.relacje.slice(relacjeDo)); relacjeDo = Math.max(relacjeDo, g.relacje.length);
+  if ($('#okienko').hidden) pokazOkienko(); else ileOkienek();
+}
+const ileOkienek = () => { $('#okienko button').textContent = okienka.length ? `Dalej (jeszcze ${okienka.length})` : 'Dalej'; };
+function pokazOkienko() {
+  clearTimeout(okienkoT);
+  const o = $('#okienko'), r = okienka.shift();
+  o.hidden = !r;
+  if (!r) return;
+  o.className = r.rodzaj;
+  const akapity = (tytul, l) => (l.length ? [tytul && el('h3', {}, tytul), ...l.map(t => el('p', {}, t))] : []);
+  o.querySelector('div').replaceChildren(el('h2', {}, r.tytul), ...[...akapity(r.napastnik ? 'Co się zmieniło' : null, r.co), ...akapity('Co zauważył napastnik', [r.napastnik, r.zostalo].filter(Boolean)), ...akapity(r.dalej ? 'Co dalej' : null, r.dalej ? [r.dalej] : [])].filter(Boolean));
+  ileOkienek();
+  if (!r.napastnik && !r.zostalo && r.rodzaj === 'dobrze') okienkoT = setTimeout(pokazOkienko, 7000);
+}
+function zamknijOkienka() { okienka = []; clearTimeout(okienkoT); $('#okienko').hidden = true; }
+$('#okienko button').onclick = pokazOkienko;
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#okienko').hidden && !document.querySelector('dialog[open]')) pokazOkienko(); });
+
 let odcisk = '', ileZadan = -1;
 function gra(s) {
   const g = s.gra;
   const uczy = g.poziom === 'samouczek';
   if (pokaz('gra')) {
     odcisk = ''; ileZadan = -1; sprawdzSoar();
+    relacjeDo = g.relacje.length;   // po odświeżeniu strony nie pokazujemy starych okienek od nowa
     $('#soar-login').textContent = soarTuz() ? 'Otworzy się w nowej karcie, już zalogowany.' : `Zaloguj się jako ${s.soar.login}, hasło to samo.`;
     $('#poziom').textContent = uczy ? 'Ćwiczenie' : `Poziom: ${s.scenariusz.poziomy.find(p => p.id === g.poziom).nazwa.toLowerCase()}`;
     $('#koniec').textContent = uczy ? 'Przerwij samouczek' : 'Zakończ fazę ostrą';
@@ -117,6 +154,7 @@ function gra(s) {
   ustalenia(g.ustalenia);
   przewodnik(g);
   wskazPole(g);
+  noweOkienka(g);
   // Reszta przerysowuje się tylko przy zmianie, żeby nie gubić fokusu i zaznaczenia.
   if (g.zadania.length > ileZadan && ileZadan >= 0) dymek(`Nowe zadanie w SOAR-ze: ${g.zadania.at(-1).nazwa}`);
   ileZadan = g.zadania.length;
