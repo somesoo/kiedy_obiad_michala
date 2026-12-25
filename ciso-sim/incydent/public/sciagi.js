@@ -57,10 +57,10 @@ function sciagaSoar(s, { otworz }) {
   ];
 }
 
-// Dwa uchwyty przy prawej krawędzi. Otwarta jest najwyżej jedna ściąga, żeby nie zasłoniły gry.
+// Uchwyty przy prawej krawędzi: mapa ataku, ściągi i procedura. Otwarta jest najwyżej jedna szuflada, żeby nie zasłoniły gry.
 const sciagi = new Map();
 function wlozSciage(id, nazwa, tresc, { szeroka = false } = {}) {
-  if (!$('#uchwyty')) document.body.append(el('nav', { id: 'uchwyty', 'aria-label': 'Ściągi' }));
+  if (!$('#uchwyty')) document.body.append(el('nav', { id: 'uchwyty', 'aria-label': 'Mapa i ściągi' }));
   sciagi.get(id)?.panel.remove(); sciagi.get(id)?.uchwyt.remove();
   const uchwyt = el('button', { type: 'button', 'aria-expanded': 'false', 'aria-controls': `sciaga-${id}`, onclick: () => przelaczSciage(id) }, nazwa);
   const panel = el('aside', { id: `sciaga-${id}`, className: `szuflada${szeroka ? ' szeroka' : ''}`, 'aria-label': nazwa, inert: true },
@@ -68,12 +68,19 @@ function wlozSciage(id, nazwa, tresc, { szeroka = false } = {}) {
   $('#uchwyty').append(uchwyt); document.body.append(panel);
   sciagi.set(id, { uchwyt, panel });
 }
+// Kropka na uchwycie: w zamkniętej szufladzie coś się zmieniło.
+function oznaczNowe(id, tak) {
+  const { uchwyt, panel } = sciagi.get(id), nazwa = panel.getAttribute('aria-label');
+  uchwyt.classList.toggle('nowe', tak); uchwyt.setAttribute('aria-label', tak ? `${nazwa}, są zmiany` : nazwa);
+}
 function przelaczSciage(id, otworz = !sciagi.get(id).panel.classList.contains('otwarta')) {
   for (const [k, { uchwyt, panel }] of sciagi) {
     const tak = k === id && otworz;
     panel.classList.toggle('otwarta', tak); panel.inert = !tak; uchwyt.setAttribute('aria-expanded', String(tak));
+    if (tak) oznaczNowe(k, false);
   }
   document.body.classList.toggle('ze-sciaga', otworz);
+  document.body.classList.toggle('z-mapa', otworz && id === 'mapa');
   document.body.classList.toggle('z-szeroka', otworz && sciagi.get(id).panel.classList.contains('szeroka'));
   if (otworz) sciagi.get(id).panel.querySelector('header button').focus(); else sciagi.get(id).uchwyt.focus();
 }

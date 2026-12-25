@@ -185,6 +185,30 @@ Samo znika tylko „Zadanie ruszyło" po uruchomieniu czegoś w SOAR-ze.
 **Historia kroków** to te same wpisy, od najnowszego, z godziną i punktami; każdy da się rozwinąć. Na podstawowym jest pod bieżącym krokiem
 w przewodniku, na zaawansowanym pod trzema polami, a po grze przy wyniku.
 
+### Mapa ataku
+
+W szufladzie „Mapa ataku" przy prawej krawędzi (tak jak ściągi) rysuje się przebieg ataku: początek → pierwszy komputer → skradzione konto → serwer z alarmem,
+a od niego odnogi (wyciek, serwer kopii, konto kopii, polecenie dla wszystkich komputerów, szyfrowanie, drugie wejście).
+Na każdym poziomie służy do czegoś innego (decyzja właściciela):
+
+| | Podstawowy | Zaawansowany |
+|---|---|---|
+| Czym jest | planem do odkrywania | zbiorem połączonych faktów |
+| Czego gracz nie wie | szary obszar „do zbadania", a gdy padnie pytanie, klikalne pole | nic: ani pola, ani pustego miejsca |
+| Na starcie | sześć szarych obszarów i serwer z alarmem | sam serwer z alarmem |
+| Zdarzenia (serwer kopii, zasady grup) | gdy zajdą | dopiero, gdy gracz je ustali albo cofnie |
+
+Pełna ramka to fakt, zielona: gracz już to odciął albo zablokował, czerwona: szkoda. Trafiona blokada nie dodaje pola, liczy się odpowiedź.
+
+Gdy w zamkniętej szufladzie coś dojdzie, na uchwycie pojawia się kropka, a po otwarciu nowe pola błyskają. Kliknięcie pytania zamyka szufladę
+i ustawia kursor w polu odpowiedzi. Na wąskim ekranie uchwytów nie ma, mapę otwiera link w polu SIEM-u.
+
+Mapa jest darmowa, więc nie może być podpowiedzią. Nazwy szarych obszarów to pytania, które zadaje się przy każdym takim włamaniu.
+Konto kopii, zasady grup i szyfrowanie nie mają szarego obszaru, bo mogą nie zajść. Na zaawansowanym fakty stoją zawsze obok siebie,
+żeby z dziury w układzie nie dało się odczytać, czego brakuje, i żaden alert z SOAR-a nie jest potwierdzany.
+
+Po grze na obu poziomach cały przebieg jest przy wyniku, a to, czego gracz nie ustalił, ma dopisek „nie ustalono". Treść: `scenariusze/S02-mapa.godzina.js`.
+
 **Po wdrożeniu otwarta karta sama wczytuje nową wersję** (`x-lo-wersja` w odpowiedziach, `<meta name="wersja">` w stronie).
 
 ### Co i kiedy się pojawia

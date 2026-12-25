@@ -474,6 +474,7 @@ function widok(S) {
     zadania: S.zadaniaSoar.map(z => ({ t: z.t, nazwa: S.scen.zadania[z.id].nazwa || S.scen.playbooki[z.id].nazwa })),
     relacje: S.koniec ? S.relacje.filter(r => r.t <= S.koniec.t) : S.relacje,   // reszta godziny toczyła się już bez gracza
     odlozone: S.koniec ? [] : naTeraz(S).filter(k => S.pominiete.has(k.id) && k !== krokTeraz(S)).map(k => k.tytul),
+    mapa: S.scen.mapa?.(S) ?? null,
     liczniki: { logi: S.logi.length, alerty: S.alerty.length },
     koniec: S.koniec, krok: S.koniec ? null : widokKroku(S),
   };

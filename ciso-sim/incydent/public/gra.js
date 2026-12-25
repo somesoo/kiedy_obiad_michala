@@ -168,6 +168,33 @@ function rysujHistorie(g) {
   historia.replaceChildren(el('h2', {}, `Historia kroków${wpisy.length ? ` (${wpisy.length})` : ''}`), ...trwa, ...wpisy, ...(g.odlozone.length ? [el('p', { className: 'odlozone' }, `Na później: ${g.odlozone.join(', ')}`)] : []), ...(trwa.length || wpisy.length ? [] : [el('p', { className: 'odlozone' }, 'Tu pojawi się wszystko, co zrobisz.')]));
 }
 
+// ── MAPA ATAKU: co już wiadomo, a czego brakuje ──
+// Co na niej jest, decyduje serwer (scenariusze/*-mapa.godzina.js), więc tu nie ma czego podejrzeć.
+// Leży w szufladzie obok ściąg, a element jest jeden na całą stronę: szuflada powstaje od nowa z każdą grą.
+let mapaOdcisk = '', mapaByla = null;
+const mapaEl = el('section', { id: 'mapa' }, el('p', { className: 'opis' }), el('ol', {}));
+// Podświetlenie ma błysnąć raz, a nie przy każdym otwarciu szuflady.
+mapaEl.addEventListener('animationend', e => e.target.parentElement.classList.remove('swieze'));
+const poleMapy = (p, nowe) => {
+  const dopisek = p.dopisek || (p.pytanie ? 'szukaj odpowiedzi' : p.stan === 'obszar' && 'do zbadania');
+  const tresc = [el('span', {}, p.nazwa), p.stan !== 'obszar' && el('b', {}, p.tresc ?? '?'), dopisek && el('small', {}, dopisek)].filter(Boolean);
+  const li = el('li', { className: `${p.stan}${p.strzalka ? ` z-${p.strzalka}` : ''}${p.ciag ? ' ciag' : ''}${nowe ? ' swieze' : ''}` },
+    p.pytanie ? el('button', { type: 'button', onclick: () => { przelaczSciage('mapa', false); otworzPytanie(p.pytanie); $(`#u-${p.pytanie}`)?.focus(); } }, ...tresc) : el('div', {}, ...tresc));
+  li.style.setProperty('--k', p.k); li.style.setProperty('--w', p.w);
+  return li;
+};
+function rysujMape(g) {
+  const m = mapaEl, o = JSON.stringify([stan.gra.start, g.mapa]), { uchwyt, panel } = sciagi.get('mapa'); uchwyt.hidden = $('#p-mapa').hidden = !g.mapa;
+  if (!g.mapa || o === mapaOdcisk) return;
+  mapaOdcisk = o;
+  const szare = g.mapa.some(p => ['obszar', 'szukane'].includes(p.stan)), klucz = p => `${p.id}|${p.stan}`, fokus = m.contains(document.activeElement);
+  m.querySelector('.opis').textContent = szare ? 'Szare obszary są jeszcze do zbadania. Gdy pojawi się w nich pytanie, kliknij je, żeby wpisać odpowiedź.' : 'Tu łączą się fakty, które już znasz.';
+  m.querySelector('ol').replaceChildren(...g.mapa.map(p => poleMapy(p, mapaByla && !mapaByla.has(klucz(p)))));
+  if (fokus) m.querySelector('button')?.focus();
+  if (mapaByla && !panel.classList.contains('otwarta')) return oznaczNowe('mapa', true);   // `mapaByla` czeka: po otwarciu ma błysnąć wszystko, co doszło
+  mapaByla = new Set(g.mapa.map(klucz));
+}
+
 function rysujCzat(l) {
   const c = $('#czat'); c.hidden = !l.length;
   if (c.hidden || c.dataset.ile === `${stan.gra.start}|${l.length}`) return;
@@ -180,11 +207,12 @@ function gra(s) {
   const g = s.gra;
   const uczy = g.poziom === 'samouczek';
   if (pokaz('gra')) {
-    odcisk = ''; ileZadan = -1; historiaOdcisk = ''; historia.replaceChildren(); sprawdzSoar();
+    odcisk = ''; ileZadan = -1; historiaOdcisk = ''; historia.replaceChildren(); mapaOdcisk = ''; mapaByla = null; sprawdzSoar();
     relacjeDo = g.relacje.length;   // po odświeżeniu strony nie pokazujemy starych okienek od nowa
     $('#soar-login').textContent = soarTuz() ? 'Otworzy się w nowej karcie, już zalogowany.' : `Zaloguj się jako ${s.soar.login}, hasło to samo.`;
     $('#poziom').textContent = uczy ? 'Ćwiczenie' : `Poziom: ${s.scenariusz.poziomy.find(p => p.id === g.poziom).nazwa.toLowerCase()}`;
     $('#koniec').textContent = uczy ? 'Przerwij samouczek' : 'Zakończ dyżur';
+    wlozSciage('mapa', 'Mapa ataku', [mapaEl], { szeroka: true });
     wlozSciage('siem', 'Ściąga: SIEM', sciagaSiem(s.scenariusz.sciaga, { kup: async i => (await ruch({ op: 'zapytanie', id: i }))?.zapytanie, wzorce: s.siem.wzorce && s.siem.wzorce.map(w => `${s.siem.przedrostek}-${w}*`), szukaj: otworzSiem, dodatek: zTerminala('host.name:"ZAL-HIS01" AND event.code:"4624"') }));
     wlozSciage('soar', 'Ściąga: SOAR', sciagaSoar(s.scenariusz.sciaga, { otworz: otworzSoar }));
     wlozProcedure().then(jest => { $('#p-procedura').hidden = !jest; });
@@ -195,7 +223,7 @@ function gra(s) {
   $('#opoznienie').textContent = g.opoznienie.length ? `${g.opoznienie.map(k => k.toUpperCase()).join(' i ')} chwilowo nie odpowiada. Nic nie zginie: dane dojdą, gdy wróci.` : '';
   ustalenia(g.ustalenia);
   przewodnik(g);
-  rysujHistorie(g);
+  rysujHistorie(g); rysujMape(g);
   $('#historia-tu').hidden = !!g.krok || uczy;
   if (!g.krok && !uczy && historia.parentNode !== $('#historia-tu')) $('#historia-tu').append(historia);
   wskazPole(g);
@@ -308,6 +336,7 @@ function wynik(s) {
         el('div', { className: 'co-dalej' }, el('button', { type: 'button', onclick: () => otworzSiem() }, 'Przejrzyj logi w SIEM-ie'), el('button', { type: 'button', onclick: () => otworzSoar() }, 'Przejrzyj sprawę w SOAR-ze'))),
       el('dl', {}, ...Object.entries(k.skutki).flatMap(([a, b]) => [el('dt', {}, a), el('dd', {}, b)]))),
     el('section', { className: 'szpital', 'aria-label': 'Szpital na koniec' }, el('ul', { className: 'budynek' }, ...pokoje(s.gra.uslugi))),
+    s.gra.mapa && el('section', { className: 'mapa' }, el('h2', {}, 'Mapa ataku'), el('p', { className: 'opis' }, s.gra.mapa.some(p => p.stan === 'pominiete') ? 'Przerywaną ramkę mają pola, do których nie udało się dojść w czasie gry.' : 'Cały przebieg ustalony w czasie gry.'), el('ol', {}, ...s.gra.mapa.map(p => poleMapy(p, false)))),
     el('div', { className: 'dwie' },
       el('section', {}, el('h2', {}, 'Co zadecydowało'), el('ul', { className: 'zasady' }, ...k.zasady.filter(z => z.czesc !== null).map(z => { const [kl, tx] = ocena(z); return el('li', { className: kl }, el('span', { className: 'ocena' }, tx), el('div', {}, el('b', {}, z.tytul), el('p', {}, z.dlaczego))); }), ...(k.kary || []).map(x => el('li', { className: x.zwrot ? 'czesc' : 'nie' }, el('span', { className: 'ocena' }, `−${ulamek(x.pkt - x.zwrot)} pkt`), el('div', {}, el('b', {}, x.tekst), el('p', {}, x.zwrot ? 'Blokada szybko cofnięta, więc połowa kary wraca.' : `Stało się to o ${godzina(x.t)}.`)))))),
       el('section', {}, el('h2', {}, 'Twoje kroki'), el('div', { className: 'historia' }, ...wpisyHistorii(s.gra).reverse().map(wierszHistorii)), el('h2', {}, 'Co naprawdę się stało'), el('ol', { className: 'prawda' }, ...k.debrief.prawda.map(x => el('li', {}, x))),
@@ -370,6 +399,7 @@ const wyslijFormularz = (id, sciezka) => { $(id).onsubmit = async e => {
 wyslijFormularz('#f-login', 'login'); wyslijFormularz('#f-rejestracja', 'rejestracja');
 $('#do-siem').onclick = $('#tasma-siem').onclick = () => otworzSiem();
 $('#pomoc-procedura').onclick = () => przelaczSciage('procedura', true);
+$('#do-mapy').onclick = () => przelaczSciage('mapa', true);
 $('#pomoc-siem').onclick = () => przelaczSciage('siem', true);
 $('#pomoc-soar').onclick = () => przelaczSciage('soar', true);
 $('#do-soara').onclick = () => otworzSoar(stan.gra.krok ? 'tasks' : 'observables');

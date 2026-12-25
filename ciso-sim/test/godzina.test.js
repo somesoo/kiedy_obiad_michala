@@ -373,6 +373,65 @@ test('cofnięcie blokady bierze ze sprawy tylko cele bez znacznika IOC', async (
   assert.deepEqual(await SOAR.cele(api, '~1', scen.playbooki['izolacja-hosta']), ['ZAL-FS01']);
 });
 
+// Pliki frontu dzielą globalne nazwy: użycie nazwy z późniejszego pliku już przy wczytaniu kładzie cały ekran gry.
+test('skrypty ekranu gry i SIEM-u wczytują się w swojej kolejności bez błędu', () => {
+  const fs = require('node:fs'), vm = require('node:vm'), P = require('node:path').join(__dirname, '../incydent/public/');
+  const atrapa = () => new Proxy(function () {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => '' : k === Symbol.iterator ? [][Symbol.iterator] : atrapa()), set: () => true, apply: () => atrapa(), construct: () => atrapa() });
+  for (const strona of ['index.html', 'siem.html']) {
+    const swiat = vm.createContext(Object.fromEntries(['document', 'window', 'location', 'localStorage', 'Worker', 'addEventListener', 'setInterval', 'setTimeout', 'clearTimeout', 'fetch', 'performance', 'navigator', 'scrollTo', 'history'].map(k => [k, atrapa()])));
+    for (const [, f] of fs.readFileSync(P + strona, 'utf8').matchAll(/<script src="([^"]+)"/g)) assert.doesNotThrow(() => vm.runInContext(fs.readFileSync(P + f, 'utf8'), swiat, { filename: f }), `${strona}: ${f}`);
+  }
+});
+// ── MAPA ATAKU ──
+const mapa = S => Object.fromEntries(X.widok(S).mapa.map(p => [p.id, p]));
+const SEKRETY = S => [S.dane.adm, S.dane.svc, S.dane.stacja, S.poczatek, S.dane.c2b, S.wejscia[0].konto, S.wejscia[0].ip];
+test('mapa na podstawowym: szare obszary od startu, bez odpowiedzi i bez zdarzeń, które jeszcze nie zaszły', () => {
+  const S = nowa(), stany = () => Object.fromEntries(X.widok(S).mapa.map(p => [p.id, p.stan]));
+  assert.deepEqual(stany(), { poczatek: 'obszar', stacja: 'obszar', konto: 'szukane', serwer: 'znane', wyciek: 'obszar', kopie: 'obszar', furtka: 'obszar' });
+  for (let t = 0; t < 60; t += 0.5) {
+    X.przesun(S, t); const w = X.widok(S), pytania = new Set(w.ustalenia.map(u => u.id));
+    for (const p of w.mapa) {
+      if (p.stan === 'obszar') assert.ok(p.nazwa && p.tresc === null && p.pytanie === null && !pytania.has(p.id === 'poczatek' ? 'zalacznik' : p.id), p.id);
+      if (p.stan === 'szukane') assert.ok(p.tresc === null && pytania.has(p.pytanie), p.id);
+      assert.notEqual(p.stan, 'pominiete');
+    }
+    const s = stany(); assert.equal('gpo' in s, !!S.gpo); assert.equal('szyfrowanie' in s, S.zaszyfrowane.size > 0); assert.equal(s.kopie === 'obszar', !S.bck); assert.equal('uslugowe' in s, pytania.has('uslugowe'));
+    const e = JSON.stringify(w.mapa); for (const x of SEKRETY(S)) assert.ok(!e.includes(x), x);
+  }
+  const K = nowa(); X.przesun(K, 1); X.wykonaj(K, pb('odlacz-kopie')); X.przesun(K, 4); assert.equal(mapa(K).kopie.stan, 'zamkniete');
+});
+test('mapa na zaawansowanym: same fakty, połączone, bez luk i bez potwierdzania alertów', () => {
+  const pytania = { konto: S => S.dane.adm, stacja: S => S.dane.stacja, zalacznik: S => S.poczatek, wyciek: S => S.dane.c2b, uslugowe: S => S.dane.svc, furtka: S => S.wejscia[0].konto }, ids = Object.keys(pytania);
+  for (const w of WERSJE) {
+    const B = trudna(w);
+    for (let t = 0; t < 60; t += 0.5) { X.przesun(B, t); const m = X.widok(B).mapa; assert.deepEqual(m.map(p => p.id), B.zaszyfrowane.size ? ['serwer', 'szyfrowanie'] : ['serwer']); assert.ok(m.every(p => !p.pytanie)); }
+    // Każdy możliwy zestaw ustaleń: pola nie nachodzą na siebie, a strzałka zawsze ma skąd wychodzić.
+    for (let maska = 0; maska < 64; maska++) {
+      const S = trudna(w); X.przesun(S, 16); const zna = ids.filter((_, i) => maska >> i & 1);
+      for (const id of zna) X.wykonaj(S, { op: 'ustalenie', id, odpowiedz: pytania[id](S) });
+      const m = X.widok(S).mapa, na = (k, r) => m.find(p => p.k === k && p.w === r);
+      assert.equal(new Set(m.map(p => `${p.k},${p.w}`)).size, m.length, zna.join());
+      assert.deepEqual(m.map(p => p.id).sort(), ['serwer', ...zna.map(id => (id === 'zalacznik' ? 'poczatek' : id)), ...(zna.includes('uslugowe') ? ['kopie'] : [])].sort());
+      for (const p of m) {
+        assert.ok(['znane', 'zamkniete'].includes(p.stan));
+        if (p.strzalka) assert.ok(p.strzalka === 'lewo' ? na(p.k - 1, p.w) : p.strzalka === 'gora' ? na(p.k, p.w - 1) : na(p.k + 1, p.w), `${p.id}: ${zna}`);
+        if (p.w > 1) assert.ok(m.some(x => x.w === p.w - 1), 'pusty wiersz zdradza lukę');
+      }
+    }
+  }
+});
+test('mapa ataku: odpowiedź zapala pole, blokada je zamyka, a po grze luki wypełnia prawda', () => {
+  for (const w of WERSJE) {
+    const S = trudna(w); X.przesun(S, 1); X.wykonaj(S, { op: 'ustalenie', id: 'konto', odpowiedz: `ZALESIE\\${S.dane.adm}` });
+    assert.equal(mapa(S).konto.stan, 'znane'); assert.ok(!mapa(S).stacja);
+    X.wykonaj(S, pb('blokada-konta', S.dane.adm)); X.wykonaj(S, pb('izolacja-hosta', S.dane.stacja, S.serwer)); X.przesun(S, 2.25);
+    assert.equal(mapa(S).konto.stan, 'zamkniete'); assert.equal(mapa(S).serwer.stan, 'zamkniete'); assert.ok(!mapa(S).stacja, 'trafiona blokada nie zdradza odpowiedzi');
+    X.wykonaj(S, { op: 'koniec' });
+    assert.equal(mapa(S).konto.stan, 'zamkniete'); assert.deepEqual([mapa(S).stacja.stan, mapa(S).stacja.tresc], ['pominiete', S.dane.stacja]); assert.equal(mapa(S).poczatek.tresc, S.poczatek);
+    const T = trudna(w); graj(T, scen.automaty.wzorcowo(T)); assert.ok(!X.widok(T).mapa.some(p => ['obszar', 'szukane'].includes(p.stan)));
+    for (const id of ['poczatek', 'stacja', 'konto', 'wyciek', 'furtka']) assert.notEqual(mapa(T)[id].stan, 'pominiete', id);
+  }
+});
 const samouczek = require('../scenariusze/S02-samouczek.godzina');
 test('samouczek: da się przejść, bez IOC mówi, co poprawić, odtwarza się i nie ma oceny', () => {
   const S = X.nowy({ poziom: 'samouczek', seed: 'nauka' }, samouczek);

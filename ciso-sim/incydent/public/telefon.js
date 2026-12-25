@@ -6,7 +6,8 @@ const tytulKarty = document.title;
 const budzik = new Worker('budzik.js');
 const coTrzySekundy = f => { let n = 0; budzik.addEventListener('message', () => { if (++n % 3 === 0) f(); }); };
 let miga = null, faza = false;   // [tytuł, drugi tytuł] na zmianę
-const ikona = document.head.appendChild(el('link', { rel: 'icon', href: 'logo.png' }));
+// Bez `el`: ten plik wczytuje się przed gra.js i siem.js, które je definiują, a wyjątek tutaj kładzie cały ekran gry.
+const ikona = document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'icon', href: 'logo.png' }));
 function mignij() { faza = !faza; document.title = miga ? miga[faza ? 0 : 1] : tytulKarty; ikona.href = miga && faza ? 'dzwoni.svg' : 'logo.png'; }
 budzik.addEventListener('message', () => { if (miga) mignij(); });
 
