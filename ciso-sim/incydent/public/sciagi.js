@@ -8,10 +8,14 @@
 const rysunekSoar = zadanie => el('ol', { className: 'klik' },
   el('li', {}, el('p', {}, 'Przewiń do listy zadań. W tym wierszu kliknij ', el('b', {}, 'ostatnią ikonę, zębatkę'), ':'),
     el('div', { className: 'mak wiersz' }, el('b', {}, zadanie), el('span', { className: 'ik' }, '✕'), el('span', { className: 'ik' }, '▶'), el('span', { className: 'ik tu' }, '⚙'))),
-  el('li', {}, el('p', {}, 'Z prawej wysunie się panel. Kliknij nazwę:'), el('div', { className: 'mak' }, el('span', { className: 'tu' }, 'RunWorkflow_1_1'))),
+  el('li', {}, el('p', {}, 'Z prawej wysunie się panel. Kliknij nazwę:'), el('div', { className: 'mak' }, el('span', { className: 'tu' }, '▶ Wykonaj zadanie'))),
   el('li', {}, el('p', {}, 'Potwierdź:'), el('div', { className: 'mak' }, el('span', {}, 'Anuluj'), el('span', { className: 'tu' }, 'Tak, uruchom'))));
 
 const TYPY = { hostname: 'komputer', konto: 'konto', ip: 'adres' };
+// Słowniczek typów: w SOAR-ze zostają nazwy branżowe, więc ściąga mówi, co znaczą i które zadanie na nie działa.
+// `soar` przychodzi z serwera, żeby nazwa typu nie mogła się tu rozjechać z tym, co przyjmuje gra.
+const CO_TO = { hostname: 'nazwa komputera albo serwera, np. ZAL-HIS01', konto: 'konto, czyli nazwa, którą ktoś się loguje, np. t.kos', ip: 'adres w sieci, np. 192.0.2.10' };
+const typySoar = playbooki => Object.keys(CO_TO).map(t => ({ co: CO_TO[t], pb: playbooki.filter(p => p.typ === t && p.soar) })).filter(x => x.pb.length);
 // `szukaj(q)` rusza z gotowym zapytaniem, `dodaj(q)` dokłada warunek do tego, co już wpisane.
 // Na zaawansowanym gotowe zapytanie kosztuje: `kup(i)` oddaje jego treść, a wiersz zamienia się w zwykły.
 function sciagaSiem(s, { szukaj, dodaj = szukaj, dodatek = null, wzorce = null, kup = null }) {
@@ -43,13 +47,14 @@ function sciagaSoar(s, { otworz }) {
   const krok = (tytul, ...tresc) => el('section', {}, el('h3', {}, tytul), ...tresc);
   return [
     krok('1. Zaznacz cel', el('button', { type: 'button', onclick: () => otworz('observables') }, 'Otwórz cele w SOAR-ze'),
-      el('p', {}, 'W zakładce ', el('b', {}, 'Observables'), ' kliknij komputer, konto albo adres i zaznacz gwiazdkę przy ', el('b', {}, '„Jest IOC"'), '. Zadanie zadziała na wszystko, co ma gwiazdkę i pasuje typem.'),
-      el('p', {}, 'Nie ma go na liście? Dodaj:'),
-      el('table', {}, ...[['komputer', 'typ hostname'], ['konto', 'typ other, tag konto'], ['adres', 'typ ip']].map(([a, b]) => el('tr', {}, el('th', {}, a), el('td', {}, b))))),
-    krok('2. Uruchom zadanie', el('button', { type: 'button', onclick: () => otworz('tasks') }, 'Otwórz zadania w SOAR-ze'), rysunekSoar('Izolacja hosta')),
+      el('p', {}, 'W zakładce ', el('b', {}, 'Observables'), ' (po polsku „Monitorowane obiekty") kliknij komputer, konto albo adres i zaznacz gwiazdkę przy ', el('b', {}, '„Jest IOC"'), ' (Is IOC). Zadanie zadziała na wszystko, co ma gwiazdkę i pasuje typem. Nie ma go na liście? Dodaj go i wybierz typ z tabeli niżej.'),
+      el('dl', { className: 'skladnia' }, el('dt', {}, 'Observable'), el('dd', {}, 'rzecz ze sprawy: komputer, konto, adres albo plik'), el('dt', {}, 'IOC'), el('dd', {}, 'ślad włamania (indicator of compromise). Gwiazdka znaczy: to jest złe, działaj na tym'))),
+    krok('Który typ do którego zadania', el('table', { className: 'typy' }, ...typySoar(s.playbooki).map(({ co, pb }) => el('tr', {}, el('th', {}, pb[0].soar), el('td', {}, co, el('ul', {}, ...pb.map(p => el('li', {}, p.nazwa))))))),
+      el('p', {}, 'Na liście w SOAR-ze jest więcej typów, ale w grze potrzebujesz tylko tych. ', el('b', {}, 'filename'), ' to nazwa pliku: ważny ślad, ale żadne zadanie na nim nie działa.')),
+    krok('2. Uruchom zadanie', el('button', { type: 'button', onclick: () => otworz('tasks') }, 'Otwórz zadania w SOAR-ze'), rysunekSoar('Odetnij komputer od sieci')),
     krok('3. Poczekaj na wynik', el('p', {}, 'Pasek postępu i wynik pojawią się w grze. Ten sam wynik jest w dzienniku zadania w SOAR-ze.')),
-    krok('Co na czym działa', el('table', {}, ...s.playbooki.map(p => el('tr', {}, el('th', {}, p.nazwa), el('td', {}, p.cel || (p.typ ? TYPY[p.typ] : 'bez celu')), el('td', {}, `${String(p.min).replace('.', ',')} min`))))),
-    s.playbooki.some(p => p.tylko) && krok('Pomyłka?', el('p', {}, 'Odcięcie zdrowego komputera albo konta kosztuje punkty. Zdejmij z niego gwiazdkę IOC i uruchom ', el('b', {}, 'Cofnięcie blokady'), '. Kto zdąży w 5 minut, odzyska połowę.'),
+    krok('Ile co trwa', el('table', {}, ...s.playbooki.map(p => el('tr', {}, el('th', {}, p.nazwa), el('td', {}, p.cel || p.soar || (p.typ ? TYPY[p.typ] : 'bez celu')), el('td', {}, `${String(p.min).replace('.', ',')}\u00a0min`))))),
+    s.playbooki.some(p => p.tylko) && krok('Pomyłka?', el('p', {}, 'Odcięcie zdrowego komputera albo konta kosztuje punkty. Zdejmij z niego gwiazdkę IOC i uruchom ', el('b', {}, 'Cofnij blokadę'), '. Kto zdąży w 5 minut, odzyska połowę.'),
       el('p', {}, 'Te osoby mają dziś dyżur i nie mogą stracić dostępu:'), el('table', {}, ...s.dyzur.map(([u, r]) => el('tr', {}, el('th', {}, u), el('td', {}, r))))),
     krok('Nie działa?', el('p', {}, el('b', {}, '„Brak celu": '), 'cel nie ma gwiazdki IOC albo ma inny typ, niż trzeba.'),
       el('p', {}, el('b', {}, '„Już obsłużone": '), 'zadanie działa tylko na nowe cele. Zaznacz kolejny.'),

@@ -107,7 +107,7 @@ async function nowaGra(gracz, poziom) {
   if (po) await SOAR.dostep(soar(G.org), G, 'analyst').catch(e => { if (po.zamknieta && po.poziom !== 'samouczek') throw e; });
   await SOAR.archiwizuj(soar(G.org));
   const wzor = { samouczek: PB.szablonSamouczka, podstawowy: PB.szablonPodstawowy }[poziom];
-  if (wzor) await soar(G.org)('POST', '/api/v1/caseTemplate', wzor(gracz), { wolno: [400] });
+  if (wzor) await SOAR.szablonSprawy(soar(G.org), wzor(gracz));
   const meta = { id: crypto.randomBytes(5).toString('hex'), gracz, login: G.login, org: G.org, poziom, seed: crypto.randomBytes(6).toString('hex'), czas_wskazowki: scenDla(poziom).poziomy[poziom].czas_wskazowki ?? 0, indeksy, ...(wersje ? { wersja: X.losujWersje(wersje, poprzednia) } : {}), t0: Date.now(), ops: [], wyslane: { logi: 0, alerty: 0, zadania: 0, cele: 0, uruchom: 0, wyniki: 0 }, sprawa: null };
   const g = { meta, S: X.nowy({ poziom, seed: meta.seed, czas_wskazowki: meta.czas_wskazowki, wersja: meta.wersja }, scenDla(poziom)) };
   skonczone.delete(gracz); gry.set(gracz, g); zapisz(g);

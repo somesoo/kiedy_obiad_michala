@@ -134,7 +134,7 @@ const KROKI = {
     proc(S, S.t, 'ZAL-BCK01', 'SYSTEM', 'rundll32.exe', `rundll32.exe C:\\Windows\\Temp\\${S.dane.dll},Start`, 'services.exe');
     S.bck = true;
     alert(S, { id: 'A2', tytul: 'Nowa usługa zdalna na serwerze kopii', waga: 3, opis: `Na ZAL-BCK01 zainstalowano usługę „${S.dane.usluga}" zaraz po zdalnym logowaniu. Ta sama nazwa usługi mogła pojawić się także gdzie indziej.`,
-      obs: [['hostname', 'ZAL-BCK01', 'host, na którym powstała usługa'], ['other', u, 'konto, które ją zainstalowało', 'konto']], szukaj: `winlog.logon.type:3 AND user.name:"${u}"` });
+      obs: [['hostname', 'ZAL-BCK01', 'komputer, na którym powstała usługa'], ['account', u, 'konto, które ją zainstalowało']], szukaj: `winlog.logon.type:3 AND user.name:"${u}"` });
     return true;
   },
   // Drugie konto: usługa kopii ma prawa administratora domeny (typowy grzech), hasło leży w pamięci serwera.
@@ -145,7 +145,7 @@ const KROKI = {
     if (S.konta.has(S.dane.svc) || odciety(S, 'ZAL-DC01')) return true;
     logon(S, S.t, 'ZAL-DC01', S.dane.svc, HOSTY['ZAL-BCK01'].ip);
     alert(S, { id: 'A4', tytul: 'Konto usługowe zalogowane na kontrolerze domeny', waga: 3, opis: `Konto ${S.dane.svc} nigdy wcześniej nie logowało się na ZAL-DC01. To konto usługi, nie człowieka.`,
-      obs: [['other', S.dane.svc, 'konto usługowe', 'konto'], ['hostname', 'ZAL-DC01', 'kontroler domeny'], ['ip', HOSTY['ZAL-BCK01'].ip, 'adres źródłowy logowania (nasz serwer)']], szukaj: `user.name:"${S.dane.svc}"` });
+      obs: [['account', S.dane.svc, 'konto usługowe'], ['hostname', 'ZAL-DC01', 'kontroler domeny'], ['ip', HOSTY['ZAL-BCK01'].ip, 'adres źródłowy logowania (nasz serwer)']], szukaj: `user.name:"${S.dane.svc}"` });
     return true;
   },
   kasowanie_kopii(S) {
@@ -163,7 +163,7 @@ const KROKI = {
     win(S, S.t, 'ZAL-DC01', 5136, 'directory-object-modified', 'success', S.dane.svc, { group: { name: S.dane.gpo } }, `Zmieniono zasadę grup „${S.dane.gpo}": zadanie zaplanowane na wszystkich komputerach domeny`);
     S.gpo = 'wdrozone';
     alert(S, { id: 'A6', tytul: 'Nowa zasada grup dla całej domeny', waga: 4, opis: `Konto ${S.dane.svc} dodało zasadę „${S.dane.gpo}", która uruchomi program na każdym komputerze w domenie.`,
-      obs: [['hostname', 'ZAL-DC01', 'kontroler domeny'], ['other', S.dane.svc, 'konto, które dodało zasadę', 'konto']], szukaj: 'event.code:"5136"' });
+      obs: [['hostname', 'ZAL-DC01', 'kontroler domeny'], ['account', S.dane.svc, 'konto, które dodało zasadę']], szukaj: 'event.code:"5136"' });
     return true;
   },
   szyfrowanie(S) { S.szyfruje = true; S.falaOd = S.t; S.nastepnaFala = S.t; return true; },
@@ -175,7 +175,7 @@ function szyfruj(S, h, jak) {
   log(S, S.t, { event: { module: 'edr', dataset: 'edr.file', action: 'mass-rename', outcome: 'success' }, host: host(S, h), process: { name: S.dane.exe }, file: { extension: 'zalock' }, message: `${h}: ${S.dane.exe} zmienił nazwy 4812 plików na *.zalock w 60 s` });
   if (S.zaszyfrowane.size === 1) {
     alert(S, { id: 'A7', tytul: 'Masowa zmiana nazw plików: szyfrowanie', waga: 4, opis: `${h} szyfruje pliki. Kolejne komputery mogą dołączyć w ciągu minut.`,
-      obs: [['hostname', h, 'pierwszy szyfrujący host'], ['filename', S.dane.exe, 'program szyfrujący']], szukaj: 'event.action:"mass-rename"' });
+      obs: [['hostname', h, 'pierwszy szyfrujący komputer'], ['filename', S.dane.exe, 'program szyfrujący']], szukaj: 'event.action:"mass-rename"' });
     wiadomosc(S, 'Drukarka na portierni', 'Wszystkie drukarki drukują tę samą kartkę: „Your files are encrypted. We have your patients. 72 hours."', 'alarm');
   }
   if (h === 'ZAL-HIS01') wiadomosc(S, 'Oddział wewnętrzny', 'HIS padł. Na ekranie jakaś kartka po angielsku. Skąd mam wziąć zlecenia leków?', 'alarm');
@@ -291,7 +291,7 @@ function tikReakcji(S) {
     S.vendor = true; S.furtkaWeszli = true;
     S.szyfruje = true; S.nastepnaFala = S.t + 8;
     if (S.pz.alert_furtki) alert(S, { id: 'A8', tytul: 'Logowanie serwisu dostawcy w nocy', waga: 3, opis: `Konto ${S.dane.dostawca} (zdalny serwis HIS) weszło przez VPN i zalogowało się na ZAL-HIS01.`,
-      obs: [['other', S.dane.dostawca, 'konto dostawcy', 'konto'], ['ip', S.dane.ip_vpn, 'adres, z którego przyszło połączenie'], ['hostname', 'ZAL-HIS01', 'serwer HIS']], szukaj: 'event.dataset:"zapora.vpn"' });
+      obs: [['account', S.dane.dostawca, 'konto dostawcy'], ['ip', S.dane.ip_vpn, 'adres, z którego przyszło połączenie'], ['hostname', 'ZAL-HIS01', 'serwer HIS']], szukaj: 'event.dataset:"zapora.vpn"' });
   }
 }
 
@@ -424,11 +424,12 @@ function codziennosc(S) {
   for (const [i, m] of ['SanDisk Ultra', 'Kingston DataTraveler', 'GOODRAM UME2', 'SanDisk Ultra', 'Verbatim'].entries()) usb(S, [-2410, -2095, -960, -610, -480][i], S.listaStacji[(i * 5 + 2) % S.listaStacji.length], PERSONEL[(i * 3 + 4) % PERSONEL.length], m);
 }
 
-// ── PLAYBOOKI (wywołuje je SOAR; cel = obserwabla oznaczona jako IOC) ──
+// ── PLAYBOOKI (wywołuje je SOAR; cel = observable oznaczone jako IOC) ──
+// Nazwa mówi zwykłym językiem, co się stanie, i jest ta sama w SOAR-ze, przewodniku, ściągach i procedurze (testy).
 const nieznany = (S, h) => (!HOSTY[h] && !S.stacje[h] ? `${h}: nie ma takiego komputera w spisie szpitala.` : S.wylaczone.has(h) ? `${h} jest wyłączony, nie ma czego dotknąć.` : null);
 const PLAYBOOKI = {
   'izolacja-hosta': {
-    nazwa: 'Izolacja hosta', typ: 'hostname', przyklad: 'np. ZAL-XXX-00', min: 1,
+    nazwa: 'Odetnij komputer od sieci', typ: 'hostname', przyklad: 'np. ZAL-XXX-00', min: 1,
     opis: 'Agent EDR odcina komputer od sieci. Komputer działa dalej (dowody w pamięci zostają), ale nikt z niego nie korzysta, także pacjenci i lekarze.',
     powod: nieznany,
     skutek(S, h, z) {
@@ -442,7 +443,7 @@ const PLAYBOOKI = {
     },
   },
   'blokada-konta': {
-    nazwa: 'Blokada konta', typ: 'konto', przyklad: 'nazwa konta, np. j.kowalski', min: 1,
+    nazwa: 'Zablokuj konto', typ: 'konto', przyklad: 'nazwa konta, np. j.kowalski', min: 1,
     opis: 'Wyłącza konto w domenie i na VPN oraz zrywa jego sesje.',
     powod: (S, u) => (S.znaneKonta.has(u) ? null : `${u}: nie ma takiego konta w domenie ZALESIE.`),
     skutek(S, u, z) {
@@ -452,9 +453,9 @@ const PLAYBOOKI = {
     },
   },
   'blokada-adresu': {
-    nazwa: 'Blokada adresu na zaporze', typ: 'ip', przyklad: 'adres zewnętrzny', min: 1,
-    opis: 'Zapora odrzuca ruch do i z podanego adresu.',
-    powod: (S, ip) => (ip.startsWith('10.20.') ? `${ip} to nasz adres wewnętrzny. Do odcięcia własnego komputera służy izolacja hosta.` : null),
+    nazwa: 'Zablokuj adres w internecie', typ: 'ip', przyklad: 'adres zewnętrzny', min: 1,
+    opis: 'Zapora odrzuca ruch do i z podanego adresu w internecie. Adresów szpitala (10.20.…) nie blokuje: do nich służy zadanie „Odetnij komputer od sieci”.',
+    powod: (S, ip) => (ip.startsWith('10.20.') ? `${ip} to nasz adres wewnętrzny. Własny komputer odcina zadanie „Odetnij komputer od sieci".` : null),
     skutek(S, ip, z) {
       S.adresy.set(ip, S.t); ukarz(S, z.id, ip);
       log(S, S.t, { event: { module: 'zapora', dataset: 'zapora.config', action: 'rule-added', outcome: 'success' }, destination: { ip }, message: `Zapora: dodano regułę DENY dla ${ip}` });
@@ -462,12 +463,12 @@ const PLAYBOOKI = {
     },
   },
   'odlacz-kopie': {
-    nazwa: 'Odłączenie repozytorium kopii', typ: null, min: 2,
+    nazwa: 'Odłącz kopie zapasowe', typ: null, min: 2,
     opis: 'Odłącza magazyn kopii od sieci i od serwera kopii. Kopie zostają, ale do odwołania nie robi się nowych.',
     skutek(S, _, z) { S.kopieOdlaczone ??= S.t; wynik(S, z.id, S.kopie ? 'Magazyn kopii odłączony. Ostatnia dobra kopia: z poprzedniej nocy.' : 'Magazyn odłączony, ale kopie były już skasowane.', S.kopie, z.zrodlo); },
   },
   'zabezpiecz-dowody': {
-    nazwa: 'Zabezpieczenie dowodów', typ: 'hostname', przyklad: 'np. ZAL-XXX-00', min: 5,
+    nazwa: 'Zabezpiecz dowody z komputera', typ: 'hostname', przyklad: 'np. ZAL-XXX-00', min: 5,
     opis: 'Zrzut pamięci i obraz dysku. Działa także na odizolowanym komputerze. Z wyłączonego pamięci już nie ma.',
     powod: nieznany,
     skutek(S, h, z) {
@@ -478,7 +479,7 @@ const PLAYBOOKI = {
     },
   },
   'usun-gpo': {
-    nazwa: 'Cofnięcie zmian w zasadach grup', typ: null, min: 2,
+    nazwa: 'Cofnij polecenie dla wszystkich komputerów', typ: null, min: 2,
     opis: 'Przywraca zasady grup z poprzedniego dnia na kontrolerze domeny.',
     powod: S => (odciety(S, 'ZAL-DC01') ? 'ZAL-DC01 jest odcięty, nie ma jak zmienić zasad.' : null),
     skutek(S, _, z) {
@@ -489,9 +490,9 @@ const PLAYBOOKI = {
       if (byla && !S.konta.has(S.dane.svc)) { g.zrobiony = null; g.t = S.t + 4; }   // kto zostawia konto, zaprasza powtórkę
     },
   },
-  // Cele to obserwable ze zdjętym znacznikiem IOC: „to jednak nie jest złe". Poprawnych blokad dzięki temu nie rusza.
+  // Cele to observables ze zdjętym znacznikiem IOC: „to jednak nie jest złe". Poprawnych blokad dzięki temu nie rusza.
   'cofnij-blokade': {
-    nazwa: 'Cofnięcie blokady', typ: null, cofa: true, tylko: 'zaawansowany', min: 1,
+    nazwa: 'Cofnij blokadę', typ: null, cofa: true, tylko: 'zaawansowany', min: 1,
     opis: 'Przywraca komputer, konto albo adres odcięty przez pomyłkę. Zdejmij z niego w sprawie znacznik IOC i uruchom to zadanie. Celów, które nadal są oznaczone jako IOC, nie rusza.',
     brak: 'Nie ma czego cofać. Zdejmij znacznik IOC z komputera, konta albo adresu, który został zablokowany, i uruchom zadanie ponownie.',
     znajdz: (S, x) => [['hostname', S.izolowane], ['konto', S.konta], ['ip', S.adresy]].map(([typ, m]) => [module.exports.normalizuj(typ, x), m]).find(([k, m]) => m.has(k))?.[0] ?? null,
@@ -509,7 +510,7 @@ const PLAYBOOKI = {
     },
   },
   'odtworz-z-kopii': {
-    nazwa: 'Odtworzenie z kopii', typ: 'hostname', przyklad: 'np. ZAL-XXX-00', min: 8,
+    nazwa: 'Odtwórz serwer z kopii', typ: 'hostname', przyklad: 'np. ZAL-XXX-00', min: 8,
     opis: 'Stawia zaszyfrowany serwer z ostatniej kopii. Obecny dysk zostaje nadpisany.',
     powod: (S, h) => nieznany(S, h) || (!S.zaszyfrowane.has(h) ? `${h} nie jest zaszyfrowany.` : !S.kopie ? 'Nie ma z czego: kopie zostały skasowane.' : null),
     skutek(S, h, z) {
@@ -752,7 +753,7 @@ module.exports = {
     historia(S);
     for (const [id, t] of [['kopie_wejscie', 5], ['konto_uslugi', 15], ['kasowanie_kopii', 24], ['gpo', 31], ['szyfrowanie', 37]]) zaplanuj(S, id, t);
     alert(S, { id: 'A1', tytul: S.pz.wersje ? `Nietypowa usługa na serwerze ${S.serwer}` : 'Nietypowa usługa na serwerze plików', waga: 2, opis: `Na ${S.serwer} zainstalowano usługę „${S.dane.usluga}" zaraz po zdalnym logowaniu. Usługa uruchomiła program z katalogu tymczasowego.`,
-      obs: [['hostname', S.serwer, 'host, na którym powstała usługa'], ['filename', S.dane.dll, 'uruchomiony plik']], szukaj: `host.name:"${S.serwer}" AND event.code:"7045"` });
+      obs: [['hostname', S.serwer, 'komputer, na którym powstała usługa'], ['filename', S.dane.dll, 'uruchomiony plik']], szukaj: `host.name:"${S.serwer}" AND event.code:"7045"` });
     wiadomosc(S, 'SIEM', S.pz.prowadzenie ? 'Alarm: ktoś zalogował się z daleka na serwer plików ZAL-FS01 i zostawił tam nieznany program.' : `Alert: nietypowa usługa na serwerze ${S.serwer} (${HOSTY[S.serwer].rola}). Szczegóły w SOAR-ze.`, 'alarm');
   },
   tik(S, dt) {
@@ -850,13 +851,13 @@ module.exports = {
 const hostF3 = S => (S.slady.has('ZAL-LAB01') ? 'ZAL-HIS01' : 'ZAL-LAB01');
 // Fałszywe alarmy (tylko poziom zaawansowany): prawdziwe zdarzenia z niewinnym wyjaśnieniem w logach.
 const FALSZYWE = [
-  { id: 'F1', t: 0.5, tytul: 'Seria nieudanych logowań', waga: 2, opis: 'Konto t.kos: 6 nieudanych logowań w 2 minuty na ZAL-DC01.', obs: [['other', 't.kos', 'konto', 'konto'], ['ip', '10.20.10.27', 'adres źródłowy']],
+  { id: 'F1', t: 0.5, tytul: 'Seria nieudanych logowań', waga: 2, opis: 'Konto t.kos: 6 nieudanych logowań w 2 minuty na ZAL-DC01.', obs: [['account', 't.kos', 'konto'], ['ip', '10.20.10.27', 'adres źródłowy']],
     logi: S => { for (let i = 0; i < 6; i++) logon(S, S.t - 0.4 + i * 0.05, 'ZAL-DC01', 't.kos', '10.20.10.27', 3, false, 'błędne hasło'); logon(S, S.t, 'ZAL-DC01', 't.kos', '10.20.10.27'); } },
   // Dwa tropy bliźniaczo podobne do prawdziwych (duży transfer, nowa usługa po zdalnym logowaniu). Każdy da się wyjaśnić:
   // to samo było w logach dwie poprzednie noce, a o informatyka można zapytać telefonem.
   { id: 'F4', t: 3, gdy: S => dziala(S, 'ZAL-BCK01') && !S.kopieOdlaczone && !S.adresy.has(ADRES_KOPII), tytul: 'Nietypowo duży transfer wychodzący', waga: 3, opis: `ZAL-BCK01 wysłał do internetu ponad 20 GB w kilka minut, na adres ${ADRES_KOPII}.`, obs: [['hostname', 'ZAL-BCK01', 'źródło transferu'], ['ip', ADRES_KOPII, 'adres docelowy']],
     logi: S => nocnaKopia(S, S.t) },
-  { id: 'F5', t: 5, gdy: S => dziala(S, 'ZAL-DC01') && dziala(S, 'ZAL-IT-01') && !S.konta.has(ADMIN) && !S.adresy.has(ADRES_ADMINA), tytul: 'Nowa usługa zdalna na kontrolerze domeny', waga: 3, opis: `Na ZAL-DC01 zainstalowano usługę „AgentMonitoringu" zaraz po zdalnym logowaniu konta ${ADMIN}, o nietypowej porze.`, obs: [['hostname', 'ZAL-DC01', 'host, na którym powstała usługa'], ['other', ADMIN, 'konto, które ją zainstalowało', 'konto']],
+  { id: 'F5', t: 5, gdy: S => dziala(S, 'ZAL-DC01') && dziala(S, 'ZAL-IT-01') && !S.konta.has(ADMIN) && !S.adresy.has(ADRES_ADMINA), tytul: 'Nowa usługa zdalna na kontrolerze domeny', waga: 3, opis: `Na ZAL-DC01 zainstalowano usługę „AgentMonitoringu" zaraz po zdalnym logowaniu konta ${ADMIN}, o nietypowej porze.`, obs: [['hostname', 'ZAL-DC01', 'komputer, na którym powstała usługa'], ['account', ADMIN, 'konto, które ją zainstalowało']],
     logi: S => adminZDomu(S, S.t) },
   { id: 'F2', t: 7, tytul: 'Skanowanie portów z sieci wewnętrznej', waga: 2, opis: '10.20.10.5 połączył się z 40 adresami w minutę.', obs: [['ip', '10.20.10.5', 'źródło skanowania']],
     logi: S => { for (let i = 0; i < 40; i++) fw(S, S.t - 0.2 + i * 0.004, '10.20.10.5', `10.20.12.${10 + i}`, 9100, 60); proc(S, S.t - 0.3, 'ZAL-IT-01', 'SYSTEM', 'inwentarz.exe', 'inwentarz.exe --drukarki --harmonogram=nocny', 'taskeng.exe'); } },

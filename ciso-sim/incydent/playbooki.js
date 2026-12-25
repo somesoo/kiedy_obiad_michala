@@ -1,10 +1,11 @@
 // ── PLAYBOOKI: workflow n8n i szablony spraw dla organizacji gracza ──
-// Zadanie w sprawie → responder RunWorkflow → router (webhook) → workflow playbooka → reżyser.
+// Zadanie w sprawie → responder „▶ Wykonaj zadanie" (RunWorkflow) → router (webhook) → workflow playbooka → reżyser.
 // Tożsamość gracza niesie klucz w nagłówku: każda organizacja ma własny, wpisany w konfiguracji
 // respondera, więc playbook jednego gracza nie ruszy incydentu drugiego.
 const crypto = require('crypto');
 const scen = require('../scenariusze/S02-piatek.godzina');
-const { szablon } = require('./soar');
+const { szablon, RESPONDER } = require('./soar');
+const { TYP_SOAR, PO_LUDZKU } = require('./silnik');
 
 const idWf = (gracz, co) => 'lo' + crypto.createHash('sha256').update(`${gracz}:${co}`).digest('hex').slice(0, 14);
 const sciezkaRoutera = gracz => `lo-${gracz}-playbook`;
@@ -15,7 +16,7 @@ function workflowy(gracz, urlGry) {
   const pb = Object.entries(scen.playbooki).map(([id, p]) => ({
     id: idWf(gracz, id), name: `LO ${p.nazwa}`,
     nodes: [
-      wezel('a0', 'Opis', 'n8n-nodes-base.stickyNote', 1, -40, { content: `## ${p.nazwa}\n${p.opis}\n\n**Cel:** ${p.cofa ? 'zablokowane obserwable, z których zdjęto znacznik IOC' : p.typ ? 'obserwable sprawy oznaczone jako IOC' : 'bez celu'}\n**Czas:** ok. ${p.min} min`, width: 520, height: 190 }, -230),
+      wezel('a0', 'Opis', 'n8n-nodes-base.stickyNote', 1, -40, { content: `## ${p.nazwa}\n${p.opis}\n\n**Cel:** ${p.cofa ? 'zablokowane observables, z których zdjęto znacznik IOC' : p.typ ? `observables typu ${TYP_SOAR[p.typ]} (${PO_LUDZKU[p.typ]}) oznaczone jako IOC` : 'bez celu'}\n**Czas:** ok. ${p.min} min`, width: 520, height: 190 }, -230),
       wezel('a1', 'Zadanie ze sprawy', 'n8n-nodes-base.executeWorkflowTrigger', 1.1, 0, { inputSource: 'passthrough' }),
       wezel('a2', p.nazwa, 'n8n-nodes-base.httpRequest', 4.2, 260, {
         method: 'POST', url: `${urlGry}/soar/playbook/${id}`, sendHeaders: true, headerParameters: { parameters: [{ name: 'Authorization', value: '={{ $json.headers.authorization }}' }] },
@@ -34,9 +35,11 @@ function workflowy(gracz, urlGry) {
   return [...pb, router];   // router na końcu: przy aktywacji playbooki muszą już istnieć
 }
 
-const JAK = 'Oznacz cel w zakładce Observables jako **IOC**, a potem w tym zadaniu uruchom responder **RunWorkflow**. Wynik pojawi się tu jako wpis.';
+// Opis zadania mówi wprost, na jaki typ działa: to jedyne miejsce, które gracz widzi w samym SOAR-ze.
+const KLIK = `kliknij zębatkę przy tym zadaniu i wybierz **${RESPONDER}**. Wynik pojawi się tu jako wpis.`;
+const jak = typ => `**Działa na:** \`${TYP_SOAR[typ]}\` (${PO_LUDZKU[typ]}) z zaznaczonym „Jest IOC”.\n\n1. W zakładce Observables otwórz cel i zaznacz „Jest IOC”. Jeśli go tam nie ma, dodaj go jako typ \`${TYP_SOAR[typ]}\`.\n2. Wróć do zadań, ${KLIK}`;
 const wspolne = { titlePrefix: '', severity: 3, tlp: 2, pap: 2, tags: ['linia-obrony', 'ransomware'] };
-const zPlaybooka = (gracz, id, group, uwaga) => { const p = scen.playbooki[id]; return { title: p.nazwa, group, workflowId: idWf(gracz, id), description: [p.opis, p.typ ? `Cel: obserwabla typu \`${p.typ === 'konto' ? 'other' : p.typ}\`. ${JAK}` : p.cofa ? 'Potem uruchom responder **RunWorkflow** w tym zadaniu.' : 'Bez celu: uruchom responder **RunWorkflow** w tym zadaniu.', uwaga].filter(Boolean).join('\n\n') }; };
+const zPlaybooka = (gracz, id, group, uwaga) => { const p = scen.playbooki[id]; return { title: p.nazwa, group, workflowId: idWf(gracz, id), description: [p.opis, p.typ ? jak(p.typ) : p.cofa ? `Potem ${KLIK}` : `**Bez celu:** nic nie zaznaczaj, tylko ${KLIK}`, uwaga].filter(Boolean).join('\n\n') }; };
 
 // Poziom podstawowy: zadania w kolejności, w jakiej powinny się czytać. `start` = są w szablonie sprawy,
 // pozostałe dokłada reżyser w chwili z `zadania` scenariusza.
@@ -45,7 +48,7 @@ function zadaniaPodstawowe(gracz) {
   const reczne = (id, group, description, title = scen.zadania[id].nazwa) => ({ id, title, group, description });
   return [
     { start: true, ...reczne('alert', '1. Rozpoznanie', 'Otwórz w SIEM-ie zapytanie z opisu alertu. Co się stało, na jakim komputerze i na jakim koncie?', 'Obejrzyj alert i potwierdź, że to nie pomyłka') },
-    reczne('slady', '1. Rozpoznanie', 'Z jakiego adresu przyszło logowanie? Czyj to komputer i co działo się na nim wcześniej? Zapisuj komputery, konta i adresy jako obserwable.'),
+    reczne('slady', '1. Rozpoznanie', 'Z jakiego adresu przyszło logowanie? Czyj to komputer i co działo się na nim wcześniej? Zapisuj w zakładce Observables komputery (`hostname`), konta (`account`) i adresy (`ip`).'),
     reczne('zakres', '2. Zakres', 'Czy te same konto, nazwa usługi albo adres występują gdzieś indziej? Kto wchodził dziś z zewnątrz? Ustalenia wpisz w Centrum incydentu.'),
     reczne('ludzie', '2. Zakres', 'Kto powinien wiedzieć już teraz? Te rozmowy prowadzisz w Centrum incydentu.'),
     { start: true, ...pb('blokada-konta', '3. Powstrzymanie', 'Zablokowane hasło przestaje działać wszędzie, a nie tylko na jednym komputerze.') },
@@ -65,6 +68,6 @@ const szablony = gracz => [{ ...wspolne, name: szablon('zaawansowany'), displayN
 // Ten i podstawowy zakłada reżyser przy starcie gry, a nie instalator: dzięki temu mają je też
 // gracze dodani, zanim powstały. Zadanie wskazuje ten sam workflow, którego gracz użyje w grze.
 const szablonSamouczka = gracz => ({ titlePrefix: '', severity: 1, tlp: 2, pap: 2, tags: ['linia-obrony', 'samouczek'], name: 'LO-samouczek', displayName: 'LO Samouczek', description: 'Próbny alarm.',
-  tasks: [{ title: scen.playbooki['izolacja-hosta'].nazwa, group: 'Ćwiczenie', order: 0, workflowId: idWf(gracz, 'izolacja-hosta'), description: `Odcina komputer od sieci. ${JAK}` }] });
+  tasks: [{ title: scen.playbooki['izolacja-hosta'].nazwa, group: 'Ćwiczenie', order: 0, workflowId: idWf(gracz, 'izolacja-hosta'), description: `Odcina komputer od sieci.\n\n${jak('hostname')}` }] });
 
 module.exports = { workflowy, szablony, szablonPodstawowy, szablonSamouczka, zadanie, sciezkaRoutera, idWf };

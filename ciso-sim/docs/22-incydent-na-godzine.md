@@ -14,9 +14,9 @@ Przed pierwszą grą jest samouczek: [`S02-samouczek.godzina.js`](../scenariusze
 | Element | Jak działa |
 |---|---|
 | Logi | prawdziwe dokumenty w Logserverze, w indeksach tylko tego gracza (`lo-<gracz>-…`). Na starcie jest historia, reszta **dochodzi w chwili, gdy się wydarza** |
-| Alerty, sprawy, zadania, obserwable | prawdziwe, w osobnej organizacji gracza w SOAR-ze |
+| Alerty, sprawy, zadania, cele (observables) | prawdziwe, w osobnej organizacji gracza w SOAR-ze |
 | Szablony spraw | `LO-dyzur-podstawowy` (trzy pierwsze zadania, kolejne dochodzą w trakcie) i `LO-ransomware-zaawansowany` (same narzędzia) |
-| Playbooki | 7 prawdziwych workflow w n8n, uruchamianych z zadania responderem RunWorkflow |
+| Playbooki | 7 prawdziwych workflow w n8n, uruchamianych z zadania przyciskiem „▶ Wykonaj zadanie" (responder RunWorkflow) |
 | Skutek playbooka | udawany: zmienia stan szpitala w grze, ale widać go w kolejnych logach i w dzienniku zadania |
 | Szpital, ludzie, napastnik | silnik gry (`incydent/silnik.js`). Adresy napastnika są z puli dokumentacyjnej, więc nic nie trafi do obcej sieci |
 
@@ -29,7 +29,7 @@ Na podstawowym incydent jest zawsze ten sam. Na zaawansowanym losuje się jedna 
 
 | | Podstawowy | Zaawansowany |
 |---|---|---|
-| Alerty | same trafiają do jednej sprawy, z obserwablami i gotowym wyszukiwaniem | surowe, osobno, w tym pięć fałszywych |
+| Alerty | same trafiają do jednej sprawy, z gotowymi celami i wyszukiwaniem | surowe, osobno, w tym pięć fałszywych |
 | Sprawa | założona | zakłada ją gracz z alertu i sam wybiera szablon |
 | Zadania | na start trzy, kolejne dochodzą, gdy stają się potrzebne; także „cofnij się po śladach" czy „powiadom ludzi" | same narzędzia, wszystkie od razu |
 | Logi na start | ok. 1800, w jednym indeksie | ok. 5200, w pięciu osobnych indeksach |
@@ -69,7 +69,7 @@ i zawiadomienia. Osobnego raportu gracz nie pisze (decyzja właściciela): dowod
 - Razem najwyżej 30. Samo odcięcie zajętego komputera nigdy nie jest karane, nawet przed dowodami: pamięć i dysk zostają.
 - Serwer kopii i jego konto można odciąć zawczasu bez kary, bo każe tak procedura.
 - Kar nie widać do końca gry, bo inaczej blokowanie na próbę zdradzałoby, co należy do napastnika. O skutku mówią ludzie: dzwoni lekarz, który nie może się zalogować.
-- Zadanie **Cofnięcie blokady** zdejmuje blokadę z celów, z których gracz zdjął znacznik IOC. W ciągu 5 minut oddaje połowę kary.
+- Zadanie **Cofnij blokadę** zdejmuje blokadę z celów, z których gracz zdjął znacznik IOC. W ciągu 5 minut oddaje połowę kary.
 - Osoby na dyżurze są w obu ściągach, żeby kara nie była pułapką.
 
 **Napastnik wraca.** Gdy straci jedno wejście, po 1,5 minuty wchodzi przez VPN na innym koncie i zostaje na kolejnym komputerze.
@@ -215,7 +215,7 @@ Po grze na obu poziomach cały przebieg jest przy wyniku, a to, czego gracz nie 
 
 Na starcie są jeden alert, jedno pytanie i dwa telefony. Reszta dochodzi z trzech powodów:
 
-- **bo coś się stało**: alert o kopiach przynosi zadanie „Odłączenie repozytorium kopii", duży transfer telefon do inspektora ochrony danych;
+- **bo coś się stało**: alert o kopiach przynosi zadanie „Odłącz kopie zapasowe", duży transfer telefon do inspektora ochrony danych;
 - **bo gracz coś ustalił**: znana stacja otwiera rozmowę z jej użytkownikiem i pytanie o drugie wejście (na zaawansowanym o początek ataku);
 - **bo minął czas**: to bezpiecznik, żeby nikt nie utknął na jednym tropie.
 
@@ -249,14 +249,31 @@ zdradza o właściwym ataku. Ćwiczenie samo zamyka się po godzinie.
    (gdy prowadzący zatwierdza zgłoszenia, dopiero po jego zgodzie), a potem gra otwiera się sama. To samo hasło działa w SOAR-ze (`/base/`) i w SIEM-ie.
 2. Wybierz poziom i przeczytaj wprowadzenie. Zegar rusza po „Zaczynam dyżur" i nie da się go zatrzymać.
 3. Alert w SOAR-ze mówi, od czego zacząć. Szukaj dalej w swoich indeksach: `lo-<gracz>-latwy-*` albo `lo-<gracz>-trudny-*`.
-4. Żeby coś odciąć: dodaj do sprawy obserwablę, **zaznacz ją jako IOC**, a potem w zadaniu
-   (np. „Izolacja hosta") uruchom responder `RunWorkflow`. Playbook bierze na cel wszystkie obserwable
-   IOC pasującego typu. Konto to typ `other` z tagiem `konto`, bo SOAR nie ma typu „konto".
+4. Żeby coś odciąć: w zakładce Observables dodaj cel i **zaznacz „Jest IOC"**, a potem przy zadaniu
+   (np. „Odetnij komputer od sieci") kliknij zębatkę i „▶ Wykonaj zadanie". Zadanie działa na wszystkie cele
+   z tym znacznikiem, które mają jego typ (tabela niżej).
 5. Wynik pojawi się w dzienniku zadania po czasie, który ta czynność zajmuje (1–8 minut).
 6. Rozmowy, papiery i ustalenia są w `/lo/`. Zła odpowiedź blokuje następną na minutę.
 7. Koniec jest po godzinie albo gdy klikniesz „Zakończ dyżur". Potem widać całą prawdę.
 
 **Czas:** w fabule jest 23:47, w logach prawdziwa godzina. Chwila startu to 23:47.
+
+### Nazwy w SOAR-ze
+
+**Zadania** mówią zwykłym językiem, co się stanie, a ich nazwy są te same w SOAR-ze, przewodniku, ściągach i procedurze, na obu poziomach (testy).
+**Typy celów** zostają branżowe i po angielsku, po jednym na rodzaj celu, a ściąga SOAR tłumaczy, co znaczą (decyzje właściciela).
+
+| Typ | Co to jest | Zadania |
+|---|---|---|
+| `hostname` | komputer albo serwer | Odetnij komputer od sieci, Zabezpiecz dowody z komputera, Odtwórz serwer z kopii |
+| `account` | konto | Zablokuj konto |
+| `ip` | adres w sieci | Zablokuj adres w internecie |
+| – | bez celu | Odłącz kopie zapasowe, Cofnij polecenie dla wszystkich komputerów |
+
+- Typ `account` zakłada instalator. Lista typów jest **wspólna dla całego SOAR-a**, więc widzą go też organizacje spoza gry.
+- `source-ip` i `destination-ip` nie są z gry. Używa ich workflow „SOC Alert Orchestration" w organizacji `soc`, który szuka atakującego
+  tylko po `source-ip`. Workflow jest do wyrzucenia (decyzja właściciela), ale dopóki działa, usunięcie typów by go zepsuło. Gra ich nie pokazuje, ale cel dodany pod takim typem przyjmie.
+- „▶ Wykonaj zadanie" to nazwa instancji respondera w Corteksie gracza. Skrypt pod spodem nadal nazywa się `RunWorkflow_1_1`.
 
 ### Karty SOAR i SIEM
 
@@ -292,6 +309,7 @@ incydent/wdrozenie/wdroz.sh root@<maszyna>   # testy, kopia plików, usługa, ng
 lo-gra dodaj ala      # konto wszędzie; hasło pokazuje się RAZ. Bywa, że trwa 1–2 min (patrz niżej)
 lo-gra admin szef     # konto prowadzącego; hasło pokazuje się RAZ, powtórzenie daje nowe
 lo-gra lista          # kto gra, na jakim poziomie, ile wysłano
+lo-gra odswiez        # po zmianie nazw albo playbooków: podmienia je graczom, wyniki i hasła zostają (wdroz.sh robi to sam)
 lo-gra usun ala       # kasuje wszystko, co dotyczy tego gracza
 ```
 

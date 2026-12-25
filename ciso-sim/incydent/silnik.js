@@ -264,7 +264,10 @@ function tikCzatu(S) {
 const telefon = S => (!S.pz.telefony || S.koniec ? null : { zajete: !!S.linia, dzwoni: S.tel.dzwoni && { ...S.tel.dzwoni, kto: ktoDzwoni(S, S.tel.dzwoni.id) },
   sztab: S.sztab?.stan === 'zaproszenie' ? { do: S.sztab.do, tekst: S.scen.sztab.zaproszenie } : null });
 
-// Playbook z SOAR-a. Cele to obserwable, które gracz SAM oznaczył w sprawie jako IOC — oznaczenie
+// Typ celu w scenariuszu → typ observable w SOAR-ze. Nazwy branżowe, po jednej na rodzaj celu: gracz ma nie zgadywać,
+// który z kilku podobnych typów działa. „account" zakłada instalator, bo SOAR nie ma własnego typu na konto.
+const TYP_SOAR = { hostname: 'hostname', konto: 'account', ip: 'ip' }, PO_LUDZKU = { hostname: 'komputer', konto: 'konto', ip: 'adres' };
+// Playbook z SOAR-a. Cele to observables, które gracz SAM oznaczył w sprawie jako IOC — oznaczenie
 // jest decyzją „to jest złe, działaj na tym". `zrodlo` (id zadania) wraca z wynikiem do SOAR-a.
 function playbook(S, id, cele, zrodlo) {
   const pb = wez(S.scen.playbooki, id);
@@ -275,7 +278,7 @@ function playbook(S, id, cele, zrodlo) {
   const nowe = lista.filter(c => (c === null || pb.cofa ? !S.zadania.some(x => x.skutek === 'playbook' && x.id === id && x.cel === c) : !S.playbooki.some(x => x.id === id && x.cel === c && !x.odrzucony)));
   S.playbooki.push(...nowe.map(cel => ({ id, cel, t: S.t })));
   if (!lista.length) {
-    const tekst = pb.brak || `Brak celu. Dodaj w sprawie obserwablę typu „${pb.typ === 'konto' ? 'other' : pb.typ}" (${pb.przyklad}), oznacz ją jako IOC i uruchom zadanie ponownie.`;
+    const tekst = pb.brak || `Brak celu. To zadanie działa na typ „${TYP_SOAR[pb.typ]}", czyli ${PO_LUDZKU[pb.typ]} (${pb.przyklad}). Dodaj cel w zakładce Observables, zaznacz przy nim „Jest IOC" i uruchom zadanie ponownie.`;
     wynik(S, id, tekst, false, zrodlo);
     return { ok: false, tekst };
   }
@@ -336,7 +339,7 @@ function zapytanie(S, id) {
   if (!S.zapytania.has(i)) { S.zapytania.add(i); koszt(S, `Gotowe zapytanie: ${l[i][0].toLowerCase()}`, cena); }
   return { tekst: null, zapytanie: l[i][1] };
 }
-const sciaga = (S, s = S.scen.sciaga) => ({ ...s, playbooki: s.playbooki.filter(p => !p.tylko || p.tylko === S.p.poziom),
+const sciaga = (S, s = S.scen.sciaga) => ({ ...s, playbooki: s.playbooki.filter(p => !p.tylko || p.tylko === S.p.poziom).map(p => ({ ...p, soar: TYP_SOAR[p.typ] || null })),
   // Dyżur i kody z poziomu z karami są potrzebne tylko tam.
   ...(S.pz.kary ? { kody: [...s.kody, ...s.kody_trudne] } : { dyzur: null }),
   ...(S.pz.cena_zapytania && !S.koniec ? { cena: S.pz.cena_zapytania, zapytania: s.zapytania.map(([o, q], i) => [o, S.zapytania.has(i) ? q : null]) } : {}) });
@@ -480,4 +483,4 @@ function widok(S) {
   };
 }
 
-module.exports = { zapomnij, krokTeraz, KROK, LIMIT: LIMIT_CZEKANIA, POZIOMY, nowy, przesun, wykonaj, odtworz, widok, log, alert, wiadomosc, wynik, zrobione, kara, telefon, sciaga, losujWersje, strumien, wybierz, odmowa };
+module.exports = { TYP_SOAR, PO_LUDZKU, zapomnij, krokTeraz, KROK, LIMIT: LIMIT_CZEKANIA, POZIOMY, nowy, przesun, wykonaj, odtworz, widok, log, alert, wiadomosc, wynik, zrobione, kara, telefon, sciaga, losujWersje, strumien, wybierz, odmowa };

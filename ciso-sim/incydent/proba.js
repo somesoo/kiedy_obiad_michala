@@ -25,7 +25,7 @@ function prowadz(seed, co = 1.5, poziom = 'podstawowy', czekaj = false) {
       else {
         X.wykonaj(S, { op: a.op, id: k.id });
         const pb = k.pb;
-        // Jak w SOAR-ze: playbook bierze WSZYSTKIE zaznaczone obserwable swojego typu.
+        // Jak w SOAR-ze: playbook bierze WSZYSTKIE zaznaczone observables swojego typu.
         X.wykonaj(S, { op: 'playbook', id: pb, cele: S.celeSoar.filter(c => c.typ === scen.playbooki[pb].typ).map(c => c.cel) });
       }
     } catch (e) { if (!e.odmowa) throw e; r.odmowa = e.message; }

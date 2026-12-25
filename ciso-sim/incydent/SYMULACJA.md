@@ -59,7 +59,7 @@ node incydent/symulacja.js graj                        # 50 graczy, dopiero gdy 
 | `--latwe`, `--trudne` | 30, 20 | ilu graczy na poziomie |
 | `--rozrzut` | 5 | w ciągu ilu minut wszyscy zaczynają |
 | `--minuty` | 25 | kiedy koniec próby |
-| `--szturm` | 20 | ile osób klika „Izolacja hosta" w tej samej chwili, 4 minuty przed końcem |
+| `--szturm` | 20 | ile osób klika „Odetnij komputer od sieci" w tej samej chwili, 4 minuty przed końcem |
 
 `Ctrl+C` przerywa próbę i pokazuje raport z tego, co już zmierzono. W trakcie patrz na maszynie z grą na `top` i `journalctl -u lo-gra -f`:
 najciężej jest między 8. a 20. minutą i w czasie szturmu.

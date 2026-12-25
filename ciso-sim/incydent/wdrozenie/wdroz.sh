@@ -1,6 +1,7 @@
 #!/bin/bash
 # Wdrożenie reżysera na maszynę z Energy SOAR. Uruchom z repo: ciso-sim/incydent/wdrozenie/wdroz.sh root@host
-# Można powtarzać: podmienia kod i restartuje usługę, graczy i trwających gier nie rusza.
+# Można powtarzać: podmienia kod i restartuje usługę. Trwających gier nie rusza, a pozostałym
+# graczom odświeża zadania w SOAR-ze, gdy się zmieniły.
 set -euo pipefail
 CEL=${1:?podaj root@host}
 cd "$(dirname "$0")/../.."
@@ -23,6 +24,6 @@ if ! cmp -s /opt/lo-gra/incydent/wdrozenie/lo-gra.nginx.conf $K; then
 fi
 # Odpowiedź strony, a nie sam stan usługi: przy pętli awarii systemd przez większość czasu mówi "activating".
 for i in 1 2 3 4 5 6 7 8 9 10; do
-  if curl -skf -o /dev/null https://127.0.0.1/lo/; then echo "Dziala: /lo/ odpowiada."; exit 0; fi; sleep 1
+  if curl -skf -o /dev/null https://127.0.0.1/lo/; then echo "Dziala: /lo/ odpowiada."; lo-gra odswiez; exit; fi; sleep 1
 done
 echo "Usluga nie wstala:"; journalctl -u lo-gra -n 15 --no-pager -o cat; exit 1'

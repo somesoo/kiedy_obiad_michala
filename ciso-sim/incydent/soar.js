@@ -15,15 +15,20 @@ const zapytanie = (api, ...query) => api('POST', '/api/v1/query', { query });
 const zeSprawy = (api, sprawa, co) => zapytanie(api, { _name: 'getCase', idOrName: sprawa }, { _name: co });
 
 const szablon = poziom => `LO-ransomware-${poziom}`;
-const TYPY = { hostname: ['hostname', 'fqdn'], konto: ['other'], ip: ['ip', 'source-ip', 'destination-ip'] };
+const { TYP_SOAR } = require('./silnik');
+// Gra pokazuje tylko TYP_SOAR. Pozostałe przyjmujemy po cichu: są na wspólnej liście SOAR-a, której gra nie może
+// skrócić, a cel dodany pod podobnym typem nie ma być pułapką.
+const TYPY = { hostname: ['hostname', 'fqdn'], konto: ['account', 'other'], ip: ['ip', 'source-ip', 'destination-ip'] };
+// Nazwa, którą gracz klika przy zadaniu. Domyślna to nazwa skryptu Corteksa (RunWorkflow_1_1) i nic nikomu nie mówi.
+const DEFINICJA = 'RunWorkflow_1_1', RESPONDER = '▶ Wykonaj zadanie';
 
-// Alert z SIEM-a. Poziom podstawowy: obserwable gotowe, podpowiedziane zapytanie i jedna wspólna sprawa.
+// Alert z SIEM-a. Poziom podstawowy: observables gotowe, podpowiedziane zapytanie i jedna wspólna sprawa.
 // Zaawansowany: sam alert — wskaźniki gracz wyciąga z logów, a sprawę zakłada z szablonu.
 async function alert(api, sesja, a, pz) {
   const opis = [a.opis, '', `**Czas:** T+${Math.round(a.t)} min od początku dyżuru`, ...(pz.sprawa ? ['', '**Od czego zacząć w SIEM-ie:**', '```', a.szukaj, '```'] : [])].join('\n');
   // API v0, nie v1: w SOAR-ze 2.3.0 `POST /api/v1/alert` ignoruje X-Organisation i przy koncie w kilku
-  // organizacjach zakłada alert w pierwszej z nich. v0 robi to dobrze i zapisuje obserwable od razu.
-  const obs = pz.sprawa ? a.obs.map(([dataType, data, message, tag]) => ({ dataType, data, message, tags: tag ? [tag] : [] })) : [];
+  // organizacjach zakłada alert w pierwszej z nich. v0 robi to dobrze i zapisuje observables od razu.
+  const obs = pz.sprawa ? a.obs.map(([dataType, data, message]) => ({ dataType, data, message, tags: [] })) : [];
   const ref = `${sesja.id}-${a.id}`;
   const r = await api('POST', '/api/alert', { type: 'siem', source: 'Energy Logserver', sourceRef: ref, title: a.tytul, description: opis, severity: a.waga, date: sesja.t0 + Math.round(a.t * 60000), tags: ['linia-obrony', `sesja:${sesja.id}`], tlp: 2, pap: 2, artifacts: obs }, { wolno: [400] });
   let id = r._id;
@@ -48,11 +53,21 @@ async function zadanie(api, sprawa, z) {
   if (!(await zeSprawy(api, sprawa, 'tasks')).some(x => x.title === z.title)) await api('POST', `/api/case/${sprawa}/task`, z);
 }
 
+// Szablon sprawy: nowy albo podmieniony. Samo zakładanie zostawiało dawnym graczom stare nazwy zadań. Podmiana idzie
+// przez API v0, bo v1 po cichu pomija zadania.
+async function szablonSprawy(api, s) {
+  const r = await api('POST', '/api/v1/caseTemplate', s, { wolno: [400] });
+  if (r._id) return;
+  const jest = (await zapytanie(api, { _name: 'listCaseTemplate' })).find(x => x.name === s.name);
+  if (!jest) throw new Error(`SOAR szablon ${s.name}: ${JSON.stringify(r).slice(0, 250)}`);
+  const { name, ...zmiany } = s;
+  await api('PATCH', `/api/case/template/${jest._id}`, zmiany);
+}
+
 // Cel ze wskazówki „zaznacz za mnie": jest w sprawie, więc tylko oznaczamy jako IOC, albo dodajemy.
-const TYP_SOAR = { konto: 'other', hostname: 'hostname', ip: 'ip' };
 async function oznacz(api, sprawa, { typ, cel }) {
   const jest = (await zeSprawy(api, sprawa, 'observables')).find(x => x.data === cel && TYPY[typ].includes(x.dataType));
-  if (!jest) await api('POST', `/api/v1/case/${sprawa}/observable`, { dataType: TYP_SOAR[typ], data: [cel], ioc: true, tags: typ === 'konto' ? ['konto'] : [], message: 'cel z przewodnika' });
+  if (!jest) await api('POST', `/api/v1/case/${sprawa}/observable`, { dataType: TYP_SOAR[typ], data: [cel], ioc: true, tags: [], message: 'cel z przewodnika' });
   else if (!jest.ioc) await api('PATCH', `/api/v1/observable/${jest._id}`, { ioc: true });
 }
 
@@ -60,12 +75,12 @@ async function oznacz(api, sprawa, { typ, cel }) {
 async function uruchom(api, sprawa, tytul) {
   const z = (await zeSprawy(api, sprawa, 'tasks')).find(x => x.title === tytul);
   if (!z) throw new Error(`SOAR: brak zadania „${tytul}"`);
-  const r = (await api('GET', `/api/connector/cortex/responder/case_task/${z._id}`)).find(x => x.name.startsWith('RunWorkflow'));
-  if (!r) throw new Error('SOAR: brak respondera RunWorkflow');
+  const r = (await api('GET', `/api/connector/cortex/responder/case_task/${z._id}`)).find(x => x.name === RESPONDER || x.name === DEFINICJA);
+  if (!r) throw new Error(`SOAR: brak respondera „${RESPONDER}"`);
   await api('POST', '/api/connector/cortex/action', { responderId: r.id, objectType: 'case_task', objectId: z._id });
 }
 
-// Cele playbooka: obserwable sprawy oznaczone przez gracza jako IOC, właściwego typu.
+// Cele playbooka: observables sprawy oznaczone przez gracza jako IOC, właściwego typu.
 // Playbook cofający (`cofa`) działa odwrotnie: na to, z czego gracz znacznik IOC zdjął.
 async function cele(api, sprawa, { typ, cofa }) {
   if (cofa) {
@@ -91,4 +106,4 @@ async function archiwizuj(api, summary = 'Poprzednia gra') {
 const dostep = (api, G, profile) => api('PATCH', `/api/v1/user/${G.login}`, { organisation: G.org, profile });
 async function tylkoOdczyt(api, G, podsumowanie) { await archiwizuj(api, podsumowanie); await dostep(api, G, 'read-only'); }
 
-module.exports = { dostep, tylkoOdczyt, klient, zapytanie, zeSprawy, alert, zadanie, oznacz, uruchom, cele, wpis, archiwizuj, szablon };
+module.exports = { szablonSprawy, DEFINICJA, RESPONDER, dostep, tylkoOdczyt, klient, zapytanie, zeSprawy, alert, zadanie, oznacz, uruchom, cele, wpis, archiwizuj, szablon };

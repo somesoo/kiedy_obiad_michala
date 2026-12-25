@@ -279,6 +279,8 @@ summary { cursor: pointer; color: var(--akcent); font-weight: 600; }
 .szuflada table { width: 100%; border-collapse: collapse; }
 .szuflada th, .szuflada td { text-align: left; vertical-align: top; padding: .35rem .8rem .35rem 0; border-top: 1px solid var(--linia); font-weight: 400; white-space: normal; color: var(--tekst); }
 .szuflada th { font-weight: 600; }
+.szuflada .typy th { font: .95rem/1.5 Consolas, "Cascadia Mono", ui-monospace, monospace; color: var(--akcent-jasny); }
+.szuflada .typy ul { margin: .3rem 0 0; padding-left: 1.1rem; list-style: disc; font-weight: 600; }
 .szuflada button + p, .szuflada button + .klik { margin-top: .8rem; }
 .szuflada .klik { margin: .9rem 0 0; padding: 0; list-style: none; counter-reset: klik; }
 .szuflada .klik > li { position: relative; counter-increment: klik; padding: .3rem 0 .6rem 2.1rem; }

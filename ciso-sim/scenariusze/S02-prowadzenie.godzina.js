@@ -32,7 +32,7 @@ const uruchom = (zadanie, cele, typ) => [
     ...(cele ? { cele, akcja: () => ({ nazwa: 'Zaznacz cele za mnie', op: 'przygotuj', typ }) } : {}) },
   { tekst: 'Nie udaje się? Ten przycisk zrobi to wszystko w SOAR-ze za Ciebie.', akcja: () => ({ nazwa: 'Uruchom to za mnie', op: 'uruchom' }) },
 ];
-const RECZNIE = { konto: 'W SOAR-ze, w zakładce Observables, dodaj je jako typ „other" z tagiem „konto" i zaznacz „Jest IOC". To znaczy: działaj na tym.', hostname: 'W SOAR-ze, w zakładce Observables, przy każdym zaznacz „Jest IOC". To znaczy: działaj na tym. Jeśli któregoś tam nie ma, dodaj go jako typ „hostname".', ip: 'W SOAR-ze, w zakładce Observables, dodaj je jako typ „ip" i zaznacz „Jest IOC". To znaczy: działaj na tym.' };
+const RECZNIE = { konto: 'W SOAR-ze, w zakładce Observables, dodaj każde jako typ „account" (konto) i zaznacz „Jest IOC". To znaczy: działaj na tym.', hostname: 'W SOAR-ze, w zakładce Observables, przy każdym zaznacz „Jest IOC". To znaczy: działaj na tym. Jeśli któregoś tam nie ma, dodaj go jako typ „hostname" (nazwa komputera).', ip: 'W SOAR-ze, w zakładce Observables, dodaj każdy jako typ „ip" (adres w sieci) i zaznacz „Jest IOC". To znaczy: działaj na tym.' };
 
 const PRZEJETE = S => [S.dane.adm, S.dane.dostawca], PRZYCZOLKI = S => [S.dane.stacja, FS], ADRESY = S => [S.dane.c2a, S.dane.c2b, S.dane.ip_vpn];
 const zaszyfrowane = S => [...S.zaszyfrowane.keys()].filter(h => h.startsWith('ZAL-') && !/REJ|KSG|SOR/.test(h));
@@ -41,7 +41,7 @@ module.exports = [
   // Pilne: wyprzedzają wszystko inne, gdy się pojawią.
   { id: 'gpo', tytul: 'Pilne: cofnij polecenie dla wszystkich komputerów', pole: 'soar', pb: 'usun-gpo', kiedy: S => S.gpo === 'wdrozone', gotowe: S => S.playbooki.some(p => p.id === 'usun-gpo' && p.t >= (S.plan.find(x => x.id === 'gpo').zrobiony ?? Infinity)),
     po_co: 'Napastnik wydał wszystkim komputerom szpitala polecenie, żeby uruchomiły jego program. To ostatni krok przed zaszyfrowaniem plików. Takie wspólne polecenia nazywają się „zasady grup" i da się je cofnąć.',
-    wskazowki: [{ tekst: 'W SOAR-ze czeka na to gotowe zadanie: „Cofnięcie zmian w zasadach grup".' }, ...uruchom('Cofnięcie zmian w zasadach grup')] },
+    wskazowki: [{ tekst: 'W SOAR-ze czeka na to gotowe zadanie: „Cofnij polecenie dla wszystkich komputerów".' }, ...uruchom('Cofnij polecenie dla wszystkich komputerów')] },
 
   // Pilne, ale telefon jest jeden: gdy linia jest zajęta, przewodnik pokazuje tymczasem następne kroki.
   { id: 'iod', tytul: 'Zawiadom inspektora ochrony danych', pole: 'telefon', kiedy: S => 'decyzja:iod' in S.odkryte, wymaga: S => !S.linia, gotowe: zadzwonione('iod'),
@@ -74,9 +74,9 @@ module.exports = [
       { tekst: 'Kliknij przycisk pod zapytaniem. Obcy adres stoi w kolumnie „Skąd → dokąd”, za strzałką.', zapytanie: `source.ip:"${IP_FS}" AND NOT destination.ip:"10.20.0.0/16"` },
       { tekst: 'Wszystkie takie połączenia idą pod jeden adres, ten za strzałką:', logi: S => ostatnie(S, l => l.source?.ip === IP_FS && l.destination?.ip === S.dane.c2b) },
       wpisz('wyciek', 'c2b')] },
-  { id: 'kopie', tytul: 'Ochroń kopie zapasowe', pole: 'soar', pb: 'odlacz-kopie', gotowe: uruchomione('odlacz-kopie', () => [null]),
+  { id: 'kopie', tytul: 'Odłącz kopie zapasowe', pole: 'soar', pb: 'odlacz-kopie', gotowe: uruchomione('odlacz-kopie', () => [null]),
     po_co: 'Kopie zapasowe to drugi komplet danych szpitala. Napastnicy kasują je przed szyfrowaniem, żeby szpital musiał zapłacić. Odłącz magazyn kopii od sieci, a nikt się do nich nie dostanie. Nic się od tego nie zepsuje.',
-    wskazowki: [{ tekst: 'W SOAR-ze jest do tego gotowe zadanie: „Odłączenie repozytorium kopii". Repozytorium to właśnie magazyn kopii.' }, ...uruchom('Odłączenie repozytorium kopii')] },
+    wskazowki: [{ tekst: 'W SOAR-ze jest do tego gotowe zadanie: „Odłącz kopie zapasowe".' }, ...uruchom('Odłącz kopie zapasowe')] },
   { id: 'furtka', tytul: 'Sprawdź, czy nie ma drugiego wejścia', pole: 'siem', kiedy: pytanie('furtka'), gotowe: ustalone('furtka'),
     po_co: 'Zanim zaczniesz odcinać, poznaj wszystkie wejścia. Napastnik, któremu zamkniesz tylko jedno, zauważy to i się pospieszy. Z internetu wchodzi się do szpitala przez VPN: to takie strzeżone drzwi dla osób pracujących zdalnie.',
     wskazowki: [
@@ -86,10 +86,10 @@ module.exports = [
       wpisz('furtka', 'dostawca')] },
   { id: 'blokada', tytul: 'Zablokuj skradzione konta', pole: 'soar', pb: 'blokada-konta', wymaga: poznane('furtka'), gotowe: uruchomione('blokada-konta', PRZEJETE),
     po_co: 'Napastnik używa cudzych kont jak skradzionych kluczy. Zablokowane konto przestaje otwierać cokolwiek w całym szpitalu. Zablokuj oba naraz.',
-    wskazowki: [{ tekst: 'Oba konta masz już w odpowiedziach pod „Szukaj w SIEM-ie": to, którym wszedł na serwer z plikami, i to, które weszło przez VPN.' }, { tekst: S => `Konta do zablokowania: ${PRZEJETE(S).join(' i ')}. ${RECZNIE.konto}` }, ...uruchom('Blokada konta', PRZEJETE, 'konto')] },
+    wskazowki: [{ tekst: 'Oba konta masz już w odpowiedziach pod „Szukaj w SIEM-ie": to, którym wszedł na serwer z plikami, i to, które weszło przez VPN.' }, { tekst: S => `Konta do zablokowania: ${PRZEJETE(S).join(' i ')}. ${RECZNIE.konto}` }, ...uruchom('Zablokuj konto', PRZEJETE, 'konto')] },
   { id: 'izolacja', tytul: 'Odetnij oba komputery napastnika', pole: 'soar', pb: 'izolacja-hosta', wymaga: S => poznane('furtka')(S) && poznane('stacja')(S), gotowe: uruchomione('izolacja-hosta', PRZYCZOLKI),
     po_co: 'Napastnik ma swój program na dwóch komputerach. Odcięcie działa jak wyjęcie kabla od sieci: komputer nadal jest włączony, ale nikt się z nim nie połączy. Odetnij oba naraz, żeby nie zdążył zareagować.',
-    wskazowki: [{ tekst: 'Pierwszy to komputer, z którego wszedł. Drugi to serwer z plikami, na którym włączył się alarm. Zadanie w SOAR-ze nazywa się „Izolacja hosta", a host to po prostu komputer.' }, { tekst: S => `Do odcięcia: ${PRZYCZOLKI(S).join(' i ')}. ${RECZNIE.hostname}` }, ...uruchom('Izolacja hosta', PRZYCZOLKI, 'hostname')] },
+    wskazowki: [{ tekst: 'Pierwszy to komputer, z którego wszedł. Drugi to serwer z plikami, na którym włączył się alarm. Zadanie w SOAR-ze nazywa się „Odetnij komputer od sieci".' }, { tekst: S => `Do odcięcia: ${PRZYCZOLKI(S).join(' i ')}. ${RECZNIE.hostname}` }, ...uruchom('Odetnij komputer od sieci', PRZYCZOLKI, 'hostname')] },
   { id: 'uslugowe', tytul: 'Sprawdź konto, którym robią się kopie', pole: 'siem', kiedy: pytanie('uslugowe'), gotowe: ustalone('uslugowe'),
     po_co: 'Napastnik był na serwerze kopii. Kopie robi tam co noc automat, który ma własne konto i może wejść na każdy komputer szpitala. Ktoś właśnie użył tego konta tam, gdzie nigdy się nie pojawia. Znajdź jego nazwę.',
     wskazowki: [
@@ -101,19 +101,19 @@ module.exports = [
     po_co: 'Napastnik był na serwerze kopii, więc mógł poznać hasło konta, którym robią się kopie. To konto może wejść wszędzie. Lepiej stracić jedną nocną kopię niż cały szpital.',
     wskazowki: [
       { tekst: 'Najpierw poznaj nazwę konta. Kliknij przycisk pod zapytaniem, nazwa jest w kolumnie „Konto”.', zapytanie: 'host.name:"ZAL-BCK01" AND winlog.logon.type:5' },
-      { tekst: S => `Konto do zablokowania: ${S.dane.svc}. ${RECZNIE.konto}` }, ...uruchom('Blokada konta', S => [S.dane.svc], 'konto')] },
+      { tekst: S => `Konto do zablokowania: ${S.dane.svc}. ${RECZNIE.konto}` }, ...uruchom('Zablokuj konto', S => [S.dane.svc], 'konto')] },
   { id: 'adresy', tytul: 'Zablokuj adresy napastnika', pole: 'soar', pb: 'blokada-adresu', wymaga: poznane('wyciek'), gotowe: uruchomione('blokada-adresu', ADRESY),
     po_co: 'Napastnik steruje swoim programem przez internet, z kilku adresów. Zapora to strażnik na granicy szpitala i internetu. Powiedz jej, żeby nikogo spod tych adresów nie wpuszczała i nic tam nie wysyłała.',
     wskazowki: [
       { tekst: 'Są trzy: z jednym łączył się pierwszy komputer, z drugim serwer z plikami, a z trzeciego ktoś wszedł przez VPN.' },
       { tekst: 'Drugi adres znasz z poprzedniego pytania, trzeci widać przy podejrzanym wejściu przez VPN. Pierwszego brakuje: kliknij przycisk pod zapytaniem i zobacz, co stoi za strzałką.', zapytanie: S => `source.ip:"${S.stacje[S.dane.stacja].ip}" AND destination.ip:"198.51.100.0/24"` },
-      { tekst: S => `Do zablokowania: ${ADRESY(S).join(', ')}. ${RECZNIE.ip}` }, ...uruchom('Blokada adresu na zaporze', ADRESY, 'ip')] },
+      { tekst: S => `Do zablokowania: ${ADRESY(S).join(', ')}. ${RECZNIE.ip}` }, ...uruchom('Zablokuj adres w internecie', ADRESY, 'ip')] },
   { id: 'dowody', tytul: 'Zabezpiecz dowody', pole: 'soar', pb: 'zabezpiecz-dowody', wymaga: S => S.izolowane.size > 0, gotowe: S => PRZYCZOLKI(S).some(h => zlecone(S, 'zabezpiecz-dowody', h)),
     po_co: 'Jak na miejscu przestępstwa: najpierw zdjęcia, potem sprzątanie. Kopia pamięci i dysku pokaże później, co dokładnie zrobił napastnik. Po wyłączeniu komputera pamięć przepada, więc zrób to teraz.',
-    wskazowki: [{ tekst: 'Zabezpiecz te same dwa komputery, które są już odcięte. Zadanie w SOAR-ze nazywa się „Zabezpieczenie dowodów".' }, ...uruchom('Zabezpieczenie dowodów', PRZYCZOLKI, 'hostname')] },
+    wskazowki: [{ tekst: 'Zabezpiecz te same dwa komputery, które są już odcięte. Zadanie w SOAR-ze nazywa się „Zabezpiecz dowody z komputera".' }, ...uruchom('Zabezpiecz dowody z komputera', PRZYCZOLKI, 'hostname')] },
   { id: 'odtworz', tytul: 'Odtwórz zaszyfrowane serwery', pole: 'soar', pb: 'odtworz-z-kopii', kiedy: S => zaszyfrowane(S).length > 0 && S.kopie, gotowe: S => zaszyfrowane(S).every(h => zlecone(S, 'odtworz-z-kopii', h)),
     po_co: 'Kopie ocalały, więc serwery da się postawić od nowa. Rób to dopiero wtedy, gdy wszystkie wejścia są zamknięte, inaczej napastnik zaszyfruje je drugi raz.',
-    wskazowki: [{ tekst: 'Zaszyfrowane serwery są u góry na czerwono. Zacznij od tych, bez których szpital nie leczy.' }, { tekst: S => `Do odtworzenia: ${zaszyfrowane(S).join(', ')}. ${RECZNIE.hostname}` }, ...uruchom('Odtworzenie z kopii', zaszyfrowane, 'hostname')] },
+    wskazowki: [{ tekst: 'Zaszyfrowane serwery są u góry na czerwono. Zacznij od tych, bez których szpital nie leczy.' }, { tekst: S => `Do odtworzenia: ${zaszyfrowane(S).join(', ')}. ${RECZNIE.hostname}` }, ...uruchom('Odtwórz serwer z kopii', zaszyfrowane, 'hostname')] },
   { id: 'okup', tytul: 'Doradź w sprawie okupu', pole: 'telefon', kiedy: S => S.zaszyfrowane.size > 0, gotowe: S => !!(S.wykonane.okup_nie || S.wykonane.okup_tak),
     po_co: 'Napastnik żąda pieniędzy. Dyrektor pyta o Twoje zdanie.',
     wskazowki: [{ tekst: 'Zapłata nie daje pewności, że napastnik odda pliki albo skasuje skradzione dane. A szpital wydaje publiczne pieniądze.' }, zadzwon('okup_nie', 'Doradź, żeby nie płacić', 'Notatka dla dyrektora zajmuje minutę.')] },

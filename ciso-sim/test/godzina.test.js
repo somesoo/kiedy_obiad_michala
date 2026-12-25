@@ -367,7 +367,7 @@ test('zapominanie logów: gra, ekran i wskazówki bez zmian, a w pamięci zostaj
   }
 });
 test('cofnięcie blokady bierze ze sprawy tylko cele bez znacznika IOC', async () => {
-  const SOAR = require('../incydent/soar.js'), o = [['t.kos', 'other', false], ['ZAL-FS01', 'hostname', true], ['192.0.2.9', 'ip', false], ['x.dll', 'filename', false], ['a', 'other', true], ['a', 'other', false]].map(([data, dataType, ioc]) => ({ data, dataType, ioc }));
+  const SOAR = require('../incydent/soar.js'), o = [['t.kos', 'account', false], ['ZAL-FS01', 'hostname', true], ['192.0.2.9', 'ip', false], ['x.dll', 'filename', false], ['a', 'account', true], ['a', 'account', false]].map(([data, dataType, ioc]) => ({ data, dataType, ioc }));
   const api = async () => o;
   assert.deepEqual(await SOAR.cele(api, '~1', scen.playbooki['cofnij-blokade']), ['t.kos', '192.0.2.9']);
   assert.deepEqual(await SOAR.cele(api, '~1', scen.playbooki['izolacja-hosta']), ['ZAL-FS01']);
@@ -591,7 +591,7 @@ test('„uruchom to za mnie" idzie przez zadanie w sprawie, a nie obok SOAR-a', 
   assert.equal(S.playbooki.length, 0, 'silnik sam niczego nie uruchamia');
   assert.throws(() => X.wykonaj(S, { op: 'uruchom', id: 'kopie' }), e => e.odmowa);
   const SOAR = require('../incydent/soar.js'), ruchy = [];
-  await SOAR.uruchom(async (m, p, b) => { if (p.startsWith('/api/v1/query')) return [{ _id: '~7', title: 'Blokada konta' }]; if (m === 'GET') return [{ id: 'r1', name: 'RunWorkflow_1_1' }]; ruchy.push([p, b.objectId, b.responderId]); }, '~9', 'Blokada konta');
+  await SOAR.uruchom(async (m, p, b) => { if (p.startsWith('/api/v1/query')) return [{ _id: '~7', title: 'Zablokuj konto' }]; if (m === 'GET') return [{ id: 'r0', name: 'Inny' }, { id: 'r1', name: SOAR.RESPONDER }]; ruchy.push([p, b.objectId, b.responderId]); }, '~9', 'Zablokuj konto');
   assert.deepEqual(ruchy, [['/api/connector/cortex/action', '~7', 'r1']]);
 });
 const ALA = { gracz: 'ala', poziom: 'podstawowy' };
@@ -679,6 +679,28 @@ test('indeksy: na zaawansowanym każde źródło osobno, na podstawowym razem, a
   }
   assert.ok(scen.poziomy.zaawansowany.indeksy); assert.ok(!scen.poziomy.podstawowy.indeksy);
 });
+test('nazwy: przewodnik i ściągi mówią o zadaniach tak samo jak SOAR, a typy celów są tylko trzy', () => {
+  const czytaj = f => require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8');
+  const nazwy = new Set(Object.values(scen.playbooki).map(p => p.nazwa)), SOAR = require('../incydent/soar.js');
+  for (const k of scen.prowadzenie.filter(x => x.pb)) {
+    const soar = k.wskazowki.filter(w => w.soar).map(w => w.soar.zadanie); assert.ok(soar.length, k.id);
+    for (const n of soar) assert.equal(n, scen.playbooki[k.pb].nazwa, k.id);
+  }
+  for (const f of ['incydent/public/sciagi.js', 'incydent/public/samouczek.js']) for (const [, n] of czytaj(f).matchAll(/rysunekSoar\('([^']+)'\)/g)) assert.ok(nazwy.has(n), `${f}: ${n}`);
+  assert.ok(czytaj('incydent/public/sciagi.js').includes(`'${SOAR.RESPONDER}'`));
+  for (const f of ['incydent/public/sciagi.js', 'incydent/public/samouczek.js', 'incydent/public/procedura.html', 'scenariusze/S02-prowadzenie.godzina.js']) assert.ok(!/RunWorkflow|„other|Izolacja hosta|Blokada (konta|adresu)/.test(czytaj(f)), f);
+  const typy = ['account', 'filename', 'hostname', 'ip'];
+  for (const w of scen.poziomy.zaawansowany.wersje) { const S = trudna(w); X.przesun(S, 59); for (const a of S.alerty) for (const o of a.obs) { assert.ok(typy.includes(o[0]), `${a.id}: ${o[0]}`); assert.equal(o.length, 3, a.id); } }
+  assert.deepEqual([...new Set(X.sciaga(nowa()).playbooki.map(p => p.soar).filter(Boolean))].sort(), ['account', 'hostname', 'ip']);
+  for (const p of Object.values(scen.playbooki).filter(x => x.typ)) { const z = PB.szablony('ala')[0].tasks.find(t => t.title === p.nazwa); assert.ok(z.description.includes(`\`${X.TYP_SOAR[p.typ]}\``), p.nazwa); }
+});
+test('szablon sprawy: istniejący dostaje nowe zadania, a inny błąd nie ginie', async () => {
+  const SOAR = require('../incydent/soar.js'), ruchy = [];
+  const api = jest => async (m, p, b) => { if (p === '/api/v1/query') return jest; ruchy.push([m, p, Object.keys(b)]); return m === 'POST' ? { type: 'CreateError' } : {}; };
+  await SOAR.szablonSprawy(api([{ _id: '~5', name: 'A' }]), { name: 'A', tasks: [] });
+  assert.deepEqual(ruchy, [['POST', '/api/v1/caseTemplate', ['name', 'tasks']], ['PATCH', '/api/case/template/~5', ['tasks']]]);
+  await assert.rejects(SOAR.szablonSprawy(api([]), { name: 'A', tasks: [] }), /CreateError/);
+});
 test('procedura: nazwy zadań jak w SOAR-ze, wszystkie playbooki, nic z tego ataku', () => {
   const html = require('fs').readFileSync(require('path').join(__dirname, '../incydent/public/procedura.html'), 'utf8');
   assert.deepEqual([...html.matchAll(/data-pb>([^<]+)</g)].map(m => m[1]).sort(), Object.values(scen.playbooki).filter(p => !p.tylko).map(p => p.nazwa).sort());
@@ -722,7 +744,7 @@ test('historia: każdy krok przewodnika zostawia dokładnie jeden wpis, dopiero 
   const S = nowa(); X.przesun(S, 1);
   X.wykonaj(S, { op: 'playbook', id: 'odlacz-kopie', cele: [] });
   assert.ok(!S.relacje.some(r => r.kroki.length), 'zlecone to jeszcze nie wykonane');
-  X.przesun(S, 3); assert.deepEqual(S.relacje.at(-1).kroki, [{ tytul: 'Ochroń kopie zapasowe', zostaje: 1 }]);
+  X.przesun(S, 3); assert.deepEqual(S.relacje.at(-1).kroki, [{ tytul: 'Odłącz kopie zapasowe', zostaje: 1 }]);
   X.wykonaj(S, { op: 'pomin', id: 'konto' }); assert.deepEqual(X.widok(S).odlozone, ['Sprawdź, czyim kontem ktoś wszedł']);
   X.wykonaj(S, { op: 'koniec' }); assert.ok(X.widok(S).relacje.every(r => r.t <= 3));
 });
