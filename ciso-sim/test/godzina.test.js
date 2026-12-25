@@ -100,6 +100,52 @@ test('jeden telefon naraz; podpowiedź go zajmuje; zła odpowiedź kosztuje minu
   assert.equal(X.wykonaj(S, { op: 'ustalenie', id: 'konto', odpowiedz: S.dane.adm }).zgadza, true);
 });
 
+test('podstawowy: jeden zablokowany adres rozjusza napastnika i kosztuje, a odcięcie wszystkiego naraz nie', () => {
+  const pb = (id, ...cele) => ({ op: 'playbook', id, cele });
+  const gra = (z, blad, reszta) => {
+    const S = nowa('podstawowy', z), d = S.dane, ruchy = scen.automaty.wzorcowo(S).filter(([, o]) => o.op !== 'playbook').map(([t, o]) => [o.id === 'zalacznik' ? 30 : t, o]);   // to pytanie pada dopiero po odcięciu
+    if (blad) ruchy.push([12, pb('blokada-adresu', d[blad])]);
+    ruchy.push([reszta, pb('odlacz-kopie')], [reszta, pb('blokada-konta', d.adm, d.dostawca, d.svc)], [reszta, pb('izolacja-hosta', d.stacja, 'ZAL-FS01')], [reszta + 1, pb('zabezpiecz-dowody', d.stacja)], [reszta + 2, pb('blokada-adresu', d.c2a, d.c2b, d.ip_vpn)]);
+    for (const [t, o] of ruchy.sort((a, b) => a[0] - b[0])) { X.przesun(S, t); X.wykonaj(S, o); }
+    return X.przesun(S, 60);
+  };
+  for (const z of ZIARNA.slice(0, 4)) {
+    const dobrze = gra(z, null, 16); assert.equal(dobrze.sploszony, null); assert.ok(dobrze.koniec.obrona >= 95);
+    for (const blad of ['c2a', 'c2b', 'ip_vpn']) {
+      const S = gra(z, blad, 16); assert.equal(S.sploszony, 13, blad); assert.equal(S.szyfrowanieOd, 15, blad);
+      assert.ok(S.koniec.obrona <= 90, `${blad}: ${S.koniec.obrona}`); assert.ok(S.wiadomosci.some(w => w.t === 13 && /przyspieszył/.test(w.tekst)));
+      assert.ok(gra(z, blad, 22).koniec.obrona <= 65, 'zwlekanie po błędzie kosztuje dużo więcej');
+    }
+    // Drugi komputer odcinany chwilę po pierwszym to nadal jedno działanie.
+    const S = nowa('podstawowy', z); X.przesun(S, 5); X.wykonaj(S, pb('izolacja-hosta', 'ZAL-FS01')); X.przesun(S, 5.5); X.wykonaj(S, pb('izolacja-hosta', S.dane.stacja)); X.przesun(S, 8); assert.equal(S.sploszony, null);
+  }
+});
+test('podstawowy: napastnik przyspiesza sam co 10 minut, wysyłka i szyfrowanie mieszczą się w godzinie', () => {
+  for (const z of ZIARNA) {
+    const S = nowa('podstawowy', z); X.przesun(S, 11); assert.ok(S.alertWyciek, 'wysyłkę widać wcześnie'); assert.ok('decyzja:iod' in S.odkryte, 'telefon do inspektora razem z wysyłką');
+    X.przesun(S, 19.75); assert.equal(S.zaszyfrowane.size, 0); X.przesun(S, 20); assert.deepEqual([...S.zaszyfrowane.keys()], ['ZAL-KSG-02'], 'pierwszy nie jest systemem medycznym');
+    X.przesun(S, 59); assert.ok(S.zaszyfrowane.has('ZAL-HIS01'));
+  }
+  const iod = t => { const S = nowa(); X.przesun(S, t); X.wykonaj(S, { op: 'decyzja', id: 'iod' }); X.przesun(S, 60); return S.koniec.zasady.find(x => x.id === 'iod').czesc; };
+  assert.equal(iod(12), 1); assert.equal(iod(40), 0.5, 'inspektora zawiadamia się od razu');
+});
+test('podstawowy: pytanie o załącznik jest na koniec, a pytania dochodzą po kolei', () => {
+  const S = nowa(), sa = () => X.widok(S).ustalenia.map(u => u.id), odp = (id, k) => X.wykonaj(S, { op: 'ustalenie', id, odpowiedz: S.dane[k] });
+  X.przesun(S, 2); odp('konto', 'adm'); assert.deepEqual(sa().sort(), ['konto', 'stacja']); odp('stacja', 'stacja'); assert.ok(!sa().includes('zalacznik'));
+  X.przesun(S, 5); X.wykonaj(S, { op: 'playbook', id: 'izolacja-hosta', cele: [S.dane.stacja, 'ZAL-FS01'] }); X.przesun(S, 7); assert.ok(sa().includes('zalacznik'));
+  const N = nowa(); X.przesun(N, 39); assert.ok(!('pytanie:zalacznik' in N.odkryte)); X.przesun(N, 40); assert.ok('pytanie:zalacznik' in N.odkryte, 'bezpiecznik');
+});
+test('poczta i VPN: dużo uczciwych załączników, a szukane konto nie jest na górze i wejść stale przybywa', () => {
+  for (const poziom of X.POZIOMY) for (const z of ZIARNA) {
+    const S = nowa(poziom, z), pliki = l => l.email?.attachments?.file.name, vpn = () => S.logi.filter(l => l.event.dataset === 'zapora.vpn').sort((a, b) => b.t - a.t);
+    assert.ok(new Set(S.logi.filter(pliki).map(l => pliki(l).split('.').pop())).size >= 7, 'rodzaje plików');
+    assert.ok(S.logi.filter(l => pliki(l) && l.email.to.address.startsWith(S.dane.ofiara)).length >= 6, 'ofiara dostała też zwykłe pliki');
+    assert.equal(new Set(S.logi.filter(l => pliki(l) === S.dane.zalacznik).map(l => l.email.from.address)).size, 1);
+    const start = vpn(); assert.ok(start.length >= 70); assert.ok(start.findIndex(l => l.source.ip === S.dane.ip_vpn) >= 10);
+    X.przesun(S, 20); const po = vpn().length; assert.ok(po >= start.length + 4, `${po - start.length} nowych`); X.przesun(S, 59); assert.ok(vpn().length < 200, 'mieści się w oknie SIEM-u');
+  }
+});
+
 test('mgła wojny: widok gracza nie zdradza odpowiedzi, a opcje nie mają ocen', () => {
   for (const poziom of X.POZIOMY) {
     const S = nowa(poziom); X.przesun(S, 3);
@@ -136,7 +182,7 @@ test('n8n i szablony: każdy playbook ma workflow, a zadania wskazują istnieją
 
 test('ustalone zostaje na ekranie z treścią, nieustalone nie zdradza odpowiedzi', () => {
   const S = nowa('podstawowy', 'ust');
-  X.przesun(S, 6); X.wykonaj(S, { op: 'ustalenie', id: 'stacja', odpowiedz: ` ${S.dane.stacja} ` });
+  X.przesun(S, 11); X.wykonaj(S, { op: 'ustalenie', id: 'stacja', odpowiedz: ` ${S.dane.stacja} ` });
   const u = Object.fromEntries(X.widok(S).ustalenia.map(x => [x.id, x.odpowiedz]));
   assert.equal(u.stacja, S.dane.stacja);
   assert.equal(u.konto, null);
@@ -228,7 +274,7 @@ test('kary: wysokość zależy od szkody, serwerownia tylko przed dowodami, szyb
 test('połowiczne odcięcie: napastnik wraca przez VPN z innego konta, chyba że konto jest już zamknięte', () => {
   for (const w of WERSJE) {
     const S = trudna(w); X.przesun(S, 1); X.wykonaj(S, pb('izolacja-hosta', S.dane.stacja)); X.przesun(S, 2.25); const n = S.logi.length; X.przesun(S, 4);
-    const v = S.logi.slice(n).find(l => l.event.dataset === 'zapora.vpn'); assert.equal(v.user.name, S.wejscia[0].konto); assert.equal(v.event.outcome, 'success');
+    const v = S.logi.slice(n).find(l => l.event.dataset === 'zapora.vpn' && !/^192\./.test(l.source.ip)); assert.equal(v.user.name, S.wejscia[0].konto); assert.equal(v.event.outcome, 'success');
     X.wykonaj(S, pb('izolacja-hosta', S.serwer)); X.przesun(S, 6); assert.equal(S.wypartyOd, null, 'został na kolejnym komputerze');
     X.wykonaj(S, pb('blokada-konta', ...S.wejscia.map(x => x.konto))); X.przesun(S, 8); assert.notEqual(S.wypartyOd, null);
     const T = trudna(w); X.przesun(T, 1); X.wykonaj(T, pb('blokada-konta', ...T.wejscia.map(x => x.konto))); X.przesun(T, 3); X.wykonaj(T, pb('izolacja-hosta', T.dane.stacja)); X.przesun(T, 8);
@@ -426,7 +472,7 @@ test('prowadzenie: od pierwszego alertu do końca, nawet powoli, a odcinanie dop
   const { prowadz } = require('../incydent/proba');
   for (const z of ZIARNA) for (const co of [1, 1.5, 4]) {
     const { S, kroki } = prowadz(z, co), ids = kroki.filter(k => !k.odmowa).map(k => k.id);
-    assert.ok(S.koniec.obrona >= 88, `${z}/${co}: ${S.koniec.obrona}`);
+    assert.ok(S.koniec.obrona >= (co < 4 ? 88 : 65), `${z}/${co}: ${S.koniec.obrona}`);
     assert.equal(S.koniec.wynik, 0, 'same wskazówki nie dają punktów');
     assert.equal(new Set(ids).size, ids.length, `krok się powtarza: ${ids}`);
     for (const [a, b] of [['konto', 'stacja'], ['furtka', 'blokada'], ['blokada', 'izolacja'], ['papier', 'izolacja']]) assert.ok(ids.indexOf(a) >= 0 && ids.indexOf(a) < ids.indexOf(b), `${a} przed ${b}: ${ids}`);

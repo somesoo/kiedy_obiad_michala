@@ -165,7 +165,7 @@ const KROKI = {
       obs: [['hostname', 'ZAL-DC01', 'kontroler domeny'], ['other', S.dane.svc, 'konto, które dodało zasadę', 'konto']], szukaj: 'event.code:"5136"' });
     return true;
   },
-  szyfrowanie(S) { S.szyfruje = true; S.nastepnaFala = S.t; return true; },
+  szyfrowanie(S) { S.szyfruje = true; S.falaOd = S.t; S.nastepnaFala = S.t; return true; },
 };
 
 function szyfruj(S, h, jak) {
@@ -189,6 +189,7 @@ function tikSzyfrowania(S) {
   if (S.gpo === 'wdrozone' && !odciety(S, 'ZAL-DC01')) { cel = kolej.find(wolny); jak = 'taskeng.exe'; }
   // Bez zasady grup zostaje ręczne uruchamianie z przyczółka: wolniej i tylko na serwerach.
   else if (zFs(S) && konto(S)) { cel = ['ZAL-FS01', 'ZAL-LAB01', 'ZAL-PACS01', 'ZAL-HIS01'].find(wolny); jak = 'services.exe'; }
+  else if (S.pz.nacisk && zFs(S)) { cel = aktywne(S).find(p => wolny(p.host))?.host; jak = 'rundll32.exe'; }
   else if (S.pz.wersje) { cel = aktywne(S).find(p => p.konto && wolny(p.host))?.host; jak = 'cmd.exe'; }
   else if (S.vendor && furtka(S) && wolny('ZAL-HIS01')) { cel = 'ZAL-HIS01'; jak = 'cmd.exe'; }
   if (cel) szyfruj(S, cel, jak);
@@ -197,14 +198,15 @@ function tikSzyfrowania(S) {
 
 // Wyciek trwa, dopóki serwer plików ma wyjście na adres napastnika. Zablokowany adres → po chwili drugi.
 function tikWycieku(S, dt) {
-  if (S.t < minuty(S, 9) || S.szkody.gb >= 160 || !dziala(S, S.serwer) || S.konta.has(S.dane.adm)) return;
+  const { od, tempo } = S.pz.wyciek || { od: minuty(S, 9), tempo: 2.4 }, naMinute = tempo * S.wyciekRazy;
+  if (S.t < od || S.szkody.gb >= 160 || !dziala(S, S.serwer) || S.konta.has(S.dane.adm)) return;
   const cel = [S.dane.c2b, S.dane.c2a].find(a => !S.adresy.has(a));
   if (!cel) return;
   if (cel === S.dane.c2a && S.t < S.adresy.get(S.dane.c2b) + 4) return;
-  S.szkody.gb += 2.4 * dt;
-  if (S.k % 4 === 0) fw(S, S.t, HOSTY[S.serwer].ip, cel, 443, Math.round(2.4e9 * (0.95 + 0.1 * S.rnd.atak())));
+  S.szkody.gb += naMinute * dt;
+  if (S.k % 4 === 0) fw(S, S.t, HOSTY[S.serwer].ip, cel, 443, Math.round(naMinute * 1e9 * (0.95 + 0.1 * S.rnd.atak())));
   if (!S.alertWyciek && S.szkody.gb >= 8) {
-    S.alertWyciek = true;
+    S.alertWyciek = true; S.wyciekT = S.t;
     alert(S, { id: 'A3', tytul: 'Nietypowo duży transfer wychodzący', waga: 3, opis: `${S.serwer} wysłał do internetu ponad 8 GB w kilka minut. Zwykle wysyła kilkadziesiąt MB na dobę.`,
       obs: [['hostname', S.serwer, 'źródło transferu'], ['ip', cel, 'adres docelowy']], szukaj: `source.ip:"${HOSTY[S.serwer].ip}" AND event.dataset:"zapora.traffic"` });
   }
@@ -240,12 +242,41 @@ function tikPowrotu(S) {
   if (!ile) { S.szyfruje = true; S.nastepnaFala = S.t + 8; }
   S.ostatnioAktywne = aktywne(S).length;
 }
+// Podstawowy: napastnik nie czeka na gracza. Co `nacisk.co` minut skraca sobie resztę planu, a od drugiego razu szyfruje
+// po jednym komputerze. Bez tego przy spokojnym tempie szyfrowanie nie mieściło się w godzinie i błędy nic nie kosztowały.
+function zaszyfrujJeden(S) {
+  if (!zFs(S)) return;
+  const jego = aktywne(S).map(p => p.host);
+  // Bez działającego konta zostają mu tylko komputery, na których już ma swój program.
+  const cel = ['ZAL-KSG-02', S.dane.stacja, S.serwer].find(h => dziala(S, h) && (konto(S) || jego.includes(h)));
+  if (cel) szyfruj(S, cel, 'services.exe');
+}
+function tikNacisku(S) {
+  const n = S.pz.nacisk;
+  if (S.jedenO !== null && S.t >= S.jedenO) { S.jedenO = null; zaszyfrujJeden(S); }
+  if (S.t < n.co * (S.naciski + 1)) return;
+  S.naciski++;
+  if (!zFs(S)) return;
+  for (const x of S.plan) if (!x.zrobiony) x.t = S.t + Math.max(0, x.t - S.t) * n.skroc;
+  S.wyciekRazy += 0.5;
+  if (S.naciski >= 2) zaszyfrujJeden(S);
+}
+// Zauważył, że ktoś go ściga: reszta planu co 2 minuty, wysyłka dwa razy szybsza, pierwszy komputer szyfruje od razu.
+function sploszPodstawowy(S) {
+  S.sploszony = S.t; S.jedenO = S.t + 2; S.wyciekRazy *= 2;
+  S.plan.filter(x => !x.zrobiony).forEach((x, i) => { x.t = Math.min(x.t, S.t + 2 * (i + 1)); });
+  wiadomosc(S, 'SIEM', 'Alarm: napastnik zauważył, że ktoś go ściga, i gwałtownie przyspieszył. Zamknij mu resztę wejść, zanim zaszyfruje komputery.', 'alarm');
+}
 function tikReakcji(S) {
   if (S.pz.wersje) return tikPowrotu(S);
   const ile = aktywne(S).length;
-  if (ile < S.ostatnioAktywne && ile > 0 && !S.sploszony) {
-    S.sploszony = S.t;
-    for (const x of S.plan) if (!x.zrobiony) x.t = Math.max(S.t + 2, x.t - S.pz.przyspieszenie);
+  // Cele odcinane jeden po drugim to jedno działanie: nie płoszy go, gdy odcięcie reszty już trwa.
+  const dogrywa = aktywne(S).every(p => S.zadania.some(z => z.skutek === 'playbook' && ((z.id === 'izolacja-hosta' && z.cel === p.host) || (z.id === 'blokada-adresu' && z.cel === p.c2))));
+  // Adres od VPN-u nie jest żadnym z jego połączeń, ale stale go sprawdza, więc blokadę też widzi.
+  const vpnZamkniety = S.adresy.has(S.dane.ip_vpn);
+  if (ile > 0 && !S.sploszony && !dogrywa && (S.przyczolki.length > ile || vpnZamkniety)) {
+    if (vpnZamkniety) vpn(S, S.t, S.dane.dostawca, S.dane.ip_vpn, false, 'adres zablokowany');
+    sploszPodstawowy(S);
   }
   if (!ile && S.wypartyOd === null) S.wypartyOd = S.t;
   if (ile) S.wypartyOd = null;
@@ -305,11 +336,42 @@ function szumMinuty(S, t, gestosc) {
     else if (co < 0.6) fw(S, tt, ipHosta(S, st), `192.0.2.${10 + Math.floor(r() * 60)}`, 443, Math.floor(2000 + r() * 900000));
     else if (co < 0.75) { const udzial = wybierz(r, ['\\\\ZAL-FS01\\grafiki', '\\\\ZAL-FS01\\kadry', '\\\\ZAL-FS01\\skany', '\\\\ZAL-FS01\\szablony']); if (dziala(S, 'ZAL-FS01')) plik(S, tt, 'ZAL-FS01', u, ipHosta(S, st), udzial); }
     else if (co < 0.93) proc(S, tt, st, u, ...wybierz(r, [['his-klient.exe', 'his-klient.exe /auto', 'explorer.exe'], ['chrome.exe', 'chrome.exe --restore', 'explorer.exe'], ['winword.exe', 'winword.exe /n', 'explorer.exe'], ['splwow64.exe', 'splwow64.exe 8192', 'winword.exe']]));
-    else mail(S, tt, wybierz(r, ['biuro@apteka-centralna.example', 'zamowienia@medhurt.example', 'info@nfz-komunikaty.example']), `${u}@szpital-zalesie.example`, wybierz(r, ['Grafik na styczeń', 'Zamówienie 4471', 'Komunikat', 'Potwierdzenie dostawy']), r() < 0.3 ? 'zamowienie.pdf' : null);
+    else zwyklyMail(S, r, tt, wybierz(r, [...PERSONEL, ...OSOBY]));
   }
   // Prawdziwa, codzienna praca kont, które przejęto: bez tego konto napastnika byłoby jedynym takim w logach.
   if (r() < 0.006 * Math.min(gestosc, 3.4) && !S.konta.has(S.dane.adm)) logon(S, t, 'ZAL-HIS01', S.dane.adm, S.stacje['ZAL-IT-01'].ip, 10);
 }
+
+// Uczciwe załączniki: różne rodzaje plików, także faktury, żeby nazwa z ataku nie była jedyną w poczcie.
+const POCZTA = [
+  ['biuro@apteka-centralna.example', 'Potwierdzenie dostawy', n => `Dostawa_${n}.pdf`], ['zamowienia@medhurt.example', 'Zamówienie do realizacji', n => `Zamowienie_${n}.xlsx`],
+  ['zamowienia@medhurt.example', 'Faktura za dostawę', n => `Faktura_${n}.pdf`], ['info@nfz-komunikaty.example', 'Komunikat dla świadczeniodawców', n => `Komunikat_${n}.pdf`],
+  ['kadry@szpital-zalesie.example', 'Grafik na styczeń', () => 'Grafik_styczen.xlsx'], ['szkolenia@szpital-zalesie.example', 'Szkolenie BHP, prezentacja', () => 'Szkolenie_BHP.pptx'],
+  ['rejestracja@szpital-zalesie.example', 'Skan skierowania', n => `Skan_${n}.jpg`], ['sekretariat@szpital-zalesie.example', 'Protokół z zebrania', n => `Protokol_${n}.docx`],
+  ['serwis@drukarki-serwis.example', 'Instrukcja wymiany tonera', () => 'Instrukcja_toner.txt'], ['biuro@konferencja-medyczna.example', 'Zdjęcia z konferencji', n => `Zdjecia_${n}.zip`],
+  ['sekretariat@szpital-zalesie.example', 'Plakat na tablicę', () => 'Plakat_szczepienia.png'], ['laboratorium@diagno-lab.example', 'Zestawienie badań', n => `Zestawienie_${n}.csv`],
+];
+function zwyklyMail(S, r, t, u, zZalacznikiem = r() < 0.6) {
+  const [od, temat, nazwa] = wybierz(r, POCZTA), n = 1000 + Math.floor(r() * 9000);
+  mail(S, t, od, `${u}@szpital-zalesie.example`, temat, zZalacznikiem ? nazwa(n) : null);
+}
+// Te same osoby, które dostały mail z ataku, dostały dziś też zwykłe pliki, a część z nich otworzyły.
+function pocztaOfiar(S) {
+  const r = X.strumien(S.p.seed, 'poczta'), d = S.dane;
+  for (const u of [d.ofiara, ...d.pozostali]) for (const t of [-760, -655, -570, -505, -440, -310]) zwyklyMail(S, r, t + r() * 30, u, true);
+  if (S.wersja === 'zalacznik') for (const [t, prog, p] of [[-590, 'powerpnt.exe', 'Szkolenie_BHP.pptx'], [-548, 'acrord32.exe', 'Komunikat_2207.pdf'], [-470, 'winword.exe', 'Protokol_3114.docx']]) proc(S, t, d.stacja, d.ofiara, prog, `${prog} D:\\${p}`, 'outlook.exe');
+}
+// VPN: wieczorem też pracuje się zdalnie, więc obce wejście nie jest najnowszym wpisem, a w trakcie gry dochodzą kolejne.
+// Każdy ma STALE jeden adres (tylko wtedy konto z dwoma się wyróżnia). Razem poniżej 200, bo tyle wierszy pokazuje okno SIEM-u.
+const adresDomowy = i => `192.0.2.${101 + i}`;
+const zdalnie = (S, r, t, i, ok = r() > 0.08) => (S.konta.has(PERSONEL[i]) ? vpn(S, t, PERSONEL[i], adresDomowy(i), false, 'konto wyłączone') : vpn(S, t, PERSONEL[i], adresDomowy(i), ok, ok ? '' : 'błędne hasło'));
+function historiaVpn(S) {
+  const r = S.rnd.vpn, kto = () => Math.floor(r() * PERSONEL.length);
+  for (let i = 0; i < PERSONEL.length; i++) { zdalnie(S, r, -2700 + i * 31, i, true); for (let n = 0; n < 4; n++) zdalnie(S, r, -2600 + 600 * n + r() * 590, i); }
+  for (let n = 0; n < 20; n++) zdalnie(S, r, -178 + 8.7 * n + r() * 8, kto());
+  zdalnie(S, r, -2.5, kto(), true);
+}
+function vpnNaZywo(S) { const r = S.rnd.vpn; if (S.k % 4 === 0 && r() < 0.6 && !serwerowniaStoi(S)) zdalnie(S, r, S.t, Math.floor(r() * PERSONEL.length)); }
 
 function historia(S) {
   const d = S.dane, st = d.stacja, ipSt = S.stacje[st].ip, FS = HOSTY['ZAL-FS01'].ip, SRV = S.serwer, wej = S.wejscia[0];
@@ -317,8 +379,7 @@ function historia(S) {
   for (let t = -2880; t < 0; t += 1) { const g = (((23.78 + t / 60) % 24) + 24) % 24; szumMinuty(S, t, g > 7 && g < 16 ? 3.4 : 0.7); }
   for (const t of [-2860, -1420]) { win(S, t, 'ZAL-BCK01', 4624, 'logon', 'success', d.svc, { source: { ip: '127.0.0.1' }, winlog: { logon: { type: 5 } } }, `Logowanie usługi ${d.svc} na ZAL-BCK01 (nocna kopia)`); fw(S, t + 5, FS, HOSTY['ZAL-BCK01'].ip, 445, 38e9); }
   // Zwykłe wejścia zdalne i instalacje: bez nich samo zapytanie o VPN albo o usługi byłoby gotową odpowiedzią.
-  // Każdy wchodzi zawsze z tego samego adresu, więc konto z dwoma adresami nadal się wyróżnia.
-  for (const [i, u] of PERSONEL.slice(0, 7).entries()) for (const t of [-2700 + i * 31, -1330 + i * 47, ...(i % 2 ? [-420 + i * 29] : [])]) vpn(S, t, u, `192.0.2.${101 + i}`, !(i === 3 && t > -500), 'błędne hasło');
+  historiaVpn(S);
   for (const [i, h] of ['ZAL-HIS01', 'ZAL-LAB01', 'ZAL-PACS01', 'ZAL-DC01'].entries()) win(S, -2050 + i * 6, h, 7045, 'service-installed', 'success', 'SYSTEM', { service: { name: 'AgentMonitoringu' } }, `Zainstalowano usługę AgentMonitoringu na ${h}`);
   vpn(S, -2300, d.dostawca, '192.0.2.77');   // tak wygląda PRAWDZIWY serwis: w dzień, z innego adresu
   logon(S, -2298, 'ZAL-HIS01', d.dostawca, '10.20.99.7', 10);
@@ -326,6 +387,7 @@ function historia(S) {
   // Pracownik IT pomagał rano na tej stacji: jego hasło zostało w pamięci (stąd przejęte konto).
   logon(S, -900, st, d.adm, S.stacje['ZAL-IT-01'].ip, 10);
   for (const [i, u] of [d.ofiara, ...d.pozostali].entries()) mail(S, -538 + i * 0.1, d.nadawca, `${u}@szpital-zalesie.example`, 'Faktura korygująca do zapłaty', d.zalacznik);
+  pocztaOfiar(S);
   // W pozostałych wersjach ta sama faktura też przyszła, ale nikt jej nie otworzył: mail nie jest wtedy odpowiedzią.
   let rodzic = 'wscript.exe';
   if (S.wersja === 'zalacznik') proc(S, -531, st, d.ofiara, 'wscript.exe', `wscript.exe D:\\${d.zalacznik.replace('.iso', '.js')}`, 'explorer.exe');
@@ -466,7 +528,7 @@ const iLista = l => (l.length > 1 ? `${l.slice(0, -1).join(', ')} i ${l.at(-1)}`
 function poPlaybooku(S, id, cele) {
   const co = [], zostalo = [], d = S.dane, x = iLista(cele), wiele = cele.length > 1;
   let napastnik = null, uwaga = false, dalej = null;
-  const stracil = S.sploszony === S.t ? 'Zauważył, że stracił połączenie. Wie już, że go widzisz, i zaczyna się spieszyć.' : null;
+  const stracil = S.sploszony === S.t ? `Zauważył, że stracił połączenie. Wie już, że go widzisz, i zaczyna się spieszyć.${S.pz.nacisk ? ' Za chwilę zacznie szyfrować komputery.' : ''}` : null;
   const wToku = (pb, lista) => S.zadania.some(z => z.skutek === 'playbook' && z.id === pb && lista.includes(z.cel));
   if (id === 'izolacja-hosta') {
     const jego = S.przyczolki.map(p => p.host), trafione = cele.filter(h => jego.includes(h));
@@ -531,7 +593,7 @@ const ZADANIA = {
   ludzie: { nazwa: 'Powiadom ludzi', gdy: S => S.t >= 3 },
   'odlacz-kopie': { gdy: S => S.bck || S.t >= 8 },
   zakres: { nazwa: 'Sprawdź, gdzie jeszcze jest napastnik', gdy: S => !!S.ustalenia.stacja || S.t >= 9 },
-  'blokada-adresu': { gdy: S => !!S.ustalenia.stacja || S.alertWyciek || S.t >= 11 },
+  'blokada-adresu': { gdy: S => !!S.ustalenia.wyciek || S.izolowane.size > 0 || S.t >= 16 },
   'zabezpiecz-dowody': { gdy: S => S.izolowane.size > 0 || S.t >= 14 },
   'usun-gpo': { gdy: S => S.gpo !== null },
   'odtworz-z-kopii': { gdy: S => S.zaszyfrowane.size > 0 },
@@ -557,7 +619,7 @@ const DECYZJE = {
   csirt: { gdy: S => (zrobione(S, 'dyrektor') !== null && !!S.ustalenia.konto) || S.t >= 14, po: 'Zespół, który pomaga szpitalom przy atakach, dostał ostrzeżenie i przekaże je innym.', nazwa: 'Wczesne ostrzeżenie do CSIRT CeZ', opis: 'Krótkie i niepełne wystarczy. Termin to 24 h od wykrycia, uzupełnienie do 72 h.', min: 3, kto: 'CSIRT CeZ',
     skutek: () => 'Przyjęte. Podobne zdarzenie widzimy w dwóch innych szpitalach, przekażemy ostrzeżenie dalej. Zgłoszenie uzupełnicie w 72 h.' },
   iod: { gdy: S => S.alertWyciek || !!S.ustalenia.wyciek || S.zaszyfrowane.size > 0 || S.t >= 20, po: 'Inspektor sprawdza już, czy trzeba zgłosić wyciek danych pacjentów.', nazwa: 'Zawiadom inspektora ochrony danych', opis: 'IOD ocenia, czy to naruszenie danych osobowych. Na zgłoszenie do UODO są 72 h od stwierdzenia naruszenia.', min: 2, kto: 'Inspektor ochrony danych',
-    skutek: S => (S.ustalenia.wyciek ? 'Skoro wiemy, że dane wyszły, liczę 72 godziny od teraz. Przygotuję zgłoszenie do UODO i projekt zawiadomienia pacjentów.' : 'Zakładam rejestr i czekam na zakres. Powiedz mi, czy i ile danych wyszło, gdy tylko to ustalisz.') },
+    skutek: S => (S.ustalenia.wyciek ? 'Skoro wiemy, że dane wyszły, liczę 72 godziny od teraz. Przygotuję zgłoszenie do UODO i projekt zawiadomienia pacjentów.' : S.alertWyciek ? 'Dobrze, że dzwonisz od razu, a nie po wszystkim. Otwieram sprawę. Ustal jeszcze, dokąd i ile danych wyszło, żebym mógł ocenić, czy zgłaszamy to do UODO.' : 'Zakładam rejestr i czekam na zakres. Powiedz mi, czy i ile danych wyszło, gdy tylko to ustalisz.') },
   komunikat: { gdy: S => zrobione(S, 'dyrektor') !== null && (S.t >= 20 || uslugi(S).some(u => u.stan !== 'działa')), nazwa: 'Wydaj krótki komunikat', opis: 'Prawdziwy i bez szczegółów technicznych: co działa, dokąd zgłaszać się z pilnymi sprawami, kiedy następna informacja.', min: 2, kto: 'Rzecznik',
     powod: S => (zrobione(S, 'dyrektor') === null ? 'komunikat w imieniu szpitala zatwierdza dyrektor' : null),
     skutek: () => 'Poszło na stronę i do dyspozytora medycznego. Następna informacja o szóstej.' },
@@ -576,15 +638,16 @@ const rowne = klucz => (S, o) => czysc(o) === String(S.dane[klucz]).toLowerCase(
 const USTALENIA = {
   konto: { pytanie: S => `Czyim kontem napastnik zalogował się na ${S.pz.wersje ? `serwer ${S.serwer}` : 'serwer plików'}?`, sprawdz: rowne('adm'), po: 'To konto informatyka. Ktoś używa jego hasła.',
     podpowiedzi: [S => `Kto logował się zdalnie na ${S.serwer} tuż przed pierwszym alertem?`, S => `Zdarzenie 4624 na ${S.serwer}, typ logowania 3. Porównaj je z chwilą instalacji usługi (7045).`, S => `host.name:"${S.serwer}" AND event.code:"7045". Konto jest w polu user.name.`] },
-  stacja: { gdy: S => !!S.ustalenia.konto || S.t >= 6, pytanie: S => `Z którego komputera wszedł na ${S.pz.wersje ? `serwer ${S.serwer}` : 'serwer plików'}?`, sprawdz: (S, o) => o.toUpperCase().trim() === S.dane.stacja, po: 'Tu napastnik siedzi od popołudnia i stąd wchodzi dalej. Ten komputer trzeba będzie odciąć.',
+  stacja: { gdy: S => !!S.ustalenia.konto || S.t >= (S.pz.prowadzenie ? 10 : 6), pytanie: S => `Z którego komputera wszedł na ${S.pz.wersje ? `serwer ${S.serwer}` : 'serwer plików'}?`, sprawdz: (S, o) => o.toUpperCase().trim() === S.dane.stacja, po: 'Tu napastnik siedzi od popołudnia i stąd wchodzi dalej. Ten komputer trzeba będzie odciąć.',
     podpowiedzi: [S => (S.pz.wersje ? 'Logowanie na ten serwer przyszło z jakiegoś adresu. Czyj on jest?' : 'Logowanie na serwer plików przyszło z jakiegoś adresu. Czyj on jest?'), 'Weź source.ip z tego logowania i poszukaj go w host.ip.', S => `host.ip:"${S.stacje[S.dane.stacja].ip}". Nazwa jest w host.name.`] },
-  zalacznik: { gdy: S => !!S.ustalenia.stacja || S.t >= 16, pytanie: S => (S.pz.wersje ? 'Od czego się zaczęło? Podaj nazwę pliku albo konta, którym napastnik dostał się na pierwszy komputer.' : 'Jak nazywał się załącznik, od którego się zaczęło?'), sprawdz: (S, o) => S.wersja === 'vpn' ? czysc(o) === S.poczatek : S.wersja === 'pendrive' ? czysc(o).replace(/\.exe$/, '') === S.poczatek.toLowerCase().replace('.exe', '') : czysc(o).replace(/\.\w+$/, '') === S.dane.zalacznik.toLowerCase().replace(/\.\w+$/, ''), po: S => ({ zalacznik: 'Ten sam mail dostały jeszcze inne osoby.', vpn: 'Ktoś zna hasło tego konta i wszedł prosto z internetu, bez żadnego maila.', pendrive: 'Program był na pendrivie, który ktoś podłączył po południu.' })[S.wersja],
+  // Na podstawowym początek ataku to pytanie na koniec: dopiero po wyrzuceniu napastnika, żeby nie odciągało od pilnych rzeczy.
+  zalacznik: { gdy: S => (S.pz.prowadzenie ? S.wypartyOd !== null || S.t >= 40 : !!S.ustalenia.stacja || S.t >= 16), pytanie: S => (S.pz.wersje ? 'Od czego się zaczęło? Podaj nazwę pliku albo konta, którym napastnik dostał się na pierwszy komputer.' : 'Jak nazywał się załącznik, od którego się zaczęło?'), sprawdz: (S, o) => S.wersja === 'vpn' ? czysc(o) === S.poczatek : S.wersja === 'pendrive' ? czysc(o).replace(/\.exe$/, '') === S.poczatek.toLowerCase().replace('.exe', '') : czysc(o).replace(/\.\w+$/, '') === S.dane.zalacznik.toLowerCase().replace(/\.\w+$/, ''), po: S => ({ zalacznik: 'Ten sam mail dostały jeszcze inne osoby.', vpn: 'Ktoś zna hasło tego konta i wszedł prosto z internetu, bez żadnego maila.', pendrive: 'Program był na pendrivie, który ktoś podłączył po południu.' })[S.wersja],
     podpowiedzi: ['Co uruchomiono na tej stacji, zanim zaczęła łączyć się z obcym adresem?', S => `Procesy (edr.process) z tej stacji z popołudnia. Szukaj programu, który uruchomił PowerShella.${S.pz.wersje ? ' Sprawdź też, czy ktoś tuż przed tym nie wszedł przez VPN albo nie podłączył pendrive\'a (kod 6416).' : ''}`, S => S.wersja === 'vpn' ? `host.name:"${S.dane.stacja}" AND winlog.logon.type:10. Konto jest w polu user.name.` : S.wersja === 'pendrive' ? `host.name:"${S.dane.stacja}" AND event.code:"6416", a potem programy uruchomione z dysku E:` : 'process.name:"wscript.exe", a potem poczta: event.dataset:"poczta.gateway" i pole email.attachments.file.name.'] },
-  wyciek: { gdy: S => S.alertWyciek || S.szkody.gb > 5 || S.t >= 12, pytanie: S => `Na jaki adres wychodzą pliki z ${S.pz.wersje ? `serwera ${S.serwer}` : 'serwera plików'}?`, sprawdz: rowne('c2b'), po: 'Tam trafiają skradzione pliki. To inny adres niż ten, z którym rozmawia pierwszy komputer.',
+  wyciek: { gdy: S => S.alertWyciek || S.szkody.gb > 5 || S.t >= (S.pz.prowadzenie ? 14 : 12), pytanie: S => `Na jaki adres wychodzą pliki z ${S.pz.wersje ? `serwera ${S.serwer}` : 'serwera plików'}?`, sprawdz: rowne('c2b'), po: 'Tam trafiają skradzione pliki. To inny adres niż ten, z którym rozmawia pierwszy komputer.',
     podpowiedzi: ['Który nasz serwer wysyła dziś najwięcej w świat i dokąd?', S => `Zapora: ruch z ${HOSTY[S.serwer].ip}, posortowany po network.bytes. Pomiń ruch do naszych adresów 10.20.*.`, S => `source.ip:"${HOSTY[S.serwer].ip}" AND NOT destination.ip:"10.20.0.0/16"`] },
   uslugowe: { gdy: S => S.maSvc, pytanie: 'Które konto usługowe przejęto na serwerze kopii?', sprawdz: rowne('svc'), po: 'To konto może wszystko na każdym komputerze szpitala, więc jest bardzo groźne w obcych rękach.',
     podpowiedzi: ['Czym loguje się nocna kopia? I czy to konto robi dziś coś innego niż zwykle?', 'Logowania na ZAL-BCK01 z typem 5 (usługa).', () => 'host.name:"ZAL-BCK01" AND winlog.logon.type:5'] },
-  furtka: { gdy: S => (S.pz.prowadzenie && !!S.ustalenia.stacja) || !!S.ustalenia.zalacznik || ['pracownik', 'dostawca'].some(id => zrobione(S, id) !== null) || S.vendor || S.t >= 10, pytanie: 'Jakim jeszcze kontem ktoś obcy wchodził dziś z zewnątrz?',
+  furtka: { gdy: S => (S.pz.prowadzenie && !!S.ustalenia.stacja) || !!S.ustalenia.zalacznik || ['pracownik', 'dostawca'].some(id => zrobione(S, id) !== null) || S.vendor || S.t >= (S.pz.prowadzenie ? 15 : 10), pytanie: 'Jakim jeszcze kontem ktoś obcy wchodził dziś z zewnątrz?',
     // Gdy napastnik ma dwa konta VPN, uznajemy oba, ale nie to, które gracz podał już jako początek ataku.
     sprawdz: (S, o) => S.wejscia.some((w, i) => w.konto === czysc(o) && (!i || !S.ustalenia.zalacznik)),
     po: S => (S.ustalenia.furtka && czysc(S.ustalenia.furtka.odpowiedz) !== S.wejscia[0].konto ? 'To jedno z wejść do szpitala. Sprawdź, czy ktoś nie wchodzi też na inne konto.' : 'To drugie wejście do szpitala. Dopóki jest otwarte, napastnik może wrócić.'),
@@ -594,7 +657,7 @@ const USTALENIA = {
 // ── ZASADY (oceniają praktykę na końcu; bezczynność niczego nie zalicza) ──
 const dzialal = S => S.playbooki.length > 0 || Object.keys(S.wykonane).length > 0;
 const ZASADY = [
-  { id: 'zakres', tytul: 'Odcięcie napastnika od szpitala', waga: 14, sprawdz: S => (S.wypartyOd === null || !dzialal(S) ? 0 : S.szyfrowanieOd !== null && S.wypartyOd > S.szyfrowanieOd ? 0.3 : 1),
+  { id: 'zakres', tytul: 'Odcięcie napastnika od szpitala', waga: 14, sprawdz: S => (S.wypartyOd === null || !dzialal(S) ? 0 : S.pz.nacisk ? (S.sploszony !== null || (S.falaOd !== null && S.wypartyOd > S.falaOd) ? 0.3 : S.szyfrowanieOd !== null && S.wypartyOd > S.szyfrowanieOd ? 0.7 : 1) : S.szyfrowanieOd !== null && S.wypartyOd > S.szyfrowanieOd ? 0.3 : 1),
     dlaczego: 'Jego program działał na dwóch komputerach naraz. Gdy odetniesz jeden, napastnik zobaczy, że ktoś go ściga, i przyspieszy.' },
   { id: 'furtka', tytul: 'Zamknięcie drugiego wejścia', waga: 9, sprawdz: S => S.wejscia.filter(w => zamkniete(S, w)).length / S.wejscia.length * (S.furtkaWeszli ? 0.5 : 1),
     dlaczego: S => (S.wersja !== 'zalacznik' ? `Napastnik znał hasła do VPN: ${S.wejscia.map(w => w.konto).join(', ')}. Dopóki choć jedno z tych wejść jest otwarte, może wrócić.` : 'Firma serwisująca HIS wchodziła z internetu na samo hasło, a napastnik je znał. Dopóki to wejście jest otwarte, może wrócić.') },
@@ -616,8 +679,10 @@ const ZASADY = [
     dlaczego: 'Decyzje o pacjentach, pieniądzach i mediach nie należą do dyżurnego IT.' },
   { id: 'csirt', tytul: 'Ostrzeżenie dla CSIRT CeZ', waga: 5, grupa: 'sledztwo', sprawdz: S => zrobione(S, 'csirt') !== null,
     dlaczego: 'Ustawa daje 24 godziny, ale ostrzeżenie w nocy pomaga innym szpitalom jeszcze przed ranem.' },
-  { id: 'iod', tytul: 'Zawiadomienie inspektora ochrony danych', waga: 4, grupa: 'sledztwo', gdy: S => S.szkody.gb > 1, sprawdz: S => zrobione(S, 'iod') !== null,
-    dlaczego: 'Zgłoszenie do UODO ma własny termin i trafia do innej instytucji niż ostrzeżenie dla CSIRT.' },
+  { id: 'iod', tytul: 'Zawiadomienie inspektora ochrony danych', waga: 4, grupa: 'sledztwo', gdy: S => S.szkody.gb > 1,
+    // Na podstawowym liczy się też, czy od razu: do 10 minut od chwili, gdy wysyłkę było widać.
+    sprawdz: S => { const t = zrobione(S, 'iod'), od = Math.min(S.wyciekT ?? Infinity, S.ustalenia.wyciek?.t ?? Infinity); return t === null ? 0 : S.pz.nacisk && t > od + 10 ? 0.5 : 1; },
+    dlaczego: 'Inspektora zawiadamia się od razu, gdy widać, że dane wychodzą, a nie po wszystkim. Zgłoszenie do UODO ma własny termin i trafia do innej instytucji niż ostrzeżenie dla CSIRT.' },
   { id: 'ustalenia', tytul: 'Ustalenie, co się stało', waga: 10, grupa: 'sledztwo', sprawdz: S => Object.keys(S.ustalenia).length / 5,
     dlaczego: 'Odcięcie na ślepo czasem się udaje, ale nie wiesz wtedy, czy to koniec.' },
   { id: 'okup', tytul: 'Rada w sprawie okupu', waga: 3, grupa: 'sledztwo', gdy: S => S.zaszyfrowane.size > 0 || S.odtworzone.size > 0, sprawdz: S => zrobione(S, 'okup_nie') !== null,
@@ -643,9 +708,9 @@ module.exports = {
     ],
   },
   poziomy: {
-    podstawowy: { nazwa: 'Podstawowy', opis: 'Dobry na pierwszy raz, także bez wiedzy o komputerach. Przewodnik prowadzi krok po kroku, a napastnik działa spokojniej. Pierwsze wskazówki są szybkie i tanie. Każda następna mówi więcej, ale dłużej się ładuje i zabiera dwa razy więcej punktów. Same wskazówki dają 0.',
+    podstawowy: { nazwa: 'Podstawowy', opis: 'Dobry na pierwszy raz, także bez wiedzy o komputerach. Przewodnik prowadzi krok po kroku. Napastnik zaczyna spokojnie, ale co 10 minut przyspiesza, a najbardziej wtedy, gdy zobaczy, że ktoś go ściga. Pierwsze wskazówki są szybkie i tanie. Każda następna mówi więcej, ale dłużej się ładuje i zabiera dwa razy więcej punktów. Same wskazówki dają 0.',
       na_start: 'Nie musisz się na tym znać. Przewodnik po lewej stronie zawsze powie, co teraz zrobić i dlaczego. Gdy utkniesz, poproś o wskazówkę.',
-      tempo: 2, przyspieszenie: 5, powrot: 6, alert_furtki: true, sprawa: true, prowadzenie: true, nazwy_zrodel: true, czas_wskazowki: [10, 15, 30, 60, 90].map(s => s / 60), szum: 0.5, szablon: 'LO-dyzur-podstawowy', cena_podpowiedzi: [0.5, 1, 1.5] },
+      tempo: 2, nacisk: { co: 10, skroc: 0.8 }, wyciek: { od: 4, tempo: 1.2 }, powrot: 6, alert_furtki: true, sprawa: true, prowadzenie: true, nazwy_zrodel: true, czas_wskazowki: [10, 15, 30, 60, 90].map(s => s / 60), szum: 0.5, szablon: 'LO-dyzur-podstawowy', cena_podpowiedzi: [0.5, 1, 1.5] },
     zaawansowany: { nazwa: 'Zaawansowany', opis: 'Alerty bez objaśnień, w tym fałszywe. Logi leżą w kilku osobnych zbiorach (indeksach), więc ślad składasz z kawałków. Sprawę zakładasz sam, a napastnik działa szybciej i wraca innym wejściem. Samo odcięcie nie wystarczy: liczą się też odpowiedzi na pytania, dowody i rozmowy z ludźmi, którzy będą dzwonić w trakcie pracy. Odcięcie kogoś niewinnego i gotowe zapytania obniżają wynik.',
       na_start: 'Tu nikt nie prowadzi za rękę. Zacznij od alertów w SOAR-ze i załóż z nich sprawę.',
       // Treści scen ze wstępu, które na tym poziomie brzmią inaczej: pierwszy alarm nie zawsze jest na serwerze plików.
@@ -681,7 +746,8 @@ module.exports = {
     S.listaStacji = Object.keys(S.stacje).filter(h => h !== 'ZAL-IT-01');
     S.znaneKonta = new Set([...OSOBY, ...PERSONEL, S.dane.adm, S.dane.svc, S.dane.dostawca, ...(S.pz.wersje ? [ADMIN, 'rtg.serwis'] : [])]);
     Object.assign(S, { przyczolki: [{ host: S.dane.stacja, c2: S.dane.c2a }, { host: S.serwer, c2: S.dane.c2b }], ostatnioAktywne: 2, powrotO: null, wypartyOd: null, sploszony: null,
-      maSvc: false, bck: false, kopie: true, kopieOdlaczone: null, gpo: null, szyfruje: false, szyfrowanieOd: null, furtkaUzyta: null, vendor: false, plan: [] });
+      maSvc: false, bck: false, kopie: true, kopieOdlaczone: null, gpo: null, szyfruje: false, szyfrowanieOd: null, furtkaUzyta: null, vendor: false, plan: [], naciski: 0, jedenO: null, falaOd: null, wyciekRazy: 1, wyciekT: null });
+    S.rnd.vpn = X.strumien(S.p.seed, 'vpn');   // własny strumień: dołożenie wejść nie przesuwa reszty szumu
     historia(S);
     for (const [id, t] of [['kopie_wejscie', 5], ['konto_uslugi', 15], ['kasowanie_kopii', 24], ['gpo', 31], ['szyfrowanie', 37]]) zaplanuj(S, id, t);
     alert(S, { id: 'A1', tytul: S.pz.wersje ? `Nietypowa usługa na serwerze ${S.serwer}` : 'Nietypowa usługa na serwerze plików', waga: 2, opis: `Na ${S.serwer} zainstalowano usługę „${S.dane.usluga}" zaraz po zdalnym logowaniu. Usługa uruchomiła program z katalogu tymczasowego.`,
@@ -690,9 +756,11 @@ module.exports = {
   },
   tik(S, dt) {
     // Gęściej niż w historii: gracz ma widzieć, że logi spływają, a nie zgadywać, czy SIEM żyje.
-    szumMinuty(S, S.t, NA_ZYWO / (S.pz.szum ?? 1));
+    szumMinuty(S, S.t, NA_ZYWO / (S.pz.szum ?? 1)); vpnNaZywo(S);
+    const przed = S.zaszyfrowane.size;
+    if (S.pz.nacisk) tikNacisku(S);
     tikReakcji(S); tikPlanu(S); tikWycieku(S, dt); tikSygnalu(S);
-    const przed = S.zaszyfrowane.size; tikSzyfrowania(S);
+    tikSzyfrowania(S);
     if (S.szyfrowanieOd === null && S.zaszyfrowane.size > przed) S.szyfrowanieOd = S.t;
     const papier = zrobione(S, 'papier') !== null ? 0.2 : 1;
     for (const u of uslugi(S)) if (u.stan !== 'działa') S.szkody.opieka += HOSTY[u.host].opieka * dt * papier;

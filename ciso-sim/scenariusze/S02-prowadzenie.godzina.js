@@ -43,6 +43,10 @@ module.exports = [
     po_co: 'Napastnik wydał wszystkim komputerom szpitala polecenie, żeby uruchomiły jego program. To ostatni krok przed zaszyfrowaniem plików. Takie wspólne polecenia nazywają się „zasady grup" i da się je cofnąć.',
     wskazowki: [{ tekst: 'W SOAR-ze czeka na to gotowe zadanie: „Cofnięcie zmian w zasadach grup".' }, ...uruchom('Cofnięcie zmian w zasadach grup')] },
 
+  // Pilne, ale telefon jest jeden: gdy linia jest zajęta, przewodnik pokazuje tymczasem następne kroki.
+  { id: 'iod', tytul: 'Zawiadom inspektora ochrony danych', pole: 'telefon', kiedy: S => 'decyzja:iod' in S.odkryte, wymaga: S => !S.linia, gotowe: zadzwonione('iod'),
+    po_co: 'Z serwera z plikami mogą wychodzić dane pacjentów. Nie czekaj, aż to zatrzymasz: inspektora zawiadamia się od razu. To on ocenia, czy to naruszenie. Od jego stwierdzenia są 72 godziny na zgłoszenie do UODO, czyli urzędu, który pilnuje danych osobowych.',
+    wskazowki: [{ tekst: 'W polu „Zadzwoń i zdecyduj" kliknij „Zawiadom inspektora ochrony danych". Ostrzeżenie do CSIRT tego nie zastępuje, bo to inna instytucja.' }, zadzwon('iod', 'Zawiadom inspektora', 'Rozmowa trwa 2 minuty.')] },
   { id: 'konto', tytul: 'Sprawdź, czyim kontem ktoś wszedł', pole: 'siem', gotowe: ustalone('konto'),
     po_co: 'Ktoś zalogował się z daleka na serwer z plikami i zostawił tam swój program. Żeby wejść, musiał użyć czyjegoś konta, czyli nazwy i hasła. Czyjego? Odpowiedź jest w SIEM-ie, który zapisuje każde wejście.',
     wskazowki: [
@@ -63,6 +67,13 @@ module.exports = [
   { id: 'dyrektor', tytul: 'Obudź dyrektora', pole: 'telefon', gotowe: zadzwonione('dyrektor'),
     po_co: 'To już nie jest pomyłka, tylko włamanie. O wyłączaniu systemów, mediach i pieniądzach decyduje dyrektor, nie nocny dyżur.',
     wskazowki: [{ tekst: 'W polu „Zadzwoń i zdecyduj" kliknij „Zadzwoń do dyrektora". Nie czekaj, aż będziesz wiedzieć wszystko.' }, zadzwon('dyrektor', 'Zadzwoń do dyrektora', 'Rozmowa trwa 2 minuty.')] },
+  { id: 'wyciek', tytul: 'Sprawdź, dokąd wychodziły dane', pole: 'siem', kiedy: pytanie('wyciek'), gotowe: ustalone('wyciek'),
+    po_co: 'Napastnicy najpierw kradną dane, a potem szyfrują. Sprawdź, dokąd serwer z plikami wysyłał coś do internetu. Od tego zależy, kogo trzeba zawiadomić.',
+    wskazowki: [
+      { tekst: 'Każdy komputer ma w sieci adres, coś jak numer telefonu. Adresy szpitala zaczynają się od 10.20. Szukasz adresu, który zaczyna się inaczej, a serwer z plikami się z nim łączył.' },
+      { tekst: 'Kliknij przycisk pod zapytaniem. Obcy adres stoi w kolumnie „Skąd → dokąd”, za strzałką.', zapytanie: `source.ip:"${IP_FS}" AND NOT destination.ip:"10.20.0.0/16"` },
+      { tekst: 'Wszystkie takie połączenia idą pod jeden adres, ten za strzałką:', logi: S => ostatnie(S, l => l.source?.ip === IP_FS && l.destination?.ip === S.dane.c2b) },
+      wpisz('wyciek', 'c2b')] },
   { id: 'kopie', tytul: 'Ochroń kopie zapasowe', pole: 'soar', pb: 'odlacz-kopie', gotowe: uruchomione('odlacz-kopie', () => [null]),
     po_co: 'Kopie zapasowe to drugi komplet danych szpitala. Napastnicy kasują je przed szyfrowaniem, żeby szpital musiał zapłacić. Odłącz magazyn kopii od sieci, a nikt się do nich nie dostanie. Nic się od tego nie zepsuje.',
     wskazowki: [{ tekst: 'W SOAR-ze jest do tego gotowe zadanie: „Odłączenie repozytorium kopii". Repozytorium to właśnie magazyn kopii.' }, ...uruchom('Odłączenie repozytorium kopii')] },
@@ -70,7 +81,7 @@ module.exports = [
     po_co: 'Zanim zaczniesz odcinać, poznaj wszystkie wejścia. Napastnik, któremu zamkniesz tylko jedno, zauważy to i się pospieszy. Z internetu wchodzi się do szpitala przez VPN: to takie strzeżone drzwi dla osób pracujących zdalnie.',
     wskazowki: [
       { tekst: 'Każdy wchodzi przez VPN zwykle z tego samego miejsca, więc ma stale ten sam adres. Szukasz konta, które ma dwa różne adresy.' },
-      { tekst: 'Kliknij przycisk pod zapytaniem. Zobaczysz wszystkie wejścia z trzech dni. Porównuj kolumny „Konto” i „Skąd → dokąd”: jedno konto ma dwa różne adresy.', zapytanie: 'event.dataset:"zapora.vpn"' },
+      { tekst: 'Kliknij przycisk pod zapytaniem. Zobaczysz wejścia z trzech dni. Jest ich dużo i ciągle dochodzą nowe, więc przewiń listę niżej. Porównuj kolumny „Konto” i „Skąd → dokąd”: każdy pracownik ma stale jeden adres, a jedno konto ma dwa różne.', zapytanie: 'event.dataset:"zapora.vpn"' },
       { tekst: 'To samo konto, dwa różne adresy. Pierwsze wejście było w dzień, drugie dziś wieczorem.', logi: S => S.logi.filter(l => l.event.dataset === 'zapora.vpn' && l.user.name === S.dane.dostawca && l.event.outcome === 'success').slice(0, 2) },
       wpisz('furtka', 'dostawca')] },
   { id: 'blokada', tytul: 'Zablokuj skradzione konta', pole: 'soar', pb: 'blokada-konta', wymaga: poznane('furtka'), gotowe: uruchomione('blokada-konta', PRZEJETE),
@@ -91,13 +102,6 @@ module.exports = [
     wskazowki: [
       { tekst: 'Najpierw poznaj nazwę konta. Kliknij przycisk pod zapytaniem, nazwa jest w kolumnie „Konto”.', zapytanie: 'host.name:"ZAL-BCK01" AND winlog.logon.type:5' },
       { tekst: S => `Konto do zablokowania: ${S.dane.svc}. ${RECZNIE.konto}` }, ...uruchom('Blokada konta', S => [S.dane.svc], 'konto')] },
-  { id: 'wyciek', tytul: 'Sprawdź, dokąd wychodziły dane', pole: 'siem', kiedy: pytanie('wyciek'), gotowe: ustalone('wyciek'),
-    po_co: 'Napastnicy najpierw kradną dane, a potem szyfrują. Sprawdź, dokąd serwer z plikami wysyłał coś do internetu. Od tego zależy, kogo trzeba zawiadomić.',
-    wskazowki: [
-      { tekst: 'Każdy komputer ma w sieci adres, coś jak numer telefonu. Adresy szpitala zaczynają się od 10.20. Szukasz adresu, który zaczyna się inaczej, a serwer z plikami się z nim łączył.' },
-      { tekst: 'Kliknij przycisk pod zapytaniem. Obcy adres stoi w kolumnie „Skąd → dokąd”, za strzałką.', zapytanie: `source.ip:"${IP_FS}" AND NOT destination.ip:"10.20.0.0/16"` },
-      { tekst: 'Wszystkie takie połączenia idą pod jeden adres, ten za strzałką:', logi: S => ostatnie(S, l => l.source?.ip === IP_FS && l.destination?.ip === S.dane.c2b) },
-      wpisz('wyciek', 'c2b')] },
   { id: 'adresy', tytul: 'Zablokuj adresy napastnika', pole: 'soar', pb: 'blokada-adresu', wymaga: poznane('wyciek'), gotowe: uruchomione('blokada-adresu', ADRESY),
     po_co: 'Napastnik steruje swoim programem przez internet, z kilku adresów. Zapora to strażnik na granicy szpitala i internetu. Powiedz jej, żeby nikogo spod tych adresów nie wpuszczała i nic tam nie wysyłała.',
     wskazowki: [
@@ -116,9 +120,6 @@ module.exports = [
   { id: 'csirt', tytul: 'Ostrzeż CSIRT CeZ', pole: 'telefon', gotowe: zadzwonione('csirt'),
     po_co: 'CSIRT CeZ to zespół, który pomaga szpitalom przy atakach. Na wczesne ostrzeżenie są 24 godziny, ale wysłane teraz może uratować inny szpital.',
     wskazowki: [{ tekst: 'W polu „Zadzwoń i zdecyduj" kliknij „Wczesne ostrzeżenie do CSIRT CeZ". Może być krótkie i niepełne, resztę dosyła się do 72 godzin.' }, zadzwon('csirt', 'Wyślij wczesne ostrzeżenie', 'To zajmie 3 minuty.')] },
-  { id: 'iod', tytul: 'Zawiadom inspektora ochrony danych', pole: 'telefon', kiedy: S => 'decyzja:iod' in S.odkryte, gotowe: zadzwonione('iod'),
-    po_co: 'Z serwera z plikami mogły wyjść dane pacjentów. Inspektor ocenia, czy to naruszenie. Od jego stwierdzenia są 72 godziny na zgłoszenie do UODO, czyli urzędu, który pilnuje danych osobowych.',
-    wskazowki: [{ tekst: 'W polu „Zadzwoń i zdecyduj" kliknij „Zawiadom inspektora ochrony danych". Ostrzeżenie do CSIRT tego nie zastępuje, bo to inna instytucja.' }, zadzwon('iod', 'Zawiadom inspektora', 'Rozmowa trwa 2 minuty.')] },
   { id: 'zalacznik', tytul: 'Znajdź początek', pole: 'siem', kiedy: pytanie('zalacznik'), gotowe: ustalone('zalacznik'),
     po_co: 'Najgorsze za Tobą. Zostało pytanie, jak napastnik w ogóle dostał się do szpitala. Często zaczyna się od maila z plikiem, który ktoś otworzył. Jeśli tak było, mogły go dostać także inne osoby.',
     wskazowki: [

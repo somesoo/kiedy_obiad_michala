@@ -34,7 +34,7 @@ Na podstawowym incydent jest zawsze ten sam. Na zaawansowanym losuje się jedna 
 | Zadania | na start trzy, kolejne dochodzą, gdy stają się potrzebne; także „cofnij się po śladach" czy „powiadom ludzi" | same narzędzia, wszystkie od razu |
 | Logi na start | ok. 1800, w jednym indeksie | ok. 5200, w pięciu osobnych indeksach |
 | Wejście dostawcy | ma własny alert | trzeba je znaleźć |
-| Tempo napastnika | dwa razy wolniejsze (×2 czasu) | szybsze (×0,9), mocniej przyspiesza po spłoszeniu |
+| Tempo napastnika | zaczyna wolniej (×2 czasu), ale przyspiesza co 10 minut, a po spłoszeniu gwałtownie | szybsze (×0,9), mocniej przyspiesza po spłoszeniu |
 | Podpowiedź | 0,5 / 1 / 1,5 min | 2 / 3 / 5 min, ostatnia także −2 pkt |
 | Wersja ataku | załącznik | załącznik, VPN dostawcy albo pendrive |
 | Gotowe zapytania w ściądze | za darmo | −2 pkt za każde, składnia i spisy za darmo |
@@ -95,6 +95,31 @@ Liczby żyją w `poziomy` w pliku scenariusza. Podpowiedź kosztuje czas: starsz
 analityk zajmuje telefon, więc w tej chwili nie zadzwonisz do dyrektora (`docs/21-…`, 21.3). Na podstawowym zabiera też
 punkty jak wskazówka przewodnika, bo mówi to samo i inaczej byłby darmowym obejściem.
 
+### Tempo na podstawowym
+
+Dawniej napastnik działał tu dwa razy wolniej i tyle. Szyfrowanie wypadało w 74. minucie, więc w godzinnej grze nie zaczynało się nigdy,
+i nawet zablokowanie jednego adresu (podręcznikowy błąd) kończyło się obroną 100/100. Teraz:
+
+- **Wysyłka danych** rusza w 4. minucie, a alert o niej przychodzi około 10. Kto działa szybko, zobaczy przynajmniej ją.
+- **Co 10 minut** napastnik skraca resztę planu o jedną piątą i szybciej wysyła dane. Od 20. minuty szyfruje przy tym po jednym
+  komputerze, zaczynając od księgowości, a nie od systemów medycznych. Bez reakcji pełne szyfrowanie zaczyna się przed 50. minutą.
+- **Zablokowany jeden adres albo jeden komputer** mówi mu, że ktoś go ściga: po 2 minutach szyfruje pierwszy komputer, kolejne kroki robi
+  co 2 minuty, a dane wysyła dwa razy szybciej. Gracz dostaje o tym alarm. Cele odcinane jeden po drugim liczą się jako jedno działanie.
+- Kto napastnika całkiem wyrzuci, ten naprawdę go zatrzymał: przyspieszanie działa tylko, dopóki ma on skąd działać.
+
+| Blokada jednego adresu w 12. minucie, a reszta | Obrona | Bez tego błędu |
+|---|---|---|
+| w 16. minucie | ok. 87 | 99 |
+| w 22. minucie | ok. 56 | 91 |
+| nigdy | 30–38 | 29 |
+
+**Kolejność historii.** Telefon do inspektora ochrony danych pojawia się razem z alertem o wysyłce i przewodnik stawia go od razu na wierzchu;
+zawiadomienie później niż 10 minut po alercie liczy się w połowie. Pytanie o załącznik przychodzi dopiero po wyrzuceniu napastnika
+(najpóźniej w 40. minucie), a pozostałe otwierają się po kolei, a nie wszystkie naraz.
+
+**Szum w logach** (oba poziomy). W poczcie jest kilkadziesiąt zwykłych załączników (pdf, jpg, txt, pptx, docx, xlsx i inne), także faktury i pliki wysłane do osoby,
+od której się zaczęło. Wejść przez VPN jest na starcie ponad 70 i w trakcie gry stale przybywa, więc szukane konto nie leży na górze listy.
+
 ### Prowadzenie za rękę (tylko poziom podstawowy)
 
 Z boku ekranu, tam gdzie w samouczku, jest zawsze **jeden bieżący krok**: co się stało, dlaczego to ważne i co zrobić.
@@ -132,7 +157,7 @@ wskazówka kosztuje dwa razy tyle co poprzednia, a wszystkie razem całą pulę:
 | 4 | 0% | – | – |
 
 Samodzielność to średnia z kroków, które gracz zrobił albo podejrzał. Kto tylko klika wskazówki do końca, ma więc 0, także
-gdy skończy przed czasem, choć szpital zwykle uratuje (obrona ok. 100, gdy na każdą wskazówkę czeka do końca; `incydent/proba.js`).
+gdy skończy przed czasem, choć szpital zwykle uratuje (obrona ok. 95, gdy na każdą wskazówkę czeka do końca; `incydent/proba.js`).
 Ekran pokazuje cenę przed kliknięciem, a ekran końcowy obie liczby osobno. Na zaawansowanym wynik = obrona. Treść: `scenariusze/S02-prowadzenie.godzina.js`.
 
 **Ściągi** wysuwają się z prawej krawędzi na obu poziomach i nic nie kosztują. SIEM: gotowe zapytania do przerobienia, składnia,
@@ -166,8 +191,8 @@ w przewodniku, na zaawansowanym pod trzema polami, a po grze przy wyniku.
 
 Na starcie są jeden alert, jedno pytanie i dwa telefony. Reszta dochodzi z trzech powodów:
 
-- **bo coś się stało**: alert o kopiach przynosi zadanie „Odłączenie repozytorium kopii", duży transfer telefon do IOD;
-- **bo gracz coś ustalił**: znana stacja otwiera pytanie o załącznik i rozmowę z jej użytkownikiem;
+- **bo coś się stało**: alert o kopiach przynosi zadanie „Odłączenie repozytorium kopii", duży transfer telefon do inspektora ochrony danych;
+- **bo gracz coś ustalił**: znana stacja otwiera rozmowę z jej użytkownikiem i pytanie o drugie wejście (na zaawansowanym o początek ataku);
 - **bo minął czas**: to bezpiecznik, żeby nikt nie utknął na jednym tropie.
 
 Pytanie nigdy nie wyprzedza zdarzenia, o które pyta, bo samo byłoby podpowiedzią. Dawkowanie **odsłania, ale nie
@@ -273,7 +298,7 @@ lo-gra usun ala       # kasuje wszystko, co dotyczy tego gracza
 
 <details><summary><b>Zdradza rozwiązanie:</b> oś incydentu</summary>
 
-Minuty dla tempa 1,0; na poziomie podstawowym ×2, na zaawansowanym ×0,9.
+Minuty dla tempa 1,0; na zaawansowanym ×0,9, na podstawowym ×2 i przyspieszanie opisane w 22.2 (wysyłka od 4. minuty).
 
 | Minuta | Napastnik |
 |---|---|
@@ -323,11 +348,11 @@ nie jest to quiz (`docs/18-…`). Wyniki automatów (`node incydent/proba.js 5`,
 | Styl | Podstawowy | Zaawansowany |
 |---|---|---|
 | wzorcowo | 100 | 100 |
-| dobrze, ale późno | 86 | 56 |
+| dobrze, ale późno | 79 | 56 |
 | wzorcowo i blokuje wszystkich na ślepo | 100 | 70 |
 | odcina wszystko w 1. minucie i nic więcej | 71 | 55–59 |
-| wyłącza wszystko | 34 | 13 |
-| odcina tylko serwer z alertu | 34 | 14–17 |
+| wyłącza wszystko | 32 | 13 |
+| odcina tylko serwer z alertu | 14 | 14–17 |
 | nic nie robi | 0 | 0 |
 
 To automaty, które znają rozwiązanie. **Trudności dla ludzi jeszcze nikt nie zmierzył**: pierwsze
